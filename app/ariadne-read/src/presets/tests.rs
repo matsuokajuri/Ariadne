@@ -291,3 +291,20 @@ fn procreate_and_krita() {
         [0, 1, 0, 1, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0]
     );
 }
+
+#[test]
+fn colour_tables() {
+    let text = b"JASC-PAL\r\n0100\r\n2\r\n255 0 0\r\n0 128 255\r\n".to_vec();
+    let mut riff = b"RIFF\x18\0\0\0PAL data\x0c\0\0\0\0\x03\x02\0".to_vec();
+    riff.extend([255, 0, 0, 0, 0, 128, 255, 0]);
+    for b in [text, riff] {
+        let own = super::colours::table(&b).unwrap();
+        // 每种颜色写成十六位的。
+        assert_eq!(own[..4], [0, 1, 0, 2]);
+        assert_eq!(own[4..14], [0, 0, 255, 255, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(own[14..24], [0, 0, 0, 0, 128, 128, 255, 255, 0, 0]);
+        let s = Arc::new(Source::from_vec("a.pal", b));
+        super::open(&s, "pal").unwrap();
+    }
+    assert!(!super::colours::is_table(b"\0\0\0"));
+}

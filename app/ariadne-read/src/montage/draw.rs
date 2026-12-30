@@ -48,7 +48,7 @@ pub fn clock(s: f64, rate: Option<f64>) -> String {
 }
 
 /// `s` 在字号 `size` 下大约多宽。
-fn width(s: &str, size: f64) -> f64 {
+pub fn width(s: &str, size: f64) -> f64 {
     s.chars().map(rough).sum::<f64>() * size
 }
 
@@ -73,8 +73,8 @@ fn fit(s: &str, size: f64, room: f64) -> String {
 }
 
 #[derive(Default)]
-struct Ink {
-    items: Vec<Item>,
+pub struct Ink {
+    pub items: Vec<Item>,
 }
 
 impl Ink {
@@ -100,7 +100,7 @@ impl Ink {
         );
     }
 
-    fn line(&mut self, layer: u32, color: Color, dots: &[(f64, f64)]) {
+    pub fn line(&mut self, layer: u32, color: Color, dots: &[(f64, f64)]) {
         let mut path = BezPath::new();
         for (i, d) in dots.iter().enumerate() {
             match i {
@@ -119,7 +119,7 @@ impl Ink {
         );
     }
 
-    fn text(&mut self, layer: u32, s: &str, (x, y): (f64, f64), size: f64, to: HAlign) {
+    pub fn text(&mut self, layer: u32, s: &str, (x, y): (f64, f64), size: f64, to: HAlign) {
         if s.trim().is_empty() {
             return;
         }
@@ -355,7 +355,7 @@ fn list_page(cut: &Cut) -> Sheet {
     s
 }
 
-pub fn scene(what: &str, cuts: &[Cut]) -> VectorScene {
+pub(super) fn scene(what: &str, cuts: &[Cut]) -> VectorScene {
     let mut sheets = Vec::new();
     for (i, c) in cuts.iter().enumerate() {
         let mut c = c.clone();

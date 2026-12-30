@@ -69,6 +69,7 @@ mod page;
 mod partial;
 pub mod path;
 mod permit;
+mod phylo;
 pub mod pixels;
 mod plain;
 mod plist;
@@ -467,6 +468,9 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "pod" if source.bytes().starts_with(&[0xac, 0xed]) => office::project::open(source),
         e if markup::Kind::of(e).is_some() => markup::open(source, markup::Kind::of(e)?),
         "mmd" | "mermaid" => mermaid::open(source),
+        "nwk" | "newick" | "tre" | "tree" | "treefile" | "contree" | "nex" | "nexus" | "nxs" => {
+            phylo::open(source).or_else(|| as_text(source))
+        }
         "bpmn" | "dmn" => drawn_or_text(source, Format::Bpmn),
         "graphml" | "gexf" => drawn_or_text(source, Format::Graph),
         // 多半是地图；写成 graph [ … ] 的是图。
@@ -508,7 +512,7 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "hea" => waves::physio(source).or_else(|| as_text(source)),
         "vhdr" => waves::brain(source).or_else(|| as_text(source)),
         "scrivx" => shelf::scriv::open(source).or_else(|| as_text(source)),
-        "evtx" | "pcap" | "pcapng" | "cap" | "odb" | "prism" | "mks" => {
+        "evtx" | "evt" | "pcap" | "pcapng" | "cap" | "odb" | "prism" | "mks" => {
             office::records::open(source)
         }
         "gz" if let Some(own) = office::records::traces::unpacked(source) => {
@@ -546,8 +550,8 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         e @ ("mindnode" | "xmind" | "mmap" | "mmat" | "smmx" | "itmz" | "km" | "mm" | "opml") => {
             mind::open(source, e)
         }
-        e @ ("eml" | "emlx" | "msg" | "oft" | "mbox" | "mbx" | "ics" | "ifb" | "vcs" | "vcf"
-        | "vcard" | "nws" | "pst" | "ost" | "dbx" | "olm" | "tnef" | "enex") => {
+        e @ ("eml" | "emlx" | "msg" | "oft" | "mbox" | "mbx" | "ics" | "ical" | "ifb" | "vcs"
+        | "vcf" | "vcard" | "nws" | "pst" | "ost" | "dbx" | "olm" | "tnef" | "enex") => {
             mail::open(source, e)
         }
         "p7m" => Some(mail::open_sealed(source)),
@@ -575,7 +579,8 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "ttyrec" => Some(cast::open(source).unwrap_or_else(|| Err(broken()))),
         _ if montage::like(source) => montage::open(source).or_else(|| as_text(source)),
         "mdp" => mdp::open(source),
-        e @ ("pgn" | "sgf" | "kif" | "kifu" | "csa" | "xqf") => board::open(source, e),
+        e @ ("pgn" | "fen" | "epd" | "sgf" | "gib" | "ngf" | "ugi" | "kif" | "kifu" | "ki2"
+        | "ki2u" | "csa" | "xqf") => board::open(source, e),
         // 同名的多半是漫画压缩包。
         e @ ("cbr" | "cbl") if board::is_bridge(source.bytes()) => board::open(source, e),
         // 多半是蛋白质的结构，也可能是 Palm 上的书。
@@ -1319,12 +1324,92 @@ pub(crate) fn extension(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
+    use specular_core::CancelToken;
+    use specular_decode::DecodeRequest;
+
     use super::*;
 
     fn refused(name: &str, b: &[u8]) -> String {
         match open(Arc::new(Source::from_vec(name, b.to_vec()))) {
             Ok(_) => panic!("{name} 不该打开"),
             Err(e) => explain(&e),
+        }
+    }
+
+    /// 伸到画面外几十亿像素的图形：画面里的照样画，不出错。
+    #[test]
+    fn drawings_that_reach_very_far() {
+        let ends = ["-4294967295", "4294967295", "-99999999999", "1e20", "-3e38"];
+        for (x, y) in ends.iter().flat_map(|x| ends.iter().map(move |y| (x, y))) {
+            let svg = format!(
+                "<svg xmlns='http://www.w3.org/2000/svg' width='181' height='181'>\
+                 <g fill='none' stroke='blue' stroke-linecap='round' stroke-linejoin='round'>\
+                 <path d='M146 70L{x} 90L20 150M9 9Q{x} {y} 50 50M9 99L99 {y}' stroke-width='3'/>\
+                 <path d='M146 70L{x} 90L20 150M99 99C1 {y} {x} 5 150 50' stroke-width='.4'/>\
+                 </g><rect width='9' height='9' fill='red'/></svg>"
+            );
+            let s = open(Arc::new(Source::from_vec("a.svg", svg.into_bytes()))).unwrap();
+            let r = s
+                .decode(&DecodeRequest::full(1), &CancelToken::new())
+                .unwrap();
+            let p = pixels::to_rgba(r, s.info().orientation).unwrap();
+            assert_eq!(&p.data[..3], [255, 0, 0], "{x} {y}");
+        }
+    }
+
+    /// 伸到极远处的曲线和虚线不能把内存占满，也不能一直画不完。
+    #[test]
+    fn curves_and_dashes_that_reach_very_far() {
+        let drawn = |name: &str, b: Vec<u8>| {
+            let s = open(Arc::new(Source::from_vec(name, b))).unwrap();
+            let r = s
+                .decode(&DecodeRequest::full(1), &CancelToken::new())
+                .unwrap();
+            pixels::to_rgba(r, s.info().orientation).unwrap()
+        };
+        for far in [
+            "10000000000",
+            "100000000000000000000",
+            "1000000000000000000000000000000",
+        ] {
+            let draw = format!(
+                "[3] 0 d 10 10 m {far} 100 l S 10 10 m {far} 50 {far} 90 100 190 c S \
+                 [] 0 d 10 10 m {far} 50 -{far} 90 100 190 c S 1 0 0 rg 0 0 20 20 re f"
+            );
+            let mut b = b"%PDF-1.4\n".to_vec();
+            let parts = [
+                "<</Type/Catalog/Pages 2 0 R>>".to_owned(),
+                "<</Type/Pages/Kids[3 0 R]/Count 1>>".into(),
+                "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R>>".into(),
+                format!("<</Length {}>>stream\n{draw}\nendstream", draw.len()),
+            ];
+            let mut places = String::from("xref\n0 5\n0000000000 65535 f \n");
+            for (i, p) in parts.iter().enumerate() {
+                places.push_str(&format!("{:010} 00000 n \n", b.len()));
+                b.extend(format!("{} 0 obj\n{p}\nendobj\n", i + 1).bytes());
+            }
+            let at = b.len();
+            b.extend(places.bytes());
+            b.extend(format!("trailer<</Size 5/Root 1 0 R>>\nstartxref\n{at}\n%%EOF").bytes());
+            let p = drawn("a.pdf", b);
+            let at = (p.h as usize - 9) * p.w as usize * 4 + 36;
+            assert_eq!(&p.data[at..at + 3], [255, 0, 0], "{far}");
+
+            let shape = |x: &str| {
+                format!(
+                    r#"{{"ty":"sh","ks":{{"a":0,"k":{{"i":[[0,0],[0,-{x}],[0,0]],"o":[[0,0],[0,0],[0,0]],"v":[[0,0],[150,0],[0,150]],"c":true}}}}}}"#
+                )
+            };
+            let anim = format!(
+                r#"{{"v":"5.5.0","fr":30,"ip":0,"op":10,"w":200,"h":200,"layers":[{{"ty":4,"ip":0,"op":10,"st":0,
+"ks":{{"p":{{"a":1,"k":[{{"t":0,"s":[0,0],"e":[{far},9],"to":[50,0],"ti":[0,50],"i":{{"x":0.8,"y":0.8}},"o":{{"x":0.2,"y":0.2}}}},{{"t":9}}]}}}},
+"shapes":[{},{},{{"ty":"mm","mm":2}},{{"ty":"fl","c":{{"a":0,"k":[1,0,0,1]}},"o":{{"a":0,"k":100}}}}]}}]}}"#,
+                shape("0"),
+                shape(far)
+            );
+            let p = drawn("a.json", anim.into_bytes());
+            let at = (p.w as usize * 9 + 9) * 4;
+            assert_eq!(&p.data[at..at + 3], [255, 0, 0], "{far}");
         }
     }
 

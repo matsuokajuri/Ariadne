@@ -235,7 +235,8 @@ impl Record {
                 break;
             }
             let a = ((from - r.at) / r.gap).floor().max(0.0) as usize;
-            let z = (((end - r.at) / r.gap).ceil().max(0.0) as usize + 1).min(r.count);
+            let z = ((end - r.at) / r.gap).ceil().max(0.0) as usize;
+            let z = z.saturating_add(1).min(r.count);
             let mut a = a.min(z);
             count += z - a;
             while a < z {
@@ -382,7 +383,10 @@ impl Pages for Strip {
         // 竖线：一页十格，写着走了多久；有开始时间的，下面写钟点，跨天的写上日期。
         let step = tidy(span / 11.0);
         let mut t = (from / step).ceil() * step;
-        while t <= from + span + 1e-9 {
+        // 坏了的文件里时间会短得加上去也不变，画够了就停。
+        let mut lines = 40;
+        while t <= from + span + 1e-9 && lines > 0 {
+            lines -= 1;
             let at = x(t);
             s.marks.push(line((at, TOP), (at, end), 0.7, &[], RULE));
             let put = |s: &mut Sheet, text: &str, y| {

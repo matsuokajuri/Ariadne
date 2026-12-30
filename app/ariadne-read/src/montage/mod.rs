@@ -6,7 +6,7 @@
 //! 片段的清单。只看怎么剪的，不去找素材，也不播放。
 
 mod after;
-mod draw;
+pub mod draw;
 mod json;
 mod lines;
 mod mlt;

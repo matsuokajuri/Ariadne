@@ -302,6 +302,15 @@ resvg = { path = "third_party/resvg" }
 # right to left (`direction: rtl`) on the right, and keeps strokes that don't scale
 # (ariadne-text.patch).
 usvg = { path = "third_party/usvg" }
+# tiny-skia that draws paths reaching far beyond the canvas (third_party/tiny-skia/patches), which
+# made it panic or end the program.
+tiny-skia = { path = "third_party/tiny-skia" }
+# kurbo and vello_common with a limit to what curves and dashed lines that reach far beyond the
+# canvas are cut into, which took all memory (third_party/{kurbo,vello_common}/patches, and
+# third_party/vello_common-pdf/patches for the version hayro uses).
+kurbo = { path = "third_party/kurbo" }
+vello_common = { path = "third_party/vello_common" }
+vello_common-pdf = { package = "vello_common", path = "third_party/vello_common-pdf" }
 # jpegxl-src with Specular's Ninja patch (third_party/jpegxl-src/patches): with
 # CMAKE_GENERATOR=Ninja, libjxl builds with clang-cl directly on Windows instead of needing
 # Visual Studio's optional ClangCL MSBuild toolset.

@@ -258,6 +258,13 @@ const lay = async () => {
     });
     if (!doc.isPureXfa) return { pages: 0 };
     const pages = doc.allXfaHtml?.children ?? [];
+    // PDF 的页面最多 200 英寸；更大的是文件坏了，会一直印不完。放得太远的也一样。
+    const fits = (v) => parseFloat(v) > 0 && parseFloat(v) <= 14400;
+    const sides = pages.flatMap((p) => [p.attributes.style.width, p.attributes.style.height]);
+    const near = (x) =>
+        Object.values(x?.attributes?.style ?? {}).every((v) => !(Math.abs(parseFloat(v)) > 1e5)) &&
+        (x?.children ?? []).every(near);
+    if (!sides.every(fits) || !pages.every(near)) return { pages: 0 };
     await settle(pages);
     const css = [];
     for (const [i, xfaHtml] of pages.entries()) {

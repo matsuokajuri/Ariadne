@@ -19,6 +19,8 @@ pub(crate) enum How {
 
 /// Steps of the grid all points are put on, to a unit.
 const GRID: f64 = 512.0;
+/// Furthest a point may be: beyond it the products of the grid's numbers get too large.
+const FAR: f64 = 1e9;
 /// Most lines put together; more are too slow for a moving picture.
 const MOST: usize = 12_000;
 
@@ -179,6 +181,13 @@ impl Bands {
 
 /// `parts` put together, as closed outlines with the inside always on the same hand.
 pub(crate) fn combine(parts: &[BezPath], how: How) -> Option<Vec<Bez>> {
+    let near = |p: &BezPath| {
+        let b = p.control_box();
+        [b.x0, b.y0, b.x1, b.y1].iter().all(|v| v.abs() <= FAR)
+    };
+    if !parts.iter().filter(|p| !p.elements().is_empty()).all(near) {
+        return None;
+    }
     let found = edges(parts);
     if found.len() > MOST {
         return None;

@@ -1,11 +1,12 @@
-//! 棋谱：国际象棋（`.pgn`）、中国象棋（`.pgn`、`.xqf`、`.cbr`、`.cbl`）、将棋（`.kif`、`.kifu`、`.csa`）
-//! 和围棋、五子棋（`.sgf`）。
+//! 棋谱：国际象棋（`.pgn`、`.fen`、`.epd`）、中国象棋（`.pgn`、`.xqf`、`.cbr`、`.cbl`）、
+//! 将棋（`.kif`、`.kifu`、`.ki2`、`.csa`）和围棋、五子棋（`.sgf`、`.gib`、`.ngf`、`.ugi`）。
 //!
 //! 照书上的样子排：着法和评注是文字，隔一段一张棋盘。每盘棋一页，在后台的 Edge 里排好。
 
 mod chess;
 mod go;
 mod shogi;
+mod sites;
 mod xiangqi;
 
 pub use xiangqi::is_bridge;
@@ -54,7 +55,9 @@ fn read(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>> {
         "cbr" | "cbl" => ("xiangqi", xiangqi::bridge(b)?),
         "pgn" if xiangqi::is_pgn(&text) => ("xiangqi", xiangqi::pgn(&text)),
         "pgn" => ("chess", chess::games(&text)?),
+        "fen" | "epd" => ("chess", chess::positions(&text)?),
         "sgf" => ("go", go::games(&text)?),
+        "gib" | "ngf" | "ugi" => ("go", go::games(&sites::sgf(ext, &text)?)?),
         "csa" => ("shogi", shogi::csa(&text)),
         _ => ("shogi", shogi::kif(&text).into_iter().collect()),
     };

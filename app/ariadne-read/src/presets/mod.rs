@@ -1,6 +1,6 @@
 //! 绘图软件的预设，一格一个摆在样张上：笔刷（Photoshop 的 `.abr`，Procreate 的 `.brush`、
 //! `.brushset`，Krita 的 `.bundle`）、形状（`.csh`）、渐变（`.grd`）。
-//! 色卡（`.acb`、Procreate 的 `.swatches`）换成上游认识的写法，交给它显示。
+//! 色卡（`.acb`、Procreate 的 `.swatches`、Paint Shop Pro 和 Windows 的 `.pal`）换成上游认识的写法，交给它显示。
 
 mod brushes;
 mod colours;
@@ -62,6 +62,7 @@ pub fn is(b: &[u8], ext: &str) -> bool {
         "grd" => b.starts_with(b"8BGR"),
         "csh" => b.starts_with(b"cush"),
         "acb" => b.starts_with(b"8BCB"),
+        "pal" => colours::is_table(b),
         "brush" | "brushset" | "swatches" | "bundle" => b.starts_with(b"PK"),
         _ => false,
     }
@@ -69,9 +70,10 @@ pub fn is(b: &[u8], ext: &str) -> bool {
 
 pub fn open(source: &Arc<Source>, ext: &str) -> Result<Arc<dyn Session>> {
     let b = source.bytes();
-    if matches!(ext, "acb" | "swatches") {
+    if matches!(ext, "acb" | "swatches" | "pal") {
         let own = match ext {
             "acb" => colours::adobe(b),
+            "pal" => colours::table(b),
             _ => colours::procreate(b),
         };
         let own = own.ok_or_else(crate::broken)?;

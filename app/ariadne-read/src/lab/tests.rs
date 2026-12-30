@@ -268,3 +268,75 @@ fn torn_ones_are_refused() {
         }
     }
 }
+
+#[test]
+fn raman_of_renishaw() {
+    let mut b = Bytes::new(512);
+    b.put(0, b"WDF1").put(8, &512u64.to_le_bytes());
+    b.put(60, &4u32.to_le_bytes()).put(72, &2u64.to_le_bytes());
+    b.put(80, &3u32.to_le_bytes())
+        .put(96, b"WiRE")
+        .put(156, &12_738.85f32.to_le_bytes());
+    b.put(240, b"silicon map");
+    let mut section = |name: &[u8], head: &[u32], v: &[f32]| {
+        let long = 16 + head.len() * 4 + v.len() * 4;
+        b.0.extend(name);
+        b.0.extend(1u32.to_le_bytes());
+        b.0.extend((long as u64).to_le_bytes());
+        b.0.extend(head.iter().flat_map(|v| v.to_le_bytes()));
+        b.floats(v);
+    };
+    section(b"DATA", &[], &[1.0, 2.0, 9.0, 3.0, 4.0, 5.0, 6.0, 7.0]);
+    section(b"YLST", &[0, 0], &[0.0]);
+    section(b"XLST", &[1, 1], &[540.0, 530.0, 520.0, 510.0]);
+    let s = opened("a.wdf", b.0.clone());
+    assert_eq!(s.pages.len(), 2);
+    assert_eq!(s.pages[0].x.title, "Raman shift");
+    assert_eq!(s.pages[1].traces[0].y, [4.0, 5.0, 6.0, 7.0]);
+    assert_eq!(s.facts.title.as_deref(), Some("silicon map"));
+    for n in (0..b.0.len()).step_by(7) {
+        wire::read(&b.0[..n]);
+    }
+}
+
+#[test]
+fn infrared_of_perkin_elmer() {
+    fn item(key: i16, kind: u16, v: &[u8]) -> Vec<u8> {
+        let mut own = key.to_le_bytes().to_vec();
+        own.extend((v.len() as u32 + 2).to_le_bytes());
+        own.extend(kind.to_le_bytes());
+        own.extend(v);
+        own
+    }
+    let word = |s: &str| [&(s.len() as u16).to_le_bytes()[..], s.as_bytes()].concat();
+    let reals = |v: &[f64]| v.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
+    let y = [90.0, 80.0, 20.0, 85.0, 95.0];
+    let data = [&40u32.to_le_bytes()[..], &reals(&y)].concat();
+    let inside = [
+        item(-29838, 1, &reals(&[4000.0, 400.0])),
+        item(-29836, 2, &reals(&[-900.0])),
+        item(-29835, 3, &5u32.to_le_bytes()),
+        item(-29833, 4, &word("cm-1")),
+        item(-29832, 4, &word("%T")),
+        item(-29827, 4, &word("film")),
+        item(-29828, 5, &data),
+    ]
+    .concat();
+    let mut b = Bytes::new(44);
+    b.put(0, b"PEPE")
+        .put(4, b"2D constant interval DataSet file");
+    b.0.extend(120i16.to_le_bytes());
+    b.0.extend((inside.len() as u32).to_le_bytes());
+    b.0.extend(&inside);
+    let s = opened("a.sp", b.0.clone());
+    let p = &s.pages[0];
+    assert_eq!(
+        (p.x.title.as_str(), p.y.title.as_str()),
+        ("Wavenumber", "Transmittance")
+    );
+    assert_eq!(p.traces[0].y, y);
+    assert_eq!(s.facts.title.as_deref(), Some("film"));
+    for n in 0..b.0.len() {
+        elmer::read(&b.0[..n]);
+    }
+}

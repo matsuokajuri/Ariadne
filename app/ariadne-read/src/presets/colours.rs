@@ -88,3 +88,34 @@ pub fn procreate(b: &[u8]) -> Option<Vec<u8>> {
         .collect();
     written(&all)
 }
+
+/// `.pal`：Paint Shop Pro 的是文字，Windows 的是 RIFF。
+pub fn is_table(b: &[u8]) -> bool {
+    b.starts_with(b"JASC-PAL") || b.starts_with(b"RIFF") && b.get(8..16) == Some(b"PAL data")
+}
+
+pub fn table(b: &[u8]) -> Option<Vec<u8>> {
+    let ink = |c: [u8; 3]| {
+        let [r, g, b] = c.map(|v| u16::from(v) * 257);
+        (0, [r, g, b, 0], String::new())
+    };
+    let all: Vec<Ink> = if b.starts_with(b"RIFF") {
+        let count = usize::from(u16::from_le_bytes(*b.get(22..)?.first_chunk()?));
+        let own = b.get(24..)?.as_chunks::<4>().0;
+        own.iter()
+            .take(count)
+            .map(|c| ink([c[0], c[1], c[2]]))
+            .collect()
+    } else {
+        // 头三行是记号、版本和多少种颜色。
+        let text = String::from_utf8_lossy(b);
+        let lines = text.lines().skip(3);
+        lines
+            .filter_map(|l| {
+                let mut all = l.split_whitespace().map_while(|v| v.parse().ok());
+                Some(ink([all.next()?, all.next()?, all.next()?]))
+            })
+            .collect()
+    };
+    written(&all)
+}

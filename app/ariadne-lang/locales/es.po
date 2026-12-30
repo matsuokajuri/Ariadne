@@ -10291,3 +10291,37 @@ msgstr "{n|No se muestra # curva|No se muestran # curvas}"
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "El tipo de escala de algunos ejes no es compatible; se muestran con escala lineal"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "Árbol filogenético"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "Nodos terminales"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "Ramas"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "Barra de escala"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "Solo se muestran los primeros {n} árboles"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "Barrido {n}"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "Auditoría correcta"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "Error de auditoría"

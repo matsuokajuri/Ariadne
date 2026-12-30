@@ -135,7 +135,10 @@ pub fn ruled(p: &BezPath, turned: f64, gap: f64) -> BezPath {
         _ => {}
     });
     let mut y = (all.y0 / gap).ceil() * gap;
-    while y <= all.y1 {
+    // 太密的填充画出来也是一片，坏了的文件里还会密得没有尽头。
+    let mut lines = 20_000;
+    while y <= all.y1 && lines > 0 {
+        lines -= 1;
         let cross = |(a, b): &(Point, Point)| {
             ((a.y <= y) != (b.y <= y)).then(|| a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y))
         };

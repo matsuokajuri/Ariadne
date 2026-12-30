@@ -10291,3 +10291,37 @@ msgstr "{n|لم يُعرض منحنى واحد|لم يُعرض منحنيان|ل
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "أنواع التدريج لبعض المحاور غير مدعومة؛ عُرضت بتدريج خطي"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "الشجرة التطورية"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "العُقد الطرفية"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "الفروع"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "مقياس الرسم"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "يُعرض أول {n} من الأشجار التطورية فقط"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "المسح {n}"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "نجاح التدقيق"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "فشل التدقيق"

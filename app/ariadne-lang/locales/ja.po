@@ -10291,3 +10291,37 @@ msgstr "{n} 本の曲線は表示されていません"
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "一部の軸の目盛の種類に対応していないため、線形目盛で表示しています"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "系統樹"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "末端ノード"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "枝"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "スケールバー"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "最初の {n} 個の系統樹のみを表示しています"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "スイープ {n}"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "成功の監査"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "失敗の監査"

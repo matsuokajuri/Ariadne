@@ -374,7 +374,9 @@ fn sequence(s: &El, clip: &mut Clip) {
         clip.blocks.push((at, own));
     }
     clip.blocks.sort_by_key(|b| b.0);
-    if clip.len == 0 {
+    // 写着的长度比里面的声音还长：文件坏了，后面全是空的。
+    let known = !clip.blocks.iter().any(|b| matches!(b.1, Block::Row(_)));
+    if clip.len == 0 || (known && end > 0 && clip.len > end) {
         clip.len = end;
     }
 }

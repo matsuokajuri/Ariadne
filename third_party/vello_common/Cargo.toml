@@ -1,0 +1,104 @@
+# Vendored copy of vello_common 0.3.0 (crates.io; upstream https://github.com/linebender/vello),
+# for XPS, CGM and the drawings of specular-drawpage. `src/` is the published crate's `src/` with
+# `patches/ariadne-far-paths.patch` applied; see its header. This manifest is the published one
+# without its lints, tests and examples; the pictures for the `probe` feature, which is not used,
+# are left out. Wired in by `[patch.crates-io]` in the workspace manifest.
+
+[package]
+edition = "2024"
+rust-version = "1.89"
+name = "vello_common"
+version = "0.3.0"
+build = false
+autolib = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+description = "Core data structures and utilities shared across the Vello rendering, including geometry processing and tiling logic."
+readme = "README.md"
+keywords = [
+    "2d",
+    "vector-graphics",
+]
+categories = [
+    "rendering",
+    "graphics",
+]
+license = "Apache-2.0 OR MIT"
+publish = false
+repository = "https://github.com/linebender/vello"
+resolver = "2"
+
+[features]
+default = [
+    "std",
+    "png",
+]
+libm = [
+    "peniko/libm",
+    "dep:libm",
+    "fearless_simd/libm",
+]
+multithreading = ["std"]
+pico_svg = ["dep:roxmltree"]
+png = [
+    "std",
+    "dep:png",
+]
+probe = []
+std = [
+    "peniko/std",
+    "fearless_simd/std",
+]
+
+[lib]
+name = "vello_common"
+path = "src/lib.rs"
+
+[dependencies.bytemuck]
+version = "1.25.0"
+features = [
+    "derive",
+    "derive",
+    "extern_crate_alloc",
+]
+
+[dependencies.fearless_simd]
+version = "0.7.0"
+default-features = false
+
+[dependencies.guillotiere]
+version = "0.7.0"
+default-features = false
+
+[dependencies.libm]
+version = "0.2.16"
+optional = true
+
+[dependencies.log]
+version = "0.4.29"
+
+[dependencies.peniko]
+version = "0.6.1"
+features = ["bytemuck"]
+default-features = false
+
+[dependencies.png]
+version = "0.18.1"
+optional = true
+
+[dependencies.roxmltree]
+version = "0.20.0"
+optional = true
+
+[dependencies.smallvec]
+version = "1.15.1"
+
+[dependencies.thiserror]
+version = "2.0.18"
+default-features = false
+
+# As for any crate from the registry.
+[lints.rust]
+warnings = "allow"

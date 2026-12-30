@@ -10291,3 +10291,37 @@ msgstr "ไม่แสดงเส้นโค้ง {n} เส้น"
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "ไม่รองรับชนิดมาตราส่วนของแกนบางแกน จึงแสดงด้วยมาตราส่วนเชิงเส้น"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "แผนภูมิต้นไม้วิวัฒนาการ"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "โหนดปลายสุด"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "กิ่ง"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "แถบมาตราส่วน"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "แสดงเฉพาะแผนภูมิต้นไม้ {n} รายการแรก"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "การกวาดครั้งที่ {n}"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "การตรวจสอบสำเร็จ"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "การตรวจสอบล้มเหลว"

@@ -10291,3 +10291,37 @@ msgstr "{n} eğri gösterilmiyor"
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "Bazı eksenlerin ölçek türü desteklenmiyor; doğrusal ölçekle gösteriliyor"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "Filogenetik ağaç"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "Uç düğümler"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "Dallar"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "Ölçek çubuğu"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "Yalnızca ilk {n} ağaç gösteriliyor"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "Tarama {n}"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "Denetim başarılı"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "Denetim başarısız"

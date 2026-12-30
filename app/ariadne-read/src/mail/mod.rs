@@ -179,7 +179,7 @@ pub fn open(source: &Arc<Source>, ext: &str) -> Option<Result<Arc<dyn Session>>>
     let b = source.bytes();
     let mut told = Vec::new();
     let pages = match ext {
-        "ics" | "ifb" | "vcs" => {
+        "ics" | "ical" | "ifb" | "vcs" => {
             let text = words::whole(b);
             let all = calendar::events(&text);
             if all.is_empty() && !text.to_ascii_uppercase().contains("BEGIN:VCALENDAR") {

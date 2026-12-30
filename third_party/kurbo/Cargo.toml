@@ -1,0 +1,98 @@
+# Vendored copy of kurbo 0.13.1 (crates.io; upstream https://github.com/linebender/kurbo), for
+# curves and strokes in all drawings. `src/` is the published crate's `src/` with
+# `patches/ariadne-far-paths.patch` applied; see its header. This manifest is the published one
+# without its lints, tests and examples. Wired in by `[patch.crates-io]` in the workspace manifest.
+
+[package]
+edition = "2024"
+rust-version = "1.85"
+name = "kurbo"
+version = "0.13.1"
+build = false
+autolib = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+description = "A 2D curves library"
+readme = "README.md"
+keywords = [
+    "graphics",
+    "curve",
+    "curves",
+    "bezier",
+    "geometry",
+]
+categories = ["graphics"]
+license = "Apache-2.0 OR MIT"
+publish = false
+repository = "https://github.com/linebender/kurbo"
+resolver = "2"
+
+[features]
+default = ["std"]
+euclid = ["dep:euclid"]
+libm = [
+    "dep:libm",
+    "polycool/libm",
+    "euclid?/libm",
+]
+mint = ["dep:mint"]
+schemars = [
+    "schemars/smallvec",
+    "dep:schemars",
+]
+serde = [
+    "smallvec/serde",
+    "dep:serde",
+]
+std = [
+    "polycool/std",
+    "euclid?/std",
+]
+
+[lib]
+name = "kurbo"
+path = "src/lib.rs"
+
+[dependencies.arrayvec]
+version = "0.7.6"
+default-features = false
+
+[dependencies.euclid]
+version = "0.22"
+optional = true
+default-features = false
+
+[dependencies.libm]
+version = "0.2.16"
+optional = true
+
+[dependencies.mint]
+version = "0.5.9"
+optional = true
+
+[dependencies.polycool]
+version = "0.4.0"
+default-features = false
+
+[dependencies.schemars]
+version = "0.8.22"
+optional = true
+
+[dependencies.serde]
+version = "1.0.228"
+features = [
+    "alloc",
+    "derive",
+]
+optional = true
+default-features = false
+
+[dependencies.smallvec]
+version = "1.15.1"
+features = ["const_new"]
+
+# As for any crate from the registry.
+[lints.rust]
+warnings = "allow"

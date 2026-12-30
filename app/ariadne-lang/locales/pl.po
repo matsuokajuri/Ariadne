@@ -10291,3 +10291,37 @@ msgstr "Nie pokazano {n|# krzywej|# krzywych|# krzywych}"
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "Rodzaj skali niektórych osi nie jest obsługiwany; pokazano je w skali liniowej"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "Drzewo filogenetyczne"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "Węzły końcowe"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "Gałęzie"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "Podziałka"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "Wyświetlane są tylko pierwsze drzewa (limit: {n})"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "Przebieg {n}"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "Sukces inspekcji"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "Niepowodzenie inspekcji"

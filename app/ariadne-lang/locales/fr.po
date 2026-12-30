@@ -10291,3 +10291,37 @@ msgstr "{n|# courbe n’est pas affichée|# courbes ne sont pas affichées}"
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "Le type d’échelle de certains axes n’est pas pris en charge ; ils sont affichés avec une échelle linéaire"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "Arbre phylogénétique"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "Nœuds terminaux"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "Branches"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "Barre d’échelle"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "Seuls les {n} premiers arbres sont affichés"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "Balayage {n}"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "Succès de l’audit"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "Échec de l’audit"

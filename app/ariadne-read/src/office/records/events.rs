@@ -58,7 +58,22 @@ pub fn open(source: &Arc<Source>, stem: String) -> Made {
     }
     // 写满了会从头再写，块的先后不是事件的先后。
     all.sort_unstable();
-    let heads = [
+    let own = Log {
+        source: Arc::clone(source),
+        heads: heads(),
+        all: all.into_iter().map(|a| a.1).collect(),
+    };
+    let what = extent("EVTX", own.all.len(), own.heads.len());
+    let mut said = vec![t!("仅显示事件记录的数据，不含系统提供的说明文字").to_owned()];
+    if torn {
+        said.push(crate::ended().to_owned());
+    }
+    Ok((what, vec![(stem, Box::new(own) as Box<dyn Records>)], said))
+}
+
+/// 每列的名字。
+pub(super) fn heads() -> Vec<String> {
+    let all = [
         t!("时间"),
         t!("事件级别"),
         t!("事件来源"),
@@ -68,17 +83,7 @@ pub fn open(source: &Arc<Source>, stem: String) -> Made {
         t!("计算机"),
         t!("用户"),
     ];
-    let own = Log {
-        source: Arc::clone(source),
-        heads: heads.map(str::to_owned).to_vec(),
-        all: all.into_iter().map(|a| a.1).collect(),
-    };
-    let what = extent("EVTX", own.all.len(), own.heads.len());
-    let mut said = vec![t!("仅显示事件记录的数据，不含系统提供的说明文字").to_owned()];
-    if torn {
-        said.push(crate::ended().to_owned());
-    }
-    Ok((what, vec![(stem, Box::new(own) as Box<dyn Records>)], said))
+    all.map(str::to_owned).to_vec()
 }
 
 impl Records for Log {
@@ -103,11 +108,11 @@ impl Records for Log {
     }
 }
 
-fn half(b: &[u8], at: usize) -> Option<u16> {
+pub(super) fn half(b: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes(*b.get(at..)?.first_chunk()?))
 }
 
-fn word(b: &[u8], at: usize) -> Option<u32> {
+pub(super) fn word(b: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(*b.get(at..)?.first_chunk()?))
 }
 
@@ -368,7 +373,7 @@ impl Reader<'_> {
     }
 }
 
-fn wide(b: &[u8]) -> String {
+pub(super) fn wide(b: &[u8]) -> String {
     let units = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c));
     let s: String = char::decode_utf16(units)
         .map(|c| c.unwrap_or('\u{FFFD}'))
@@ -382,6 +387,16 @@ fn hex(b: &[u8]) -> String {
         let _ = write!(s, "{b:02X}");
         s
     })
+}
+
+/// 账户的编号，写成 `S-1-5-18` 那样。
+pub(super) fn sid(b: &[u8]) -> Option<String> {
+    let top = (b.get(2..8)?.iter()).fold(0u64, |a, b| a << 8 | u64::from(*b));
+    let mut s = format!("S-{}-{top}", b.first()?);
+    for c in b.get(8..)?.as_chunks::<4>().0 {
+        s.push_str(&format!("-{}", u32::from_le_bytes(*c)));
+    }
+    Some(s)
 }
 
 fn value(kind: u8, b: &[u8]) -> String {
@@ -444,17 +459,7 @@ fn value(kind: u8, b: &[u8]) -> String {
                     n(6)?
                 )
             }
-            19 => {
-                let top = b
-                    .get(2..8)?
-                    .iter()
-                    .fold(0u64, |a, b| a << 8 | u64::from(*b));
-                let mut s = format!("S-{}-{top}", b.first()?);
-                for c in b.get(8..)?.as_chunks::<4>().0 {
-                    s.push_str(&format!("-{}", u32::from_le_bytes(*c)));
-                }
-                s
-            }
+            19 => sid(b)?,
             _ => hex(b),
         })
     };

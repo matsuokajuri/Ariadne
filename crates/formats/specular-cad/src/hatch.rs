@@ -88,8 +88,8 @@ pub(crate) fn pattern(
             hi = hi.max(v);
         }
         let (k0, k1) = (lo.floor(), hi.ceil());
-        // Bounded work: lines × boundary segments.
-        if !(k0.is_finite() && k1.is_finite())
+        // Bounded work: lines × boundary segments; and `k + 1` must still be another number.
+        if !(k0.abs() < 1e15 && k1.abs() < 1e15)
             || k1 - k0 > cap as f64
             || (k1 - k0) * segs.len() as f64 > 60e6
         {

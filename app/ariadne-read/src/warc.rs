@@ -560,5 +560,13 @@ mod tests {
         ]);
         let s = open(&Arc::new(Source::from_vec("a.wacz", wacz))).unwrap();
         assert!(text(&*s).contains("SECOND"));
+        // 比一屏长，又写着脚本：脚本不跑，也不等它。
+        let long = format!("<script src=/a.js></script>{}", "<p>LONG</p>\n".repeat(200));
+        let kind = "200 OK\r\nContent-Type: text/html";
+        let one = answer("http://e.org/", kind, long.as_bytes());
+        let start = std::time::Instant::now();
+        let s = open(&Arc::new(Source::from_vec("a.warc", one))).unwrap();
+        assert!(s.page_count() > 1 && text(&*s).contains("LONG"));
+        assert!(start.elapsed().as_secs() < 15, "{:?}", start.elapsed());
     }
 }

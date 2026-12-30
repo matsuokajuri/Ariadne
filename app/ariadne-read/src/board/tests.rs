@@ -190,3 +190,96 @@ fn xiangqi_texts() {
     let more = "[Game \"Chinese Chess\"]\n\n1. C2=5 =====\n *\n====\n\u{6B22}\u{8FCE}\n";
     assert!(!xiangqi::pgn(more)[0].unread);
 }
+
+#[test]
+fn shogi_without_origins() {
+    let picture = |b: &str| b[b.rfind("<svg").unwrap()..b.rfind("</svg>").unwrap()].to_owned();
+    let own = shogi::kif(
+        "# KI2\n\u{5148}\u{624B}\u{FF1A}A\n\u{5F8C}\u{624B}\u{FF1A}B\n\u{624B}\u{5408}\u{5272}\u{FF1A}\u{5E73}\u{624B}\n\n\u{25B2}\u{FF17}\u{516D}\u{6B69}    \u{25B3}\u{FF13}\u{56DB}\u{6B69}\n*A quiet start\n\u{25B2}\u{FF12}\u{4E8C}\u{89D2}\u{6210}  \u{25B3}\u{540C}\u{3000}\u{9280}    \u{25B2}\u{FF15}\u{4E94}\u{89D2}\u{6253}\n\u{307E}\u{3067}5\u{624B}\u{3067}\u{4E2D}\u{65AD}\n",
+    )
+    .unwrap();
+    assert!(!own.unread, "{}", own.body);
+    assert_eq!(own.title.as_deref(), Some("A \u{2013} B"));
+    assert_eq!(picture(&own.body), picture(&shogi::kif(KIF).unwrap().body));
+    // 两个金都走得到，写了右的是右边那个；后手的左右反过来。
+    let both = [
+        (
+            "\u{25B2}\u{FF15}\u{516B}\u{91D1}\u{53F3} \u{25B3}\u{FF15}\u{4E8C}\u{91D1}\u{5DE6}",
+            "49",
+            "41",
+        ),
+        (
+            "\u{25B2}\u{FF15}\u{516B}\u{91D1}\u{5DE6} \u{25B3}\u{FF15}\u{4E8C}\u{91D1}\u{53F3}",
+            "69",
+            "61",
+        ),
+    ];
+    for (short, a, b) in both {
+        let own = shogi::kif(&format!(
+            "\u{25B2}\u{FF17}\u{516D}\u{6B69} \u{25B3}\u{FF13}\u{56DB}\u{6B69}\n{short}\n"
+        ))
+        .unwrap();
+        let long = format!(
+            "1 \u{FF17}\u{516D}\u{6B69}(77)\n2 \u{FF13}\u{56DB}\u{6B69}(33)\n3 \u{FF15}\u{516B}\u{91D1}({a})\n4 \u{FF15}\u{4E8C}\u{91D1}({b})\n"
+        );
+        assert!(!own.unread, "{short}");
+        assert_eq!(
+            picture(&own.body),
+            picture(&shogi::kif(&long).unwrap().body)
+        );
+    }
+    // 分不清是哪个的，说出来。
+    assert!(shogi::kif("\u{25B2}\u{FF17}\u{516D}\u{6B69} \u{25B3}\u{FF13}\u{56DB}\u{6B69} \u{25B2}\u{FF15}\u{516B}\u{91D1}\n").unwrap().unread);
+}
+
+#[test]
+fn chess_positions() {
+    let two = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\n\n\
+8/P6k/8/3pP3/8/8/8/K7 w - - bm a8=Q; id \"x\";\n";
+    let all = chess::positions(two).unwrap();
+    assert_eq!(all[0].body.matches("<svg").count(), 2);
+    assert!(all[0].body.contains("bm a8=Q; id &quot;x&quot;;"));
+    assert!(chess::positions("a/b/c/d/e/f/g/h\nhello").is_none());
+    assert!(chess::positions("").is_none());
+}
+
+#[test]
+fn go_games_of_the_sites() {
+    let gib = "\\HS\r\n\\[GAMEBLACKNAME=Kuro (3D)\\]\r\n\\[GAMEWHITENAME=Shiro (2D)\\]\r\n\
+\\[GAMEINFOMAIN=GBKIND:3,GTIME:0-20-3,GRLT:3,ZIPSU:0,GONGJE:65\\]\r\n\\HE\r\n\\GS\r\n2 1 0\r\n\
+119 0 &4\r\nINI 0 1 0 &4\r\nSTO 0 2 1 15 3\r\nSTO 0 3 2 3 15\r\nSKI 0 4\r\n\\GE\r\n";
+    assert_eq!(
+        sites::sgf("gib", gib).unwrap(),
+        "(;GM[1]SZ[19]PB[Kuro]BR[3D]PW[Shiro]WR[2D]RE[B+R]KM[6.5];B[pd];W[dp];B[])"
+    );
+    let ngf = "Cup\n19\nShiro 2D*\nKuro 3D\nweb\n0\n0\n6\n20151001 [20:00]\n5\n\
+White wins by 3.5\n2\nPMABBQEQE\nPMACWEQEQ\nPMADBAAAA\n";
+    assert_eq!(
+        sites::sgf("ngf", ngf).unwrap(),
+        "(;GM[1]SZ[19]EV[Cup]PW[Shiro]WR[2D]PB[Kuro]BR[3D]PC[web]KM[6.5]RE[W+3.5]DT[2015-10-01]\
+;B[pd];W[dp];B[])"
+    );
+    let ugi = "[Header]\nSize=19\nHdcp=2,0.5\nPlayerB=Kuro,3d,\nPlayerW=Shiro,2d,\n\
+Date=2004/01/02,20:00\nWinner=B,C\nCoordinateType=IGS\n[Data]\nPD,B0,0,0\nDP,B0,0,0\n\
+DD,W1,1,0\n.Text,1\nA ] note\n.EndText\nYA,B1,2,0\n";
+    let sgf = sites::sgf("ugi", ugi).unwrap();
+    assert_eq!(
+        sgf,
+        "(;GM[1]SZ[19]PB[Kuro]BR[3d]PW[Shiro]WR[2d]DT[2004-01-02]RE[B+R]KM[0.5]\
+HA[2]AB[pd][dp];W[dd]C[A \\] note];B[])"
+    );
+    assert!(go::games(&sgf).unwrap()[0].body.contains("A ] note"));
+    // 左下角是 AA 的。
+    let low = ugi.replace("CoordinateType=IGS\n", "");
+    assert!(sites::sgf("ugi", &low).unwrap().contains(";W[dp]"));
+    // 让子照弈城的次序放。
+    let given = gib.replace("INI 0 1 0", "INI 0 1 3");
+    assert!(
+        sites::sgf("gib", &given)
+            .unwrap()
+            .contains("HA[3]AB[pd][dp][dd]")
+    );
+    for ext in ["gib", "ngf", "ugi"] {
+        assert!(sites::sgf(ext, "nothing\nhere\n").is_none(), "{ext}");
+    }
+}

@@ -10291,3 +10291,37 @@ msgstr "{n|#টি বক্ররেখা|#টি বক্ররেখা} �
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "কিছু অক্ষের স্কেলের ধরন সমর্থিত নয়; রৈখিক স্কেলে দেখানো হয়েছে"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "বিবর্তন বৃক্ষ"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "প্রান্তীয় নোড"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "শাখা"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "স্কেল বার"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "শুধু প্রথম {n}টি বিবর্তন বৃক্ষ দেখানো হচ্ছে"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "সুইপ {n}"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "অডিট সফল"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "অডিট ব্যর্থ"

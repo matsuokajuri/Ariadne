@@ -466,7 +466,8 @@ fn sections(code: &str) -> Vec<Section> {
 
 /// 1970-01-01 起第 `z` 天是哪年哪月哪日。
 pub fn civil(z: i64) -> (i64, u32, u32) {
-    let z = z + 719_468;
+    // 坏了的文件里会有几千亿年以后的日子。
+    let z = z.clamp(-1_000_000_000, 1_000_000_000) + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
     let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
@@ -1116,6 +1117,12 @@ pub fn show_text(t: &str, code: &str) -> Shown {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dates_beyond_all_calendars() {
+        assert!(civil(i64::MAX).0 > 9999 && civil(i64::MIN).0 < 0);
+        assert_eq!(civil(0), (1970, 1, 1));
+    }
 
     #[test]
     fn numbers_and_dates() {

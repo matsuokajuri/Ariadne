@@ -526,7 +526,7 @@ fn shelx(text: &str) -> Option<String> {
     let mut n = 0;
     // 自由变量：10 加上一个数是定住的，20 几是第二个变量的几倍。
     let value = |v: f64, free: &[f64]| {
-        let m = (v / 10.0).round() as i32;
+        let m = (v / 10.0).round().clamp(-1e6, 1e6) as i32;
         let p = v - 10.0 * f64::from(m);
         let var = |i: i32| free.get(i as usize - 1).copied().unwrap_or(1.0);
         match m {

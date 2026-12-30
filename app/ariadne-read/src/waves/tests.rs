@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use specular_core::Source;
+use specular_core::{CancelToken, Source};
+use specular_decode::DecodeRequest;
 
 use super::*;
 
@@ -196,13 +197,27 @@ fn records_of_a_quake() {
 
 #[test]
 fn a_block_of_version_three() {
+    let s = open(&third(-10.0)).unwrap();
+    assert_eq!(words(&s), "XX.ABCDE..BHZ");
+    let about = about(&*s);
+    assert!(about.iter().any(|r| r.1 == "2021-01-01 00:00:01.25 UTC"));
+    assert!(about.iter().any(|r| r.1 == "0.1 Hz"));
+    // 坏了的文件：两个数之间短得不能再短，或者长得没有边。
+    for rate in [-2.3e-308, -1e-200, -1e300, 1e-300, 1e300] {
+        if let Ok(s) = open(&third(rate)) {
+            let _ = s.decode(&DecodeRequest::full(1), &CancelToken::new());
+        }
+    }
+}
+
+fn third(rate: f64) -> Arc<Source> {
     let id = b"FDSN:XX_ABCDE__B_H_Z";
     let mut b = b"MS\x03\x00".to_vec();
     b.extend(250_000_000u32.to_le_bytes());
     b.extend(2021u16.to_le_bytes());
     b.extend(1u16.to_le_bytes());
     b.extend([0, 0, 1, 3]);
-    b.extend((-10.0f64).to_le_bytes());
+    b.extend(rate.to_le_bytes());
     b.extend(4u32.to_le_bytes());
     b.extend([0; 4]);
     b.extend([1, id.len() as u8, 2, 0]);
@@ -212,12 +227,7 @@ fn a_block_of_version_three() {
     for v in [1i32, -2, 3, 70000] {
         b.extend(v.to_le_bytes());
     }
-    let source = Arc::new(Source::from_vec("a.ms3", b));
-    let s = open(&source).unwrap();
-    assert_eq!(words(&s), "XX.ABCDE..BHZ");
-    let about = about(&*s);
-    assert!(about.iter().any(|r| r.1 == "2021-01-01 00:00:01.25 UTC"));
-    assert!(about.iter().any(|r| r.1 == "0.1 Hz"));
+    Arc::new(Source::from_vec("a.ms3", b))
 }
 
 #[test]

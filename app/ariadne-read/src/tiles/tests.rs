@@ -121,6 +121,10 @@ fn slanted_and_shifted_cells() {
     assert_eq!((size, all), ((10.0, 3.0), vec![(0.0, 0.0), (2.0, 1.0)]));
     let (size, all) = open(r#"orientation="hexagonal" hexsidelength="1" staggerindex="even""#);
     assert_eq!((size, all), ((10.0, 3.5), vec![(2.0, 0.0), (0.0, 1.5)]));
+    // 大小写坏了的无限地图。
+    let own = r#"<map infinite="1" tilewidth="2" tileheight="2"><layer><data><chunk x="9" y="-9" width="1e308" height="-1e308"/></data></layer></map>"#;
+    let source = Arc::new(Source::from_vec(dir.join("m.tmx"), own.into()));
+    assert!(tiled::read(&source).is_none_or(|m| m.levels.is_empty()));
     let _ = std::fs::remove_dir_all(dir);
 }
 

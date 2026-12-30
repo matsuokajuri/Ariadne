@@ -1,7 +1,8 @@
 //! 一条条随时间起伏的线：脑电、心电、睡眠的记录（EDF、BDF、BrainVision、PhysioNet），地震台的
-//! 记录（MiniSEED、SAC），测井记录（LAS），汽车上的测量记录（MDF 4），和 DNA 测序的峰图（`.ab1`、`.scf`）。脑电一页十秒，每个导联一行，
+//! 记录（MiniSEED、SAC），测井记录（LAS），汽车上的测量记录（MDF 4），膜片钳的记录（ABF），和 DNA 测序的峰图（`.ab1`、`.scf`）。脑电一页十秒，每个导联一行，
 //! 和医院里打印出来的一样；峰图一页几行，峰上写着碱基。
 
+mod clamp;
 mod edf;
 mod leads;
 mod mdf;
@@ -29,7 +30,7 @@ pub use leads::{brain, described, physio};
 
 /// 看内容就认得出来的。
 pub fn is(b: &[u8]) -> bool {
-    edf::sniff(b) || is_trace(b) || quake::is(b) || mdf::is(b)
+    edf::sniff(b) || is_trace(b) || quake::is(b) || mdf::is(b) || clamp::is(b)
 }
 
 fn is_trace(b: &[u8]) -> bool {
@@ -42,6 +43,7 @@ pub fn open(source: &Arc<Source>) -> Result<Arc<dyn Session>> {
         () if is_trace(b) => trace::open(source),
         () if edf::sniff(b) => edf::open(source),
         () if mdf::is(b) => mdf::open(source),
+        () if clamp::is(b) => clamp::open(source),
         () => quake::open(source),
     }
 }

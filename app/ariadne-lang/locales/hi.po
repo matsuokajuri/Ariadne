@@ -10291,3 +10291,37 @@ msgstr "{n|# वक्र नहीं दिखाया गया|# वक्�
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "कुछ अक्षों के स्केल का प्रकार समर्थित नहीं है; वे रैखिक स्केल में दिखाए गए हैं"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "जातिवृत्तीय वृक्ष"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "अंतिम नोड"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "शाखाएँ"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "स्केल बार"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "केवल पहले {n} वृक्ष दिखाए गए हैं"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "स्वीप {n}"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "ऑडिट सफल"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "ऑडिट विफल"

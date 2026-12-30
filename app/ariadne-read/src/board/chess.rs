@@ -301,6 +301,29 @@ fn remark(text: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// 一行一个局面（FEN、EPD），排在一起；`None`：有一行不是。
+pub fn positions(text: &str) -> Option<Vec<Play>> {
+    let mut body = String::new();
+    let lines = text.lines().map(str::trim);
+    for line in lines.filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        let own = Position::fen(line).filter(|_| line.matches('/').count() >= 7)?;
+        let _ = write!(
+            body,
+            "<figure>{}<figcaption>{}</figcaption></figure>",
+            own.draw(),
+            escape(line)
+        );
+    }
+    let all = Play {
+        title: Some("FEN".to_owned()),
+        rows: Vec::new(),
+        body,
+        unread: false,
+        left: 0,
+    };
+    (!all.body.is_empty()).then(|| vec![all])
+}
+
 /// 把一份棋谱拆成一盘盘；`None`：不是国际象棋的棋谱。
 pub fn games(text: &str) -> Option<Vec<Play>> {
     let mut all = Vec::new();

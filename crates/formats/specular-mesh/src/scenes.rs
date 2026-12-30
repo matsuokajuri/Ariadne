@@ -114,13 +114,8 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
                         Some("numvert") => {
                             lines.next();
                             let n: usize = t.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
-                            for _ in 0..n.min(limits.max_vertices) {
-                                let v: Vec<f32> = lines
-                                    .next()
-                                    .unwrap_or("")
-                                    .split_whitespace()
-                                    .map(num)
-                                    .collect();
+                            for l in lines.by_ref().take(n.min(limits.max_vertices)) {
+                                let v: Vec<f32> = l.split_whitespace().map(num).collect();
                                 o.verts.push([
                                     v.first().copied().unwrap_or(0.0),
                                     v.get(1).copied().unwrap_or(0.0),
@@ -136,6 +131,9 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
                             lines.next();
                             let n: usize = t.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
                             for _ in 0..n.min(limits.max_triangles) {
+                                if lines.peek().is_none() {
+                                    break;
+                                }
                                 let (mut flags, mut mat, mut refs) = (0u32, 0u32, Vec::new());
                                 while let Some(l) = lines.next() {
                                     let s: Vec<&str> = l.split_whitespace().collect();
@@ -158,12 +156,8 @@ pub(crate) fn read_ac3d(d: &[u8], limits: &Limits) -> Result<Mesh> {
                                         Some("refs") => {
                                             let k: usize =
                                                 s.get(1).and_then(|v| v.parse().ok()).unwrap_or(0);
-                                            for _ in 0..k.min(1 << 16) {
-                                                let r: Vec<&str> = lines
-                                                    .next()
-                                                    .unwrap_or("")
-                                                    .split_whitespace()
-                                                    .collect();
+                                            for l in lines.by_ref().take(k.min(1 << 16)) {
+                                                let r: Vec<&str> = l.split_whitespace().collect();
                                                 refs.push((
                                                     r.first()
                                                         .and_then(|v| v.parse().ok())

@@ -1,10 +1,12 @@
-//! 实验室仪器自己的谱图文件：OMNIC 的红外和拉曼（`.spa`、`.spg`）、布鲁克 OPUS、X 射线粉末衍射
-//! （布鲁克 `.raw`、`.brml`，帕纳科 `.xrdml`），和两三列数的文字（`.xy`、`.xye`、`.dpt`、`.chi`）。
+//! 实验室仪器自己的谱图文件：OMNIC 的红外和拉曼（`.spa`、`.spg`）、布鲁克 OPUS、雷尼绍的拉曼
+//! （`.wdf`）、珀金埃尔默的红外和紫外（`.sp`）、X 射线粉末衍射（布鲁克 `.raw`、`.brml`，帕纳科 `.xrdml`），和两三列数的文字（`.xy`、`.xye`、`.dpt`、`.chi`）。
 //! 读成上游画谱图用的模型，坐标轴、峰和读数都由它来。
 
+mod elmer;
 mod omnic;
 mod opus;
 mod powder;
+mod wire;
 
 use std::sync::Arc;
 
@@ -21,6 +23,8 @@ fn reader(ext: &str, b: &[u8]) -> Option<fn(&[u8]) -> Read> {
     Some(match ext {
         _ if omnic::is(b) => omnic::read,
         _ if opus::is(b) => opus::read,
+        _ if wire::is(b) => wire::read,
+        _ if elmer::is(b) => elmer::read,
         _ if powder::is_raw(b) => powder::raw,
         "xrdml" => powder::xrdml,
         "brml" => powder::brml,

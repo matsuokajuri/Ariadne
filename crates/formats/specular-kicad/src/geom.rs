@@ -286,7 +286,7 @@ pub fn polygon(points: &[Point]) -> BezPath {
 
 /// A rectangle `w` × `h` centred on the origin with corners rounded by `r`.
 pub fn round_rect(w: f64, h: f64, r: f64) -> BezPath {
-    let r = r.clamp(0.0, w.min(h) / 2.0);
+    let r = r.min(w.min(h) / 2.0).max(0.0);
     kurbo::RoundedRect::new(-w / 2.0, -h / 2.0, w / 2.0, h / 2.0, r).to_path(TOLERANCE)
 }
 
@@ -570,6 +570,15 @@ pub fn plain(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rectangles_of_absurd_sizes() {
+        for (w, h, r) in [(-5e29, 1.0, 0.1), (1.0, 1.0, -1.0), (0.0, 0.0, 9.0)] {
+            round_rect(w, h, r);
+        }
+        let b = round_rect(4.0, 2.0, 9.0).bounding_box();
+        assert!((b.width() - 4.0).abs() < 1e-3 && (b.height() - 2.0).abs() < 1e-3);
+    }
 
     #[test]
     fn arcs_go_through_their_middle_point() {

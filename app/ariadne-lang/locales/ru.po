@@ -10291,3 +10291,37 @@ msgstr "{n|Не показана # кривая|Не показаны # крив
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "Тип шкалы некоторых осей не поддерживается; они показаны в линейной шкале"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "Филогенетическое дерево"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "Конечные узлы"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "Ветви"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "Масштабная линейка"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "Показаны только первые деревья (не более {n})"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "Развёртка {n}"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "Аудит успеха"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "Аудит отказа"

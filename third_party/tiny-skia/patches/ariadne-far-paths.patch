@@ -1,0 +1,226 @@
+Ariadne patch to tiny-skia 0.12.0: paths that reach far beyond the canvas.
+
+What it changes
+  The bounds of a path that starts more than about 2^31 pixels to the left of the canvas, or
+  above it, came out wrong: the width was cut to an i32 and the right edge moved with it. The
+  rows of the antialiasing were then too short and the scan converter wrote past their end.
+  That panics, and as the blitter flushes once more when it is dropped, it panics again while
+  unwinding, which ends the whole program. Bounds are now cut at a distance that also leaves
+  room for supersampling.
+
+  Spans that begin before the bounds or end behind them (curves do, by a little) are cut to
+  them; upstream added the whole coordinate to the width where it meant to take off what is
+  outside.
+
+  Paths with coordinates whose squares don't fit into an f32 are not stroked, instead of
+  panicking.
+
+  What is drawn of any other path is the same, byte for byte (150,000 random paths).
+
+diff -ru a/src/geom.rs b/src/geom.rs
+--- a/src/geom.rs
++++ b/src/geom.rs
+@@ -8,8 +8,25 @@
+ 
+ use tiny_skia_path::{IntRect, IntSize, Rect};
+ 
++#[cfg(all(not(feature = "std"), feature = "no-std-float"))]
++use tiny_skia_path::NoStdFloat;
++
+ use crate::LengthU32;
+ 
++/// The edges of bounds are kept within this: the width between two of them, and each of them
++/// supersampled, fit into an `i32`. `Rect::round_out` cuts the width instead, which moves the
++/// right edge of what starts far to the left.
++pub const FAR: i32 = 100_000_000;
++
++/// `Rect::round_out` for bounds that can be of any size.
++pub fn round_out(r: &Rect) -> Option<IntRect> {
++    let far = |v: f32| (v as i32).clamp(-FAR, FAR);
++    let (left, top) = (far(r.left().floor()), far(r.top().floor()));
++    let right = far(r.right().ceil()).max(left + 1);
++    let bottom = far(r.bottom().ceil()).max(top + 1);
++    IntRect::from_ltrb(left, top, right, bottom)
++}
++
+ /// A screen `IntRect`.
+ ///
+ /// # Guarantees
+diff -ru a/src/painter.rs b/src/painter.rs
+--- a/src/painter.rs
++++ b/src/painter.rs
+@@ -434,6 +434,14 @@
+                 }
+             }
+         } else {
++            // The stroker works with squares of coordinates, which have to fit into an `f32`.
++            let b = path.bounds();
++            let far = [b.left(), b.top(), b.right(), b.bottom()];
++            if far.iter().any(|v| v.abs() > 1e16) {
++                log::warn!("path stroking failed");
++                return;
++            }
++
+             let path = match path.stroke(stroke, res_scale) {
+                 Some(v) => v,
+                 None => {
+diff -ru a/src/scan/hairline.rs b/src/scan/hairline.rs
+--- a/src/scan/hairline.rs
++++ b/src/scan/hairline.rs
+@@ -12,7 +12,7 @@
+ 
+ use crate::blitter::Blitter;
+ use crate::fixed_point::{fdot16, fdot6};
+-use crate::geom::ScreenIntRect;
++use crate::geom::{round_out, ScreenIntRect};
+ use crate::line_clipper;
+ use crate::math::LENGTH_U32_ONE;
+ use crate::path_geometry;
+@@ -166,7 +166,7 @@
+         let ibounds = match path
+             .bounds()
+             .outset(cap_out, cap_out)
+-            .and_then(|r| r.round_out())
++            .and_then(|r| round_out(&r))
+         {
+             Some(v) => v,
+             None => return,
+diff -ru a/src/scan/path.rs b/src/scan/path.rs
+--- a/src/scan/path.rs
++++ b/src/scan/path.rs
+@@ -14,7 +14,7 @@
+ use crate::edge::{Edge, LineEdge};
+ use crate::edge_builder::{BasicEdgeBuilder, ShiftedIntRect};
+ use crate::fixed_point::{fdot16, fdot6, FDot16};
+-use crate::geom::{IntRectExt, ScreenIntRect};
++use crate::geom::{IntRectExt, ScreenIntRect, FAR};
+ 
+ #[cfg(all(not(feature = "std"), feature = "no-std-float"))]
+ use tiny_skia_path::NoStdFloat;
+@@ -85,7 +85,7 @@
+ fn round_down_to_int(x: f32) -> i32 {
+     let mut xx = x as f64;
+     xx -= CONSERVATIVE_ROUND_BIAS;
+-    i32::saturate_from(xx.ceil())
++    i32::saturate_from(xx.ceil()).clamp(-FAR, FAR)
+ }
+ 
+ // Round the value up. This is used to round the right and bottom of a rectangle.
+@@ -94,7 +94,7 @@
+ fn round_up_to_int(x: f32) -> i32 {
+     let mut xx = x as f64;
+     xx += CONSERVATIVE_ROUND_BIAS;
+-    i32::saturate_from(xx.floor())
++    i32::saturate_from(xx.floor()).clamp(-FAR, FAR)
+ }
+ 
+ pub fn fill_path_impl(
+@@ -195,6 +195,14 @@
+     );
+ }
+ 
++/// What of `left..right` lies on the canvas: curves can go a little beyond it on either side.
++fn span(left: i32, right: i32, right_clip: u32) -> Option<(u32, LengthU32)> {
++    let left = left.max(0) as u32;
++    let right = (right.max(0) as u32).min(right_clip);
++    let width = LengthU32::new(right.checked_sub(left)?)?;
++    Some((left, width))
++}
++
+ // TODO: simplify!
+ fn walk_edges(
+     fill_rule: FillRule,
+@@ -213,14 +221,14 @@
+ 
+     loop {
+         let mut w = 0i32;
+-        let mut left = 0u32;
++        let mut left = 0i32;
+         let mut prev_x = edges[0].x;
+ 
+         let mut curr_idx = edges[0].next.unwrap() as usize;
+         while edges[curr_idx].first_y <= curr_y as i32 {
+             debug_assert!(edges[curr_idx].last_y >= curr_y as i32);
+ 
+-            let x = fdot16::round_to_i32(edges[curr_idx].x) as u32; // TODO: check
++            let x = fdot16::round_to_i32(edges[curr_idx].x);
+ 
+             if (w & winding_mask) == 0 {
+                 // we're starting interval
+@@ -231,7 +239,7 @@
+ 
+             if (w & winding_mask) == 0 {
+                 // we finished an interval
+-                if let Some(width) = LengthU32::new(x - left) {
++                if let Some((left, width)) = span(left, x, right_clip) {
+                     blitter.blit_h(left, curr_y, width);
+                 }
+             }
+@@ -294,7 +302,7 @@
+ 
+         if (w & winding_mask) != 0 {
+             // was our right-edge culled away?
+-            if let Some(width) = LengthU32::new(right_clip - left) {
++            if let Some((left, width)) = span(left, right_clip as i32, right_clip) {
+                 blitter.blit_h(left, curr_y, width);
+             }
+         }
+diff -ru a/src/scan/path_aa.rs b/src/scan/path_aa.rs
+--- a/src/scan/path_aa.rs
++++ b/src/scan/path_aa.rs
+@@ -6,12 +6,12 @@
+ 
+ use core::convert::TryFrom;
+ 
+-use crate::{FillRule, IntRect, LengthU32, Path, Rect};
++use crate::{FillRule, IntRect, LengthU32, Path};
+ 
+ use crate::alpha_runs::AlphaRuns;
+ use crate::blitter::Blitter;
+ use crate::color::AlphaU8;
+-use crate::geom::{IntRectExt, ScreenIntRect};
++use crate::geom::{round_out, IntRectExt, ScreenIntRect};
+ use crate::math::left_shift;
+ 
+ #[cfg(all(not(feature = "std"), feature = "no-std-float"))]
+@@ -30,16 +30,7 @@
+     clip: &ScreenIntRect,
+     blitter: &mut dyn Blitter,
+ ) {
+-    // Unlike `path.bounds.to_rect()?.round_out()`,
+-    // this method rounds out first and then converts into a Rect.
+-    let ir = Rect::from_ltrb(
+-        path.bounds().left().floor(),
+-        path.bounds().top().floor(),
+-        path.bounds().right().ceil(),
+-        path.bounds().bottom().ceil(),
+-    )
+-    .and_then(|r| r.round_out());
+-    let ir = match ir {
++    let ir = match round_out(&path.bounds()) {
+         Some(v) => v,
+         None => return,
+     };
+@@ -222,14 +213,14 @@
+         let iy = (y >> SHIFT) as i32;
+         debug_assert!(iy >= self.base.curr_iy);
+ 
+-        // hack, until I figure out why my cubics (I think) go beyond the bounds
+-        match x.checked_sub(self.base.super_left) {
+-            Some(n) => x = n,
+-            None => {
+-                width = LengthU32::new(x + width.get()).unwrap();
+-                x = 0;
+-            }
+-        }
++        // Curves can go a little beyond the bounds, on either side: what lies outside is cut off.
++        let right = self.base.width.get() << SHIFT;
++        let stop = (x + width.get()).saturating_sub(self.base.super_left).min(right);
++        x = x.saturating_sub(self.base.super_left);
++        width = match LengthU32::new(stop.saturating_sub(x)) {
++            Some(v) => v,
++            None => return,
++        };
+ 
+         debug_assert!(y as i32 >= self.base.curr_y);
+         if self.base.curr_y != y as i32 {

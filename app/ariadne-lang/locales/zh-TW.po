@@ -10291,3 +10291,37 @@ msgstr "{n} 條曲線未顯示"
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "部分座標軸的刻度類型不受支援，已按線性刻度顯示"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "演化樹"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "末端節點"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "分支"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "比例尺"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "僅顯示前 {n} 棵演化樹"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "第 {n} 次掃描"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "稽核成功"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "稽核失敗"

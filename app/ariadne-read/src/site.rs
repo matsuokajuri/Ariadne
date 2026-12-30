@@ -204,6 +204,11 @@ impl Site {
         }
     }
 
+    /// 单文件网页（MHTML）：整份交给浏览器自己拆。
+    pub fn packed(&self) -> bool {
+        self.kind == Kind::Packed
+    }
+
     /// 网页太大，要分几段给。
     pub fn large(&self) -> bool {
         self.large.is_some()

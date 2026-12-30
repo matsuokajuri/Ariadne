@@ -2248,8 +2248,8 @@ impl Pane<'_> {
         if let Some([r, g, b]) = shown.color {
             base.color = [r, g, b, 255];
         }
-        let gap = shown.gap;
         let mut text = shown.text;
+        let long = text.len();
         // 再长的话，后面的反正画到格子外面去了，排它却要几个 GB 的内存。
         if text.len() > LONGEST {
             text.truncate(text.floor_char_boundary(LONGEST));
@@ -2390,6 +2390,8 @@ impl Pane<'_> {
             width = widest(&lines);
         }
         // 会计格式：货币符号靠左，数字靠右，中间撑开。
+        // 去掉过字的，记的位置就对不上了。
+        let gap = shown.gap.filter(|_| text.len() == long);
         if let (Some((i, c)), 1, true) = (gap, lines.len(), upright && width <= room) {
             let (left, right) = (text[..i].to_owned(), text[i..].to_owned());
             let mut look = base.look(1.0);

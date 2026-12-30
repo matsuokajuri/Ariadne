@@ -1,0 +1,182 @@
+Ariadne patch to kurbo 0.13.1: numbers far beyond any drawing.
+
+What it changes
+  Curves: the number of pieces a curve or an arc is cut into grows with its size, and so do the
+  time and the memory for them: control points some 10^20 units away took more than there is,
+  which ends the program. `flatten` now makes one line of a curve that would take more than
+  65,536; `to_quads` stops at 4096 pieces, circles and arcs at 1024.
+
+  Lengths: `solve_itp` (behind `inv_arclen`) was asked for steps smaller than a float has between
+  two of its numbers when a curve is very long; it shifted by more than 63 bits, which is an
+  error in a checked build, and might not end. `arclen` halved such a curve twenty times over, a
+  million pieces. The accuracy now is what the numbers can hold.
+
+  Dashes: a dashed line to a point far away was worked out dash by dash to its end, which takes
+  minutes and gigabytes, and dashes of no length never end. Such paths, and those of more than a
+  million dashes, are now stroked without them, as Skia does.
+
+diff -ru a/src/arc.rs b/src/arc.rs
+--- a/src/arc.rs
++++ b/src/arc.rs
+@@ -80,7 +80,7 @@
+         // Number of subdivisions per ellipse based on error tolerance.
+         // Note: this may slightly underestimate the error for quadrants.
+         let n_err = (1.1163 * scaled_err).powf(1.0 / 6.0).max(3.999_999);
+-        let n = (n_err * self.sweep_angle.abs() * (1.0 / (2.0 * PI))).ceil();
++        let n = (n_err * self.sweep_angle.abs() * (1.0 / (2.0 * PI))).ceil().min(1024.0);
+         let angle_step = self.sweep_angle / n;
+         let n = n as usize;
+         let arm_len = (4.0 / 3.0) * (0.25 * angle_step).abs().tan() * sign;
+diff -ru a/src/bezpath.rs b/src/bezpath.rs
+--- a/src/bezpath.rs
++++ b/src/bezpath.rs
+@@ -641,7 +641,7 @@
+                 if let Some(p0) = last_pt {
+                     let q = QuadBez::new(p0, p1, p2);
+                     let params = q.estimate_subdiv(sqrt_tol);
+-                    let n = ((0.5 * params.val / sqrt_tol).ceil() as usize).max(1);
++                    let n = pieces(0.5 * params.val / sqrt_tol);
+                     let step = 1.0 / (n as f64);
+                     for i in 1..n {
+                         let u = (i as f64) * step;
+@@ -671,7 +671,12 @@
+                         sum += params.val;
+                         quad_buf.push((q, params));
+                     }
+-                    let n = ((0.5 * sum / sqrt_remain_tol).ceil() as usize).max(1);
++                    let n = pieces(0.5 * sum / sqrt_remain_tol);
++                    if n == 1 {
++                        callback(PathEl::LineTo(p3));
++                        last_pt = Some(p3);
++                        continue;
++                    }
+ 
+                     // Iterate through the quadratics, outputting the points of
+                     // subdivisions that fall within that quadratic.
+@@ -706,6 +711,17 @@
+     }
+ }
+ 
++/// How many lines a curve is cut into. One that reaches so far that it would take more than
++/// `MAX_PIECES`, or one whose size is not a number any more, is drawn as a single line.
++fn pieces(n: f64) -> usize {
++    const MAX_PIECES: f64 = 65_536.0;
++    if n <= MAX_PIECES {
++        (n.ceil() as usize).max(1)
++    } else {
++        1
++    }
++}
++
+ impl Mul<PathEl> for Affine {
+     type Output = PathEl;
+ 
+diff -ru a/src/circle.rs b/src/circle.rs
+--- a/src/circle.rs
++++ b/src/circle.rs
+@@ -114,7 +114,7 @@
+             (4, 0.551915024494)
+         } else {
+             // This is empirically determined to fall within error tolerance.
+-            let n = (1.1163 * scaled_err).powf(1.0 / 6.0).ceil() as usize;
++            let n = ((1.1163 * scaled_err).powf(1.0 / 6.0).ceil() as usize).clamp(4, 1024);
+             // Note: this isn't minimum error, but it is simple and we can easily
+             // estimate the error.
+             let arm_len = (4.0 / 3.0) * (FRAC_PI_2 / (n as f64)).tan();
+diff -ru a/src/common.rs b/src/common.rs
+--- a/src/common.rs
++++ b/src/common.rs
+@@ -708,6 +708,8 @@
+     mut ya: f64,
+     mut yb: f64,
+ ) -> Result<(f64, f64), E> {
++    // No finer than the numbers themselves are.
++    let epsilon = epsilon.max(f64::EPSILON * a.abs().max(b.abs()));
+     let n1_2 = (((b - a) / epsilon).log2().ceil() - 1.0).max(0.0) as usize;
+     let nmax = n0 + n1_2;
+     let mut scaled_epsilon = epsilon * (1u64 << nmax) as f64;
+diff -ru a/src/cubicbez.rs b/src/cubicbez.rs
+--- a/src/cubicbez.rs
++++ b/src/cubicbez.rs
+@@ -91,7 +91,7 @@
+         let p1x2 = 3.0 * self.p1.to_vec2() - self.p0.to_vec2();
+         let p2x2 = 3.0 * self.p2.to_vec2() - self.p3.to_vec2();
+         let err = (p2x2 - p1x2).hypot2();
+-        let n = ((err / max_hypot2).powf(1. / 6.0).ceil() as usize).max(1);
++        let n = ((err / max_hypot2).powf(1. / 6.0).ceil() as usize).clamp(1, 4096);
+ 
+         ToQuads { c: *self, n, i: 0 }
+     }
+@@ -658,7 +658,7 @@
+         return arclen_quadrature_core(GAUSS_LEGENDRE_COEFFS_16_HALF, dm, dm1, dm2);
+     }
+     let est_gauss24_error = (est.powi(9) * 3.5e-16).min(3.5e-3) * lp_lc;
+-    if est_gauss24_error < accuracy || depth >= 20 {
++    if est_gauss24_error < accuracy || depth >= 20 || !lp_lc.is_finite() {
+         return arclen_quadrature_core(GAUSS_LEGENDRE_COEFFS_24_HALF, dm, dm1, dm2);
+     }
+     let (c0, c1) = c.subdivide();
+@@ -671,7 +671,11 @@
+     /// This is an adaptive subdivision approach using Legendre-Gauss quadrature
+     /// in the base case, and an error estimate to decide when to subdivide.
+     fn arclen(&self, accuracy: f64) -> f64 {
+-        arclen_rec(self, accuracy, 0)
++        // No finer than the numbers themselves are.
++        let around = (self.p1 - self.p0).hypot()
++            + (self.p2 - self.p1).hypot()
++            + (self.p3 - self.p2).hypot();
++        arclen_rec(self, accuracy.max(1e-14 * around), 0)
+     }
+ }
+ 
+diff -ru a/src/stroke.rs b/src/stroke.rs
+--- a/src/stroke.rs
++++ b/src/stroke.rs
+@@ -287,6 +287,11 @@
+ ) {
+     if style.dash_pattern.is_empty() {
+         stroke_undashed(path, style, tolerance, ctx);
++        return;
++    }
++    let path: Vec<PathEl> = path.into_iter().collect();
++    if too_many_dashes(&path, style) {
++        stroke_undashed(path, style, tolerance, ctx);
+     } else {
+         let dashed = dash_iter(
+             path.into_iter(),
+@@ -298,6 +303,35 @@
+     }
+ }
+ 
++/// Whether a path is so long for its dashes that working them out would take too much time and
++/// memory.
++fn too_many_dashes(path: &[PathEl], style: &Stroke) -> bool {
++    const MAX_DASHES: f64 = 1_000_000.0;
++    let (mut start, mut last) = (Point::ZERO, Point::ZERO);
++    let mut length = 0.0;
++    for el in path {
++        let to = match *el {
++            PathEl::MoveTo(p) => {
++                start = p;
++                last = p;
++                continue;
++            }
++            PathEl::LineTo(p) => [p, p, p],
++            PathEl::QuadTo(p1, p2) => [p1, p2, p2],
++            PathEl::CurveTo(p1, p2, p3) => [p1, p2, p3],
++            PathEl::ClosePath => [start; 3],
++        };
++        for p in to {
++            length += (p - last).hypot();
++            last = p;
++        }
++    }
++    let one: f64 = style.dash_pattern.iter().sum();
++    let count = length / one * style.dash_pattern.len() as f64;
++    // Not a number: neither the path nor the dashes have a length.
++    count.is_nan() || count > MAX_DASHES
++}
++
+ /// Version of stroke expansion for styles with no dashes.
+ fn stroke_undashed(
+     path: impl IntoIterator<Item = PathEl>,

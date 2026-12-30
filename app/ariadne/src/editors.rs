@@ -207,7 +207,7 @@ const DATA: &[&str] = &[
 
 const BINARY: &str = " sqlite sqlite3 db3 dbf parquet feather arrow \
 sav zsav por dta sas7bdat xpt rds rda rdata \
-evtx pcap pcapng cap ttyrec cer crt der p7b p7c crl safetensors gguf onnx pt pth ckpt pkl pickle joblib bson cbor msgpack ans ice cia xb adf idf tnd bam wkb spa spg brml bcif mmtf prism ";
+evtx evt pcap pcapng cap ttyrec cer crt der p7b p7c crl safetensors gguf onnx pt pth ckpt pkl pickle joblib bson cbor msgpack ans ice cia xb adf idf tnd bam wkb spa spg brml bcif mmtf prism ";
 
 const MODEL: &[&str] = &[
     "blender",
@@ -384,9 +384,15 @@ erf rwl x3f ",
         " sgf ",
         &["sabaki", "multigo", "drago", "lizzie", "katrain"],
     ),
-    craft(" kif kifu csa ", &["shogigui", "shogidokoro", "kifuw"]),
+    craft(
+        " kif kifu ki2 ki2u csa ",
+        &["shogigui", "shogidokoro", "kifuw"],
+    ),
     craft(" xqf ", &["xqstudio", "ccbridge"]),
-    craft(" pgn sgf kif kifu csa enex ", CODE),
+    craft(
+        " pgn sgf kif kifu ki2 ki2u csa gib ngf ugi fen epd enex ",
+        CODE,
+    ),
     craft(" ggb ", &["geogebra"]),
     craft(" cdxml cdx ", &["chemdraw", "marvinsketch"]),
     craft(" cdxml ", CODE),
@@ -548,7 +554,7 @@ ogex nff irrmesh q3o q3s cob ter csm lws ",
     ),
     craft(" abr csh acb aco ", &["photoshop", "affinity", "photo"]),
     craft(" kpp ", &["krita"]),
-    craft(" gpl ", &["gimp", "inkscape", "krita"]),
+    craft(" gpl pal ", &["gimp", "inkscape", "krita"]),
     craft(" gpl ", CODE),
     craft(
         " kicad_pcb brd kicad_sch sch kicad_sym kicad_mod ",
@@ -577,6 +583,11 @@ ogex nff irrmesh q3o q3s cob ter csm lws ",
     craft(" sfd glyphs glif ttx ", CODE),
     craft(" dcm nii nrrd mha mhd lif nd2 lsm oif oib zvi ", SCAN),
     craft(" jdx dx jcamp xrdml xy xye chi s1p s2p s3p s4p ", CODE),
+    craft(
+        " nwk newick treefile contree nex nexus nxs ",
+        &["figtree", "dendroscope", "mesquite"],
+    ),
+    craft(" nwk newick treefile contree nex nexus nxs ", CODE),
 ];
 
 const fn craft(list: &'static str, tools: &'static [&'static str]) -> Craft {

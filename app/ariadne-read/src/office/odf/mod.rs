@@ -271,7 +271,7 @@ impl Odf {
             .filter_map(|d| {
                 let (name, rest) = d.split_once('=')?;
                 let mark = rest.chars().next()?;
-                let uri = rest[1..].split(mark).next()?;
+                let uri = rest[mark.len_utf8()..].split(mark).next()?;
                 Some((
                     name.trim().to_owned(),
                     format!(" xmlns:{}={mark}{uri}{mark}", name.trim()),
@@ -482,7 +482,8 @@ fn length(s: &str) -> Option<f64> {
         "" => return number(v).filter(|v| *v == 0.0),
         _ => return None,
     };
-    Some(number(v)? * k)
+    // 坏了的文件里会有几百公里长的边框。
+    Some((number(v)? * k).clamp(-200_000.0, 200_000.0))
 }
 
 fn percent(s: &str) -> Option<f64> {

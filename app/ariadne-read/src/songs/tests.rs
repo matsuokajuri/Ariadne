@@ -316,6 +316,24 @@ fn music_xml() {
     assert_eq!(read(&packed).unwrap().voices.len(), 2);
 }
 
+/// 写错了的数：不合理的大，也照样读得完。
+#[test]
+fn music_xml_with_absurd_numbers() {
+    for (from, to) in [
+        ("<octave>4", "<octave>99999999999999999999"),
+        ("<octave>4", "<octave>-1e30"),
+        ("<alter>1", "<alter>-1e30"),
+        ("<chromatic>-2", "<chromatic>1e308"),
+        ("<midi-unpitched>37", "<midi-unpitched>-1e30"),
+        ("<duration>2", "<duration>1e308"),
+        ("<divisions>2", "<divisions>0.0000001"),
+        ("<per-minute>60", "<per-minute>1e308"),
+    ] {
+        assert!(XML.contains(from), "{from}");
+        let _ = read(XML.replace(from, to).as_bytes());
+    }
+}
+
 #[test]
 fn abc_tunes() {
     let one = "%abc-2.1\nX:1\nT:Test\nM:3/4\nL:1/8\nQ:1/4=90\nK:G\n\

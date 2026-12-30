@@ -10291,3 +10291,37 @@ msgstr "곡선 {n}개가 표시되지 않음"
 #: ariadne-read/src/office/origin/mod.rs
 msgid "部分坐标轴的刻度类型不受支持，已按线性刻度显示"
 msgstr "일부 축의 눈금 유형이 지원되지 않아 선형 눈금으로 표시함"
+
+#: ariadne-read/src/phylo.rs
+msgid "进化树"
+msgstr "계통수"
+
+#: ariadne-read/src/phylo.rs
+msgid "末端节点"
+msgstr "말단 노드"
+
+#: ariadne-read/src/phylo.rs
+msgid "分支"
+msgstr "가지"
+
+#: ariadne-read/src/phylo.rs
+msgid "比例尺"
+msgstr "축척 막대"
+
+#: ariadne-read/src/phylo.rs
+msgid "仅显示前 {n} 棵进化树"
+msgstr "처음 {n}개의 계통수만 표시됩니다"
+
+#: ariadne-read/src/waves/clamp.rs
+msgid "第 {n} 次扫描"
+msgstr "스윕 {n}"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核成功"
+msgstr "감사 성공"
+
+#: ariadne-read/src/office/records/evt.rs
+msgctxt "事件日志"
+msgid "审核失败"
+msgstr "감사 실패"

@@ -329,7 +329,7 @@ pub fn read(source: &Arc<Source>) -> Option<Maps> {
                 .flat_map(|(l, _)| l.all("chunk"))
                 .map(|c| ["x", "y", "width", "height"].map(|k| c.num(k) as i64)),
         )
-        .map(|[x, y, w, h]| [x, y, x + w, y + h])
+        .map(|[x, y, w, h]| [x, y, x.saturating_add(w), y.saturating_add(h)])
         .reduce(|a, b| {
             [
                 a[0].min(b[0]),
@@ -340,7 +340,7 @@ pub fn read(source: &Arc<Source>) -> Option<Maps> {
         });
     if let Some([x0, y0, x1, y1]) = edges {
         map.from = (x0, y0);
-        map.cells = (x1 - x0, y1 - y0);
+        map.cells = (x1.saturating_sub(x0), y1.saturating_sub(y0));
     }
     if !(1..=1 << 20).contains(&map.cells.0) || !(1..=1 << 20).contains(&map.cells.1) {
         return Some(out);

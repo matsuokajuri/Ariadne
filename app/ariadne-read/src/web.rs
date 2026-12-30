@@ -1091,6 +1091,8 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
         b.ask("Emulation.setScriptExecutionDisabled", off)?;
     }
     let page = site.address();
+    // 单文件网页里的脚本从来不跑，也就不会回话。
+    let alive = scripts && !site.packed();
     let told = site.told().map(str::to_owned);
     let main = b.ask("Page.getFrameTree", json!({}))?["frameTree"]["frame"]["id"].clone();
     b.site = Some(site.within(main.as_str().unwrap_or("")));
@@ -1116,7 +1118,7 @@ fn print(exe: &Path, site: Site, scripts: bool) -> Result<Printed> {
     // 单文件网页（MHTML）里脚本一律不跑，也就没有计时器可等，所以在这边等。
     let seen = b.settle(SETTLE)?;
     let high = seen[3].as_f64().unwrap_or(0.0);
-    if seen[2] == json!(1) && high > f64::from(window) && !b.stopped() {
+    if alive && seen[2] == json!(1) && high > f64::from(window) && !b.stopped() {
         // 滚动到才出现的内容：把窗口拉到整页那么高，让它们都出来。
         b.run(SEEN)?;
         b.window(high.min(30_000.0) as u32)?;

@@ -175,14 +175,18 @@ wks wk1 wk3 wk4 123 wq1 wq2 wb1 wb2 wb3 qpw xlr wdb uos ",
     part(
         key!("邮件、日历和名片"),
         key!("文档"),
-        " eml msg emlx mbox mbx oft nws tnef p7m pst ost dbx olm ics ifb vcs vcf vcard ",
+        " eml msg emlx mbox mbx oft nws tnef p7m pst ost dbx olm ics ical ifb vcs vcf vcard ",
     ),
     part(
         key!("思维导图"),
         key!("思维导图"),
         " xmind mindnode mmap mmat mm km opml smmx itmz emmx ",
     ),
-    part(key!("棋谱"), key!("棋谱"), " pgn sgf kif kifu csa xqf "),
+    part(
+        key!("棋谱"),
+        key!("棋谱"),
+        " pgn sgf kif kifu csa xqf ki2 ki2u gib ngf ugi fen epd ",
+    ),
 ];
 
 /// 三维、动画、图纸、地图、字体，和医学、天文、显微镜的数据。
@@ -206,7 +210,7 @@ msh inp nas unv su2 cdb k citygml cityjson ",
     part(
         key!("图纸和图表"),
         key!("图纸"),
-        " dwg dxf dwt dws dgn dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch kicad_sym kicad_mod lbr pcbdoc schdoc pcblib schlib epro epro2 elibz elibz2 asc asy vsd vsdx vdx drawio excalidraw tldr dia bpmn dmn graphml gexf \
+        " dwg dxf dwt dws dgn dwf dwfx w2d slddrw idw catdrawing gds gbr gerber kicad_pcb brd kicad_sch sch kicad_sym kicad_mod lbr pcbdoc schdoc pcblib schlib epro epro2 elibz elibz2 asc asy vsd vsdx vdx drawio excalidraw tldr dia bpmn dmn graphml gexf nwk newick treefile contree nex nexus nxs \
 mmd mermaid eddx plt hpgl ",
     ),
     part(
@@ -222,7 +226,7 @@ mmd mermaid eddx plt hpgl ",
     part(
         key!("医学、天文和显微镜"),
         key!("科学数据"),
-        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm czi oif oib zvi h5 hdf5 edf bdf hea vhdr mseed miniseed ms3 seed sac ab1 scf jdx dx jcamp spc spa spg xrdml brml xy xye chi mzml mzxml s1p s2p s3p s4p mf4 ",
+        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm czi oif oib zvi h5 hdf5 edf bdf hea vhdr mseed miniseed ms3 seed sac ab1 scf jdx dx jcamp spc spa spg xrdml brml xy xye chi mzml mzxml s1p s2p s3p s4p mf4 abf wdf sp ",
     ),
     part(
         key!("打印和加工路径"),
@@ -243,7 +247,7 @@ mmd mermaid eddx plt hpgl ",
     part(
         key!("笔刷、渐变和色板"),
         key!("预设"),
-        " abr csh acb aco gpl brush brushset swatches kpp ",
+        " abr csh acb aco gpl pal brush brushset swatches kpp ",
     ),
     part(
         key!("剪辑工程"),
@@ -288,7 +292,7 @@ pub const TEXT: &[Part] = &[
     part(
         key!("日志、证书和其他数据"),
         key!("数据"),
-        " evtx pcap pcapng cap cer crt der pem p7b p7c csr p10 crl safetensors gguf onnx pt pth ckpt pkl pickle joblib ged gedcom eaf textgrid fa fasta fna faa fq fastq gff gff3 gtf bed bedgraph narrowpeak broadpeak sam bam ",
+        " evtx evt pcap pcapng cap cer crt der pem p7b p7c csr p10 crl safetensors gguf onnx pt pth ckpt pkl pickle joblib ged gedcom eaf textgrid fa fasta fna faa fq fastq gff gff3 gtf bed bedgraph narrowpeak broadpeak sam bam ",
     ),
 ];
 

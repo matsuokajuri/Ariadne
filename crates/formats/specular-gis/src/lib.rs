@@ -236,7 +236,7 @@ pub(crate) fn xml_text(data: &[u8]) -> Result<std::borrow::Cow<'_, str>, String>
         .split_once("encoding=")
         .and_then(|(_, r)| {
             let q = r.chars().next()?;
-            r[1..].split(q).next().map(str::to_string)
+            r[q.len_utf8()..].split(q).next().map(str::to_string)
         })
         .and_then(|e| encoding_rs::Encoding::for_label(e.trim().as_bytes()));
     match declared {

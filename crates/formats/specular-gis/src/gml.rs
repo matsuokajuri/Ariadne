@@ -1015,6 +1015,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_declaration_with_a_strange_quote() {
+        let b = b"<?xml version=\"1.0\" encoding=\xEF\xBF\xBDutf-8\"?><a/>";
+        assert!(crate::xml_text(b).is_ok());
+        assert!(crate::xml_text(b"<?xml encoding=\xFFx?><a/>").is_err());
+        assert!(crate::xml_text(b"<?xml encoding=").is_ok());
+    }
+
+    #[test]
     fn gml32_features() {
         let g = br#"<?xml version="1.0"?>
 <wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:app="urn:app">

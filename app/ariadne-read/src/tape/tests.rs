@@ -235,5 +235,8 @@ fn nothing_to_hear() {
     let text = |s: &str| Arc::new(Source::from_vec("a.aup", s.as_bytes().to_vec()));
     assert!(mixed(&text("<html/>")).is_none());
     assert!(mixed(&text(r#"<project rate="8000"/>"#)).unwrap().is_err());
+    // 说有四十亿个采样，其实只有一百个。
+    let own = r#"<project rate="8000"><wavetrack><waveclip><sequence numsamples="4294967295"><waveblock start="0"><silentblockfile len="100"/></waveblock></sequence></waveclip></wavetrack></project>"#;
+    assert_eq!(project::read(own).unwrap().tracks[0].clips[0].len, 100);
     assert!(Folder(Default::default()).get(&Block::Row(1)).is_none());
 }

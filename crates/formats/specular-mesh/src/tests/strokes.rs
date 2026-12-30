@@ -324,6 +324,10 @@ kids 0
     let m = read_ok(MeshFormat::Ac3d, a, &NoResolver);
     check(&m, 3 + 1, 0, [0.0; 3], [1.0, 1.0, 0.0]);
     assert_eq!(shades(&m), [[255, 0, 0]]);
+    // More promised than there is: what is there is shown, at once.
+    let a = String::from_utf8_lossy(a).replace("numsurf 2", "numsurf 99999999999");
+    let m = read_ok(MeshFormat::Ac3d, a.as_bytes(), &NoResolver);
+    check(&m, 3 + 1, 0, [0.0; 3], [1.0, 1.0, 0.0]);
     let chunk = |id: &[u8], body: &[u8]| {
         let mut c = id.to_vec();
         c.extend((body.len() as u32).to_be_bytes());

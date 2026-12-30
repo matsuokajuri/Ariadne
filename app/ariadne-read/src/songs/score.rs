@@ -264,7 +264,7 @@ impl<'a, 's> Reader<'a, 's> {
         let (mut tone, mut channel) = (None, 0.0);
         for m in about.iter().flat_map(|a| a.all("midi-instrument")) {
             if let Some(k) = value(m, "midi-unpitched") {
-                drums.insert(m.at("id").unwrap_or(""), k as i64 - 1);
+                drums.insert(m.at("id").unwrap_or(""), k.clamp(1.0, 128.0) as i64 - 1);
             }
             tone = tone.or(value(m, "midi-program").map(|p| (p - 1.0).clamp(0.0, 127.0) as u8));
             channel = value(m, "midi-channel").unwrap_or(channel);
@@ -362,7 +362,7 @@ impl<'a, 's> Reader<'a, 's> {
         if let Some(t) = e.kid("transpose") {
             let steps = value(t, "chromatic").unwrap_or(0.0);
             let octaves = value(t, "octave-change").unwrap_or(0.0);
-            self.shift = (steps + octaves * 12.0) as i64;
+            self.shift = (steps + octaves * 12.0).clamp(-120.0, 120.0) as i64;
         }
         if let Some(r) = e.down("measure-style/measure-repeat") {
             let n = r.words().trim().parse().unwrap_or(1);
@@ -385,11 +385,11 @@ impl<'a, 's> Reader<'a, 's> {
                 "B" => 11,
                 _ => return None,
             };
-            Some(step + 12 * (value(p, octave)? as i64 + 1))
+            Some(step + 12 * (value(p, octave)?.clamp(-2.0, 12.0) as i64 + 1))
         };
         let key = match (e.kid("pitch"), e.kid("unpitched")) {
             (Some(p), _) => {
-                let alter = value(p, "alter").unwrap_or(0.0).round() as i64;
+                let alter = value(p, "alter").unwrap_or(0.0).round().clamp(-12.0, 12.0) as i64;
                 place(p, "step", "octave")? + alter + self.shift
             }
             (None, u) => {

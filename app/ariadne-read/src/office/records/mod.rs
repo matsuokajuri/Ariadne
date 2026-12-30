@@ -11,6 +11,7 @@ mod columns;
 mod dbf;
 mod dta;
 mod events;
+mod evt;
 pub mod genes;
 pub(crate) mod kin;
 pub(crate) mod orc;
@@ -191,6 +192,8 @@ pub fn open(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         sas::open_transport(source)
     } else if events::is_log(bytes) {
         events::open(source, stem)
+    } else if evt::is_log(bytes) {
+        evt::open(source, stem)
     } else if traces::is_capture(bytes) {
         traces::open(source, stem)
     } else if crate::extension(source.path()) == "dbf" {

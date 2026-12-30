@@ -1,4 +1,4 @@
-//! 将棋的棋谱：各种软件通用的 KIF（`.kif`、`.kifu`）和对局网站用的 CSA。
+//! 将棋的棋谱：各种软件通用的 KIF（`.kif`、`.kifu`）、书报上那样写的 KI2 和对局网站用的 CSA。
 
 use std::fmt::Write;
 
@@ -159,6 +159,84 @@ impl Board {
         Some(())
     }
 
+    /// `from` 上的棋子照走法能不能走到 `to`。
+    fn reaches(&self, from: (usize, usize), to: (usize, usize)) -> bool {
+        let Some((kind, late)) = self.at[from.0][from.1] else {
+            return false;
+        };
+        let (r, c) = (from.0 as i32, from.1 as i32);
+        // 往前是负的。
+        let ahead = if late { -1 } else { 1 };
+        let (dr, dc) = ((to.0 as i32 - r) * ahead, to.1 as i32 - c);
+        let far = dr.abs().max(dc.abs());
+        if far == 0 {
+            return false;
+        }
+        let (sr, sc) = ((to.0 as i32 - r).signum(), dc.signum());
+        let clear =
+            || (1..far).all(|i| self.at[(r + sr * i) as usize][(c + sc * i) as usize].is_none());
+        let line = dr == 0 || dc == 0;
+        let slant = dr.abs() == dc.abs();
+        match kind {
+            0 => (dr, dc) == (-1, 0),
+            1 => dc == 0 && dr < 0 && clear(),
+            2 => dr == -2 && dc.abs() == 1,
+            3 => far == 1 && (dr == -1 || slant),
+            5 => slant && clear(),
+            6 => line && clear(),
+            7 => far == 1,
+            12 => far == 1 || slant && clear(),
+            13 => far == 1 || line && clear(),
+            // 金，和当金用的。
+            _ => far == 1 && !(dr == 1 && dc != 0),
+        }
+    }
+
+    /// 不写从哪儿来的，照走法找：能走到的有好几个时，看后面写的左右和进退。
+    /// 里面是 `None` 的是打入；外面是 `None` 的分不清。
+    fn whence(
+        &self,
+        kind: usize,
+        to: (usize, usize),
+        late: bool,
+        how: &str,
+    ) -> Option<Option<(usize, usize)>> {
+        if how.contains('\u{6253}') {
+            return Some(None);
+        }
+        let ahead = if late { -1 } else { 1 };
+        let mut all: Vec<(usize, usize)> = (0..81)
+            .map(|i| (i / 9, i % 9))
+            .filter(|p| self.at[p.0][p.1] == Some((kind, late)) && self.reaches(*p, to))
+            .collect();
+        if all.is_empty() {
+            return Some(None);
+        }
+        // 这一步往前走了几行；从走的人那边看，来的地方在右边几列。
+        let up = |p: &(usize, usize)| (p.0 as i32 - to.0 as i32) * ahead;
+        let right = |p: &(usize, usize)| (to.1 as i32 - p.1 as i32) * ahead;
+        for c in how.chars() {
+            match c {
+                // 上、行、入；寄；引；直。
+                '\u{4E0A}' | '\u{884C}' | '\u{5165}' => all.retain(|p| up(p) > 0),
+                '\u{5BC4}' => all.retain(|p| up(p) == 0),
+                '\u{5F15}' => all.retain(|p| up(p) < 0),
+                '\u{76F4}' => all.retain(|p| up(p) > 0 && right(p) == 0),
+                _ => {}
+            }
+        }
+        for (c, side) in [('\u{53F3}', 1), ('\u{5DE6}', -1)] {
+            if how.contains(c) {
+                let most = all.iter().map(|p| right(p) * side).max()?;
+                all.retain(|p| right(p) * side == most);
+            }
+        }
+        match all[..] {
+            [one] => Some(Some(one)),
+            _ => None,
+        }
+    }
+
     fn draw(&self, last: Option<(usize, usize)>) -> String {
         const S: usize = 27;
         let mut out = format!(
@@ -241,6 +319,10 @@ impl Board {
 
 /// 隔这么多步画一张。
 const APART: usize = 20;
+/// 先手和后手的记号：三角形、五边形，双号的是后手。
+const SIDES: [char; 6] = [
+    '\u{25B2}', '\u{25B3}', '\u{2617}', '\u{2616}', '\u{25BC}', '\u{25BD}',
+];
 
 struct Book {
     now: Board,
@@ -422,6 +504,28 @@ pub fn kif(text: &str) -> Option<Play> {
             drawn.push(line);
             continue;
         }
+        // KI2：一行好几步，前面有先后手的记号，不写第几步，也不写从哪儿来。
+        if line.trim_start().starts_with(SIDES) {
+            if !begun {
+                begun = true;
+                if let Some(own) = diagram(&drawn, hands) {
+                    b.now = own;
+                    b.board("");
+                }
+                // 先走的是后手。
+                let who = line.trim_start().chars().next();
+                b.flip = SIDES
+                    .iter()
+                    .position(|c| Some(*c) == who)
+                    .is_some_and(|i| i % 2 == 1);
+            }
+            for word in line.split(SIDES).map(str::trim).filter(|w| !w.is_empty()) {
+                if step(&mut b, word, &mut to).is_none() {
+                    b.comment(word);
+                }
+            }
+            continue;
+        }
         if line.starts_with("\u{5F8C}\u{624B}\u{756A}") {
             late_first = true;
             continue;
@@ -536,13 +640,17 @@ fn step(b: &mut Book, word: &str, to: &mut (usize, usize)) -> Option<()> {
         let (c, r) = (n.next()?, n.next()?);
         (c < 9 && r < 9).then_some((r, c))
     });
-    let up = rest.starts_with('\u{6210}');
-    let ok = if from.is_none() && !rest.contains('\u{6253}') {
-        None
-    } else {
+    // 成、不成：可能写在右、上这些后面。
+    let up = rest.contains('\u{6210}') && !rest.contains("\u{4E0D}\u{6210}");
+    let from = match from {
+        Some(p) => Some(Some(p)),
+        None if b.bad => None,
+        None => b.now.whence(*kind, *to, late, rest),
+    };
+    let ok = from.and_then(|from| {
         let kind = if up { raised(*kind) } else { *kind };
         b.now.go(from, *to, Some(kind), late)
-    };
+    });
     b.step(shown, *to, ok);
     Some(())
 }

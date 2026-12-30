@@ -1,0 +1,56 @@
+Ariadne patch to vello_common 0.4.0: curves that reach far beyond the canvas.
+
+What it changes
+  The number of lines a curve is cut into grows with its size, and so does the memory for them:
+  control points some 10^20 pixels away asked for more than there is, which ends the program.
+  Curves that would take more than 65,536 lines are now drawn as one line; a curve needs to be
+  hundreds of millions of pixels long for that.
+
+diff -ru a/src/flatten_simd.rs b/src/flatten_simd.rs
+--- a/src/flatten_simd.rs
++++ b/src/flatten_simd.rs
+@@ -166,7 +166,7 @@
+                 } else {
+                     let q = QuadBez::new(p0, p1, p2);
+                     let params = q.estimate_subdiv(SQRT_TOL);
+-                    let n = ((0.5 / SQRT_TOL * params.val).ceil() as usize).max(1);
++                    let n = pieces(0.5 / SQRT_TOL * params.val);
+                     let step = 1.0 / (n as f64);
+                     for i in 1..n {
+                         let u = (i as f64) * step;
+@@ -602,6 +602,18 @@
+     }
+ }
+ 
++/// How many lines a curve is cut into. One that reaches so far that it would take more than
++/// `MAX_PIECES`, or one whose size is not a number any more, is drawn as a single line.
++#[inline(always)]
++fn pieces(n: f64) -> usize {
++    const MAX_PIECES: f64 = 65_536.0;
++    if n <= MAX_PIECES {
++        (n.ceil() as usize).max(1)
++    } else {
++        1
++    }
++}
++
+ #[inline(always)]
+ fn flatten_cubic_simd<S: Simd>(simd: S, c: CubicBez, ctx: &mut FlattenCtx) -> usize {
+     let n_quads = estimate_num_quads(c, TOL as f32);
+@@ -610,11 +622,15 @@
+     let sqrt_tol = tol.sqrt();
+     estimate_subdiv_simd(simd, sqrt_tol, ctx);
+     let sum: f32 = ctx.val[..n_quads].iter().sum();
+-    let n = ((0.5 * sum / sqrt_tol).ceil() as usize).max(1);
++    let n = pieces(f64::from(0.5 * sum / sqrt_tol));
+     let target_len = n + 4;
+     if target_len > ctx.flattened_cubics.len() {
+         ctx.flattened_cubics.resize(target_len, Point32::default());
+     }
++    if n == 1 {
++        ctx.flattened_cubics[1] = ctx.even_pts[n_quads];
++        return 2;
++    }
+ 
+     let step = sum / (n as f32);
+     let step_recip = 1.0 / step;

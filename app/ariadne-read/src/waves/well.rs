@@ -270,7 +270,9 @@ impl Pages for Log {
         // 横线：每一大格写上深度。
         let step = round((b - a) / 10.0);
         let mut d = (a / step - 1e-9).ceil() * step;
-        while d <= b + step * 1e-6 {
+        let mut lines = 40;
+        while d <= b + step * 1e-6 && lines > 0 {
+            lines -= 1;
             s.marks.push(line(left, y(d), right, y(d), 0.7, RULE));
             write(
                 &mut s,
