@@ -20,6 +20,7 @@ mod chain;
 mod chem;
 mod chm;
 pub mod circuit;
+mod city;
 mod code;
 mod coding;
 pub mod colour;
@@ -61,6 +62,7 @@ mod molecule;
 mod montage;
 mod names;
 pub mod office;
+mod optics;
 mod packed;
 mod page;
 mod partial;
@@ -126,6 +128,7 @@ pub use plain::{Leaf, Taste, set_leaf, set_taste};
 pub use shape::{
     Shape, has_notes, line, lines, notes, presents, raw, rows, shape, table, write_with,
 };
+pub use slices::curve::{Curve, curve, has_curves};
 pub use slices::{Values, Window, members, values, window, windowed};
 use specular_core::Source;
 use specular_decode::drawing::specular_vector::Generated;
@@ -448,8 +451,11 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
         "bpmn" | "dmn" => drawn_or_text(source, Format::Bpmn),
         "graphml" | "gexf" => drawn_or_text(source, Format::Graph),
         // 多半是地图；写成 graph [ … ] 的是图。
-        "gml" => drawn_or_text(source, Format::Graph),
+        "gml" => city::open(source).or_else(|| drawn_or_text(source, Format::Graph)),
+        "citygml" => city::open(source).or_else(|| as_text(source)),
+        "json" | "jsonl" | "cityjson" | "xml" if let Some(own) = city::open(source) => Some(own),
         "torrent" => torrent::open(source),
+        e if optics::is(e, source.bytes()) => Some(optics::open(source)),
         e if cert::is(e) => cert::open(source).or_else(|| as_text(source)),
         "lbrn" | "lbrn2" => lightburn::open(source).or_else(|| as_text(source)),
         e if fem::is(e) => fem::open(source, e),

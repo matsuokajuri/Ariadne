@@ -3126,6 +3126,50 @@ msgstr "Superficies mostradas sin sus límites de recorte: {n}"
 msgid "未显示的面内孔洞：{n}"
 msgstr "Agujeros dentro de caras no mostrados: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "部分特效未显示"
+msgstr "Algunos efectos no se muestran"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层样式未显示"
+msgstr "Algunos estilos de capa no se muestran"
+
+#: ariadne-read/src/partial.rs
+msgid "部分表达式未计算，动画可能与原文件不同"
+msgstr "Algunas expresiones no se calculan; la animación puede diferir del original"
+
+#: ariadne-read/src/partial.rs
+msgid "部分文字效果未显示"
+msgstr "Algunos efectos de texto no se muestran"
+
+#: ariadne-read/src/partial.rs
+msgid "声音未播放"
+msgstr "El sonido no se reproduce"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用摄像机视角"
+msgstr "No se aplica la vista de la cámara"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他动画：{n}"
+msgstr "Otras animaciones no mostradas: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视频未显示"
+msgstr "Algunos vídeos no se muestran"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层未显示"
+msgstr "Algunas capas no se muestran"
+
+#: ariadne-read/src/partial.rs
+msgid "部分渐变未显示"
+msgstr "Algunos degradados no se muestran"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形的混合模式未应用"
+msgstr "No se aplican los modos de fusión de algunas formas"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Los datos de imagen están incompletos"
@@ -10087,3 +10131,103 @@ msgstr "{n|No se muestra # objeto|No se muestran # objetos}"
 #: ariadne-read/src/office/records/words.rs
 msgid "{n} 条图形字幕未显示"
 msgstr "{n|No se muestra # pista de subtítulos gráficos|No se muestran # pistas de subtítulos gráficos}"
+
+#: ariadne-read/src/city.rs
+msgid "细节层次"
+msgstr "Nivel de detalle"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型"
+msgstr "Modelo de ciudad"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型不包含可显示的面"
+msgstr "El modelo de ciudad no contiene superficies que mostrar"
+
+#: ariadne-read/src/city.rs
+msgid "建筑物"
+msgstr "Edificios"
+
+#: ariadne-read/src/city.rs
+msgid "道路"
+msgstr "Carreteras"
+
+#: ariadne-read/src/city.rs
+msgid "小路"
+msgstr "Senderos"
+
+#: ariadne-read/src/city.rs
+msgid "铁路"
+msgstr "Vías férreas"
+
+#: ariadne-read/src/city.rs
+msgid "广场"
+msgstr "Plazas"
+
+#: ariadne-read/src/city.rs
+msgid "桥梁"
+msgstr "Puentes"
+
+#: ariadne-read/src/city.rs
+msgid "隧道"
+msgstr "Túneles"
+
+#: ariadne-read/src/city.rs
+msgid "树木"
+msgstr "Árboles"
+
+#: ariadne-read/src/city.rs
+msgid "土地利用"
+msgstr "Uso del suelo"
+
+#: ariadne-read/src/city.rs
+msgid "地形"
+msgstr "Relieve"
+
+#: ariadne-read/src/city.rs
+msgid "城市设施"
+msgstr "Mobiliario urbano"
+
+#: ariadne-read/src/city.rs
+msgid "其他对象"
+msgstr "Otros objetos"
+
+#: ariadne-read/src/city.rs
+msgid "对象组"
+msgstr "Grupos de objetos"
+
+#: ariadne-read/src/city.rs
+msgid "{n} 个对象没有可显示的表面"
+msgstr "{n|# objeto no tiene|# objetos no tienen} superficies que mostrar"
+
+#: ariadne-read/src/optics.rs
+msgid "显微镜图像"
+msgstr "Imagen de microscopio"
+
+#: ariadne-read/src/optics.rs
+msgid "物镜"
+msgstr "Objetivo"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少文件夹 {name}"
+msgstr "Falta la carpeta {name}"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少 {n} 个图像平面，以空白显示"
+msgstr "{n|Falta # plano de imagen y se muestra|Faltan # planos de imagen y se muestran} en blanco"
+
+#: ariadne-read/src/optics.rs
+msgid "图像由 {n} 块拼接而成，仅显示第一块"
+msgstr "La imagen se compone de {n|# mosaico|# mosaicos}; solo se muestra el primero"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "文件不包含可显示的数值通道"
+msgstr "El archivo no contiene canales numéricos que mostrar"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个文字或二进制通道未显示"
+msgstr "{n|No se muestra # canal|No se muestran # canales} de texto o binarios"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个通道的换算方式不受支持，显示原始值"
+msgstr "La conversión de {n|# canal|# canales} no es compatible; se muestran los valores originales"

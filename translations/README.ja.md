@@ -99,32 +99,34 @@ Rust で開発された Windows 用のマルチメディア プレーヤー兼�
 
 ## 対応形式
 
-デコード機能は、[Specular](https://github.com/amazynk/specular) のデコード ライブラリによって提供されています。「テスト済み」列の項目は、すべて個別に検証されています。「個別には未テスト」列の項目は、ライブラリでは対応していますが、Ariadne ではまだ個別に検証されていません。
+デコード機能は、[Specular](https://github.com/amazynk/specular) のデコード ライブラリによって提供されています。「テスト済み」列の項目は、すべて個別に検証されています。「個別には未テスト」列の項目には対応していますが、実際のファイルによる個別の検証はまだ行われていません。
 
 | | テスト済み | 個別には未テスト |
 |---|---|---|
-| **画像** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS、JPEG XR、WMF、EMF | XCF、KRA、旧バージョンの AI、カメラの RAW |
-| **動画** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 および G2、Theora、VVC、EVC、AVS2、AVS3、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson など 60 種類以上<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF（Flash） | RealVideo 8–10 および HD（RMVB の多く）、テレビ録画の字幕 |
-| **オーディオ** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT | RealAudio Lossless |
-| **MIDI** | MID、KAR、RMI | |
+| **画像** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS、JPEG XR、WMF、EMF | XCF、KRA、旧バージョンの AI、カメラの RAW、CDR、CMX、MDP、LIVP、WPG、Lottie、PAG、SVGA、TGS、ANS、XBin、ABR、CSH、GRD、ACB、CUBE、ICC |
+| **動画** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 および G2、Theora、VVC、EVC、AVS2、AVS3、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson など 60 種類以上<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF（Flash） | RealVideo 8–10 および HD（RMVB の多く）、テレビ録画の字幕、Bink、Smacker、FLA、XFL、DVD、ブルーレイ、VCD のディスク イメージ、動画編集プロジェクトのタイムライン（Premiere Pro、After Effects、Final Cut Pro、Kdenlive、Shotcut、OpenTimelineIO、CapCut） |
+| **オーディオ** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT | RealAudio Lossless、Audacity（AUP3、AUP）、Ableton Live、FL Studio、REAPER、LMMS |
+| **MIDI** | MID、KAR、RMI | MusicXML、ABC、Guitar Pro、MuseScore、VSQX、UST、SVP、XMI、HMI、HMP、MUS |
 | **プレイリスト** | M3U、M3U8、PLS、XSPF（ローカル ファイルのみ対応、ネットワーク アドレスはスキップ） | |
-| **ドキュメント** | PDF、EPUB、MOBI、AZW3、KFX、FB2、CHM、DjVu、XPS、TXT、Markdown、Mermaid | |
-| **Office ドキュメント** | Word、Excel、PowerPoint（Word 2.0、Excel 97、PowerPoint 95 以降の新旧の形式、XLSB と 2003 の XML 形式を含む）、OneNote、Publisher、Project、RTF、CSV、ODT、ODS、ODP | PowerPoint 4.0、WPS Office の独自形式 |
-| **データ テーブル** | SQLite、Access、DBF、Parquet、Arrow | |
-| **Web ページとコード** | HTML、MHTML、Jupyter、JSON、一般的なプログラミング言語 | |
-| **3D** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、ガウシアン スプラッティング、DAE | |
-| **図面と地図** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG | Visio（VSD） |
-| **フォント** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | |
-| **医学と科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5、CZI | |
+| **ドキュメント** | PDF、EPUB、MOBI、AZW3、KFX、FB2、CHM、DjVu、XPS、TXT、Markdown、Mermaid | OFD、LaTeX、LyX、WPD、WRI、ABW、HLP、FB3、UMD、SNB、AZW4、CAJ、IDML、Scribus、Scrivener、XMind、FreeMind、reMarkable、Supernote、Samsung Notes、Xournal++、ENEX、Fountain、BibTeX、RIS |
+| **Office ドキュメント** | Word、Excel、PowerPoint（Word 2.0、Excel 97、PowerPoint 95 以降の新旧の形式、XLSB と 2003 の XML 形式を含む）、OneNote、Publisher、Project、RTF、CSV、ODT、ODS、ODP | PowerPoint 4.0、WPS Office の独自形式、HWP、HWPX、UOF、Works、Lotus 1-2-3、Quattro Pro、Gnumeric、SXW、SXC、SXI、EML、MSG、PST、OST、MBOX、ICS、VCF、Primavera P6（XER）、GanttProject |
+| **データ テーブル** | SQLite、Access、DBF、Parquet、Arrow | SPSS、Stata、SAS、R（RDS、RDATA）、Avro、ORC、Tableau、Anki、GraphPad Prism、LibreOffice Base、BSON、MessagePack、CBOR、PyTorch、ONNX、GGUF、safetensors、EVTX、PCAP、GEDCOM |
+| **Web ページとコード** | HTML、MHTML、Jupyter、JSON、一般的なプログラミング言語 | R Markdown、Quarto、Mathematica（NB）、MATLAB（MLX）、WARC、WACZ、WEBARCHIVE、MAFF、PO、XLIFF、TMX、CER、P7B、TORRENT、asciinema、ttyrec |
+| **3D** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、ガウシアン スプラッティング、DAE | 3DS、3DM、IFC、VRML、X3D、Alembic、Blender、Maya（MA）、SAT、BREP、FCStd、AMF、PMX、PMD、MD2、MD3、MDL、VOX、GOX、Blockbench、Minecraft（SCHEM、LITEMATIC、NBT）、CityGML、CityJSON、Gmsh、Abaqus、Nastran、ANSYS、LS-DYNA、G-code、CTB |
+| **図面と地図** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG | Visio（VSD）、Altium、Eagle、EasyEDA、LTspice、DWF、DGN、ChemDraw、BPMN、GraphML、GEXF、Dia、tldraw、DST、PES、JEF、LightBurn、QGIS、WKT、WKB、E00、CZML、Tiled、LDtk、Surfer |
+| **フォント** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | SFD、GLYPHS、UFO、TTX |
+| **医学と科学** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5、CZI | JCAMP-DX、OMNIC、OPUS、XRDML、BRML、MiniSEED、SAC、WFDB、EDF、BrainVision、PDB、mmCIF、MMTF、CML、FASTA、FASTQ、BAM、VCF、AB1、SPICE RAW、Touchstone、OIF、OIB、ZVI、MF4 |
 
 - Word、PowerPoint、RTF、ODT、ODP、Web ページは、Windows に付属の Edge によってバックグラウンドでレイアウトされます。レイアウト時にネットワークへのアクセスは行われないため、Web ページ内の外部画像は表示されません。Markdown と Jupyter の数式も Edge でレイアウトされ、未対応のコマンドを含む数式は原文のまま表示されます。
-- Flash アニメーション、Mermaid 図、PDF の動的フォーム（XFA）は、同梱の Ruffle、Mermaid、PDF.js をバックグラウンドの Edge で実行して表示します。この場合もネットワークへのアクセスは行われません。動的フォームは保存されているデータで表示され、フォーム内のスクリプトは実行されません。
+- Flash アニメーション、Mermaid 図、PDF の動的フォーム（XFA）は、同梱の Ruffle、Mermaid、PDF.js をバックグラウンドの Edge で実行して表示します。この場合もネットワークへのアクセスは行われません。動的フォーム内の計算スクリプトは実行されますが、ファイルが変更されることはありません。
+- 動画編集プロジェクトはタイムラインとクリップの一覧のみが表示され、素材は再生されません。ドキュメント、ノートブック、モデル ファイルに含まれるマクロやコードは実行されません。
 - WMV と WMA には、Windows に付属のデコーダーが使用されます。Windows N エディションでは、事前に Microsoft の「Media Feature Pack」をインストールする必要があります。
 - PDF や EPS にフォントが埋め込まれていない場合は、システムにインストールされているフォントで代替されます。同じ名前のフォントが優先され、ない場合は文字の種類と字形に基づいて類似のフォントが選択されます。縦書きの文字にも同様に適用されます。
 - PDF、EPUB、MOBI、AZW3、WebP、Office のファイルが不完全な場合（ダウンロードの中断など）は、含まれている内容を表示し、不足している部分を示します。残っている部分だけでは表示できないファイルは開けません。
 - 証明書で暗号化された PDF を開くには、対応する証明書が Windows の証明書ストアにあり、その秘密キーを PIN の入力なしで使用できる必要があります。
 - EPS、PS、旧バージョンの AI は、[Ghostscript](https://www.ghostscript.com) によってバックグラウンドでレンダリングされます。Ghostscript がユーザーのほかのファイルにアクセスすることはできません。使用するには、[別途ビルドする必要があります](#ビルド)。
 - DWG 内の 3D ソリッドは、ワイヤーフレームで表示されます。Excel の数式には、ファイルに保存されている計算結果が表示されます。
+- SolidWorks、Inventor、CATIA、Revit、3ds Max、InDesign、Adobe XD のファイルは、埋め込まれたプレビュー画像のみが表示されます。
 
 RealVideo 8–10 および HD（RMVB の多くで使用されている形式）については、テストに使用できる実際の映像が公開されていません。現時点では合成データを用いた FFmpeg とのフレーム単位の比較のみを行っており、結果は完全に一致しています。Dolby Vision Profile 5 についても、公開されている実際の映像がありません。再生できないファイルがある場合は、[問題を報告](https://github.com/matsuokajuri/Ariadne/issues)してください。
 

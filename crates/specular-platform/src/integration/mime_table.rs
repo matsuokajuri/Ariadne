@@ -210,6 +210,7 @@ pub const IMAGE_TYPES: &[(&str, &[&str])] = &[
     ("application/x-dia-diagram", &["dia"]),
     ("application/vnd.tldraw+json", &["tldr"]),
     ("application/zip+dotlottie", &["lottie"]),
+    ("application/x-pag", &["pag"]),
     ("application/vnd.adobe.flash.movie", &["swf"]),
     ("application/x-dvi", &["dvi"]),
     ("font/ttf", &["ttf"]),

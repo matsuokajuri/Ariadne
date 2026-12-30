@@ -20,6 +20,7 @@ use specular_dicom::{Rendered, Voi, VoiSource, series};
 
 use crate::page::raster;
 
+pub mod curve;
 pub(crate) mod marks;
 
 use marks::Drawn;

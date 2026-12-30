@@ -15,6 +15,7 @@
 //! most [`MAX_RENDER_SIDE`] wide and high and [`MAX_RENDER_PIXELS`] in all. Layers nest at
 //! most [`MAX_LAYERS`] deep; deeper pushes are ignored with their pops.
 
+mod filter;
 mod render;
 mod text;
 pub mod xml;
@@ -24,7 +25,7 @@ use std::sync::Arc;
 pub use kurbo;
 pub use kurbo::{Affine, BezPath, Cap, Join, Point, Rect, Shape, Stroke};
 pub use specular_vector::Letter;
-pub use text::{HAlign, Paragraph, Run, TextBlock, VAlign, face, standing};
+pub use text::{HAlign, Paragraph, Run, TextBlock, VAlign, face, outline, standing};
 
 /// The largest side of a single render (vello_cpu's pixmaps are `u16` wide).
 pub const MAX_RENDER_SIDE: u32 = u16::MAX as u32;
@@ -176,6 +177,12 @@ pub enum Paint {
         transform: Affine,
         stops: Vec<Stop>,
     },
+    /// Like `Radial`, its offset 0 at `focal` within the unit circle instead of its centre.
+    Focal {
+        transform: Affine,
+        focal: Point,
+        stops: Vec<Stop>,
+    },
     /// An image, tiled when `repeat`, else padded; `transform` maps image pixels to the page.
     Image {
         image: Arc<Image>,
@@ -220,7 +227,54 @@ pub enum Op {
     PushMask(Box<Mask>),
     /// Mixes what follows with what is under it, until the matching [`Op::Pop`].
     PushBlend(Blend),
+    /// Puts what follows through a filter, until the matching [`Op::Pop`].
+    PushFilter(Filter),
     Pop,
+}
+
+/// What is done to the pixels of a group of operations once they are drawn.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Filter {
+    /// A Gaussian blur: its standard deviations, page points.
+    Blur { x: f64, y: f64 },
+    /// The group's own shape in one colour, moved and blurred, under the group (or `alone`).
+    Shadow {
+        dx: f64,
+        dy: f64,
+        blur: f64,
+        color: Rgba,
+        alone: bool,
+    },
+    /// Colours chosen by brightness, evenly spaced from black to white (one colour paints
+    /// everything in it), mixed by `amount` with the group's own.
+    Tones { colors: Vec<Rgba>, amount: f32 },
+    /// Straight red, green, blue and opacity (0–1) through four rows of five factors, the
+    /// last one added.
+    Matrix(Box<[f32; 20]>),
+}
+
+impl Filter {
+    /// The filter of a group drawn `k` times as large.
+    #[must_use]
+    pub fn scaled(self, k: f64) -> Filter {
+        match self {
+            Filter::Blur { x, y } => Filter::Blur { x: x * k, y: y * k },
+            Filter::Shadow {
+                dx,
+                dy,
+                blur,
+                color,
+                alone,
+            } => Filter::Shadow {
+                dx: dx * k,
+                dy: dy * k,
+                blur: blur * k,
+                color,
+                alone,
+            },
+            f => f,
+        }
+    }
 }
 
 /// A soft mask: how opaque (or how bright) its own drawing is at each place.
@@ -396,7 +450,7 @@ pub fn translate_ops(ops: &mut [Op], offset: kurbo::Vec2) {
             Op::Image { transform, .. } => *transform = t * *transform,
             Op::Text(b) => b.transform = t * b.transform,
             Op::PushMask(m) => translate_ops(&mut m.ops, offset),
-            Op::PushOpacity(_) | Op::PushBlend(_) | Op::Pop => {}
+            Op::PushOpacity(_) | Op::PushBlend(_) | Op::PushFilter(_) | Op::Pop => {}
         }
     }
 }
@@ -408,9 +462,9 @@ fn translate_paint(p: &mut Paint, t: Affine) {
             *start = t * *start;
             *end = t * *end;
         }
-        Paint::Radial { transform, .. } | Paint::Image { transform, .. } => {
-            *transform = t * *transform
-        }
+        Paint::Radial { transform, .. }
+        | Paint::Focal { transform, .. }
+        | Paint::Image { transform, .. } => *transform = t * *transform,
     }
 }
 

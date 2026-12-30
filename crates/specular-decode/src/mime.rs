@@ -195,6 +195,7 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("afphoto", Some("application/x-affinity-photo")),
     ("afdesign", Some("application/x-affinity-designer")),
     ("afpub", Some("application/x-affinity-publisher")),
+    ("af", None),
     ("pdn", Some("image/x-paintnet")),
     ("psp", Some("image/x-paintshoppro")),
     ("pspimage", Some("image/x-paintshoppro")),
@@ -1268,6 +1269,7 @@ pub const EXTENSION_MIME: &[(&str, Option<&str>)] = &[
     ("dia", Some("application/x-dia-diagram")),
     ("tldr", Some("application/vnd.tldraw+json")),
     ("lottie", Some("application/zip+dotlottie")),
+    ("pag", Some("application/x-pag")),
     ("swf", Some("application/vnd.adobe.flash.movie")),
     ("md2", Some("model/x-md2")),
     ("ms3d", Some("model/x-ms3d")),
@@ -1525,6 +1527,7 @@ const DRAWING_HINTS: &[&str] = &[
     "dia-diagram",
     "tldraw",
     "dotlottie",
+    "x-pag",
     "flash.movie",
 ];
 

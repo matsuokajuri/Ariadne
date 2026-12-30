@@ -126,11 +126,7 @@ fn soft_edges_and_surfaces() {
     let m = open(&format!(
         "createNode transform -n \"a\";\ncreateNode mesh -n \"aShape\" -p \"a\";{soft}"
     ));
-    assert!(
-        m.normals
-            .iter()
-            .all(|n| n.iter().all(|c| c.abs() > 0.3))
-    );
+    assert!(m.normals.iter().all(|n| n.iter().all(|c| c.abs() > 0.3)));
     // A flat patch, u along x and v along -z.
     let m = open(
         r#"createNode transform -n "n";

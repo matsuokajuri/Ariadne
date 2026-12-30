@@ -71,6 +71,7 @@ quick-xml = "0.41"
 resvg = { version = "0.48", default-features = false }
 png = "0.18"
 specular-cfb = { path = "../../crates/formats/specular-cfb" }
+specular-tiff = { path = "../../crates/formats/specular-tiff" }
 # Access 数据库。
 specular-jet = { path = "../../crates/formats/specular-jet" }
 # Project 计划。

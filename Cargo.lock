@@ -513,6 +513,7 @@ dependencies = [
  "specular-subs",
  "specular-textdoc",
  "specular-thread",
+ "specular-tiff",
  "specular-video",
  "syntect",
  "two-face",
@@ -8818,6 +8819,8 @@ version = "0.1.7"
 dependencies = [
  "serde_json",
  "specular-drawpage",
+ "specular-h264",
+ "specular-h264enc",
  "specular-ora",
 ]
 

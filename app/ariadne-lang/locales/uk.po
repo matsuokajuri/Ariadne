@@ -3126,6 +3126,50 @@ msgstr "Поверхні, показані без меж обрізання: {n}
 msgid "未显示的面内孔洞：{n}"
 msgstr "Непоказані отвори в гранях: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "部分特效未显示"
+msgstr "Деякі ефекти не показано"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层样式未显示"
+msgstr "Деякі стилі шарів не показано"
+
+#: ariadne-read/src/partial.rs
+msgid "部分表达式未计算，动画可能与原文件不同"
+msgstr "Деякі вирази не обчислено, анімація може відрізнятися від оригіналу"
+
+#: ariadne-read/src/partial.rs
+msgid "部分文字效果未显示"
+msgstr "Деякі текстові ефекти не показано"
+
+#: ariadne-read/src/partial.rs
+msgid "声音未播放"
+msgstr "Звук не відтворюється"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用摄像机视角"
+msgstr "Вид камери не застосовано"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他动画：{n}"
+msgstr "Інші непоказані анімації: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视频未显示"
+msgstr "Деякі відео не показано"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层未显示"
+msgstr "Деякі шари не показано"
+
+#: ariadne-read/src/partial.rs
+msgid "部分渐变未显示"
+msgstr "Деякі градієнти не показано"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形的混合模式未应用"
+msgstr "Режими накладання деяких фігур не застосовано"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Дані зображення неповні"
@@ -10087,3 +10131,103 @@ msgstr "{n|Не показано # об’єкт|Не показано # об’
 #: ariadne-read/src/office/records/words.rs
 msgid "{n} 条图形字幕未显示"
 msgstr "{n|Не показано # доріжку графічних субтитрів|Не показано # доріжки графічних субтитрів|Не показано # доріжок графічних субтитрів}"
+
+#: ariadne-read/src/city.rs
+msgid "细节层次"
+msgstr "Рівень деталізації"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型"
+msgstr "Модель міста"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型不包含可显示的面"
+msgstr "Модель міста не містить поверхонь для показу"
+
+#: ariadne-read/src/city.rs
+msgid "建筑物"
+msgstr "Будівлі"
+
+#: ariadne-read/src/city.rs
+msgid "道路"
+msgstr "Дороги"
+
+#: ariadne-read/src/city.rs
+msgid "小路"
+msgstr "Стежки"
+
+#: ariadne-read/src/city.rs
+msgid "铁路"
+msgstr "Залізниці"
+
+#: ariadne-read/src/city.rs
+msgid "广场"
+msgstr "Площі"
+
+#: ariadne-read/src/city.rs
+msgid "桥梁"
+msgstr "Мости"
+
+#: ariadne-read/src/city.rs
+msgid "隧道"
+msgstr "Тунелі"
+
+#: ariadne-read/src/city.rs
+msgid "树木"
+msgstr "Дерева"
+
+#: ariadne-read/src/city.rs
+msgid "土地利用"
+msgstr "Землекористування"
+
+#: ariadne-read/src/city.rs
+msgid "地形"
+msgstr "Рельєф"
+
+#: ariadne-read/src/city.rs
+msgid "城市设施"
+msgstr "Міське обладнання"
+
+#: ariadne-read/src/city.rs
+msgid "其他对象"
+msgstr "Інші об’єкти"
+
+#: ariadne-read/src/city.rs
+msgid "对象组"
+msgstr "Групи об’єктів"
+
+#: ariadne-read/src/city.rs
+msgid "{n} 个对象没有可显示的表面"
+msgstr "{n|# об’єкт не має|# об’єкти не мають|# об’єктів не мають} поверхонь для показу"
+
+#: ariadne-read/src/optics.rs
+msgid "显微镜图像"
+msgstr "Зображення з мікроскопа"
+
+#: ariadne-read/src/optics.rs
+msgid "物镜"
+msgstr "Об’єктив"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少文件夹 {name}"
+msgstr "Відсутня папка {name}"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少 {n} 个图像平面，以空白显示"
+msgstr "{n|Відсутня # площина зображення, її показано порожньою|Відсутні # площини зображення, їх показано порожніми|Відсутні # площин зображення, їх показано порожніми}"
+
+#: ariadne-read/src/optics.rs
+msgid "图像由 {n} 块拼接而成，仅显示第一块"
+msgstr "Зображення складається з {n|# фрагмента|# фрагментів|# фрагментів}; показано лише перший"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "文件不包含可显示的数值通道"
+msgstr "Файл не містить числових каналів для показу"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个文字或二进制通道未显示"
+msgstr "{n|Не показано # текстовий або двійковий канал|Не показано # текстові або двійкові канали|Не показано # текстових або двійкових каналів}"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个通道的换算方式不受支持，显示原始值"
+msgstr "Перетворення {n|# каналу|# каналів|# каналів} не підтримується, показано початкові значення"

@@ -3126,6 +3126,50 @@ msgstr "बिना ट्रिम सीमाओं के दिखाई �
 msgid "未显示的面内孔洞：{n}"
 msgstr "फलकों के भीतर न दिखाए गए छेद: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "部分特效未显示"
+msgstr "कुछ प्रभाव नहीं दिखाए गए"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层样式未显示"
+msgstr "कुछ लेयर शैलियाँ नहीं दिखाई गईं"
+
+#: ariadne-read/src/partial.rs
+msgid "部分表达式未计算，动画可能与原文件不同"
+msgstr "कुछ व्यंजकों की गणना नहीं की गई, एनिमेशन मूल फ़ाइल से भिन्न हो सकता है"
+
+#: ariadne-read/src/partial.rs
+msgid "部分文字效果未显示"
+msgstr "कुछ पाठ प्रभाव नहीं दिखाए गए"
+
+#: ariadne-read/src/partial.rs
+msgid "声音未播放"
+msgstr "ध्वनि नहीं चलाई जाती"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用摄像机视角"
+msgstr "कैमरा दृश्य लागू नहीं किया गया"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他动画：{n}"
+msgstr "न दिखाए गए अन्य एनिमेशन: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视频未显示"
+msgstr "कुछ वीडियो नहीं दिखाए गए"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层未显示"
+msgstr "कुछ लेयर नहीं दिखाई गईं"
+
+#: ariadne-read/src/partial.rs
+msgid "部分渐变未显示"
+msgstr "कुछ ग्रेडिएंट नहीं दिखाए गए"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形的混合模式未应用"
+msgstr "कुछ आकृतियों के ब्लेंड मोड लागू नहीं किए गए"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "छवि डेटा अपूर्ण है"
@@ -10087,3 +10131,103 @@ msgstr "{n} ऑब्जेक्ट नहीं दिखाए गए"
 #: ariadne-read/src/office/records/words.rs
 msgid "{n} 条图形字幕未显示"
 msgstr "{n|# चित्र-आधारित उपशीर्षक ट्रैक नहीं दिखाया गया|# चित्र-आधारित उपशीर्षक ट्रैक नहीं दिखाए गए}"
+
+#: ariadne-read/src/city.rs
+msgid "细节层次"
+msgstr "विवरण स्तर"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型"
+msgstr "नगर मॉडल"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型不包含可显示的面"
+msgstr "नगर मॉडल में दिखाने योग्य कोई सतह नहीं है"
+
+#: ariadne-read/src/city.rs
+msgid "建筑物"
+msgstr "भवन"
+
+#: ariadne-read/src/city.rs
+msgid "道路"
+msgstr "सड़कें"
+
+#: ariadne-read/src/city.rs
+msgid "小路"
+msgstr "पगडंडियाँ"
+
+#: ariadne-read/src/city.rs
+msgid "铁路"
+msgstr "रेलमार्ग"
+
+#: ariadne-read/src/city.rs
+msgid "广场"
+msgstr "चौक"
+
+#: ariadne-read/src/city.rs
+msgid "桥梁"
+msgstr "पुल"
+
+#: ariadne-read/src/city.rs
+msgid "隧道"
+msgstr "सुरंगें"
+
+#: ariadne-read/src/city.rs
+msgid "树木"
+msgstr "वृक्ष"
+
+#: ariadne-read/src/city.rs
+msgid "土地利用"
+msgstr "भूमि उपयोग"
+
+#: ariadne-read/src/city.rs
+msgid "地形"
+msgstr "भू-आकृति"
+
+#: ariadne-read/src/city.rs
+msgid "城市设施"
+msgstr "नगर सुविधाएँ"
+
+#: ariadne-read/src/city.rs
+msgid "其他对象"
+msgstr "अन्य वस्तुएँ"
+
+#: ariadne-read/src/city.rs
+msgid "对象组"
+msgstr "वस्तु समूह"
+
+#: ariadne-read/src/city.rs
+msgid "{n} 个对象没有可显示的表面"
+msgstr "{n|# वस्तु|# वस्तुओं} में दिखाने योग्य सतह नहीं है"
+
+#: ariadne-read/src/optics.rs
+msgid "显微镜图像"
+msgstr "सूक्ष्मदर्शी चित्र"
+
+#: ariadne-read/src/optics.rs
+msgid "物镜"
+msgstr "अभिदृश्यक"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少文件夹 {name}"
+msgstr "फ़ोल्डर {name} मौजूद नहीं है"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少 {n} 个图像平面，以空白显示"
+msgstr "{n|# चित्र तल मौजूद नहीं है|# चित्र तल मौजूद नहीं हैं}, रिक्त दिखाया गया"
+
+#: ariadne-read/src/optics.rs
+msgid "图像由 {n} 块拼接而成，仅显示第一块"
+msgstr "चित्र {n|# टुकड़े|# टुकड़ों} से बना है, केवल पहला दिखाया गया है"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "文件不包含可显示的数值通道"
+msgstr "फ़ाइल में दिखाने योग्य कोई संख्यात्मक चैनल नहीं है"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个文字或二进制通道未显示"
+msgstr "{n|# पाठ या बाइनरी चैनल नहीं दिखाया गया|# पाठ या बाइनरी चैनल नहीं दिखाए गए}"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个通道的换算方式不受支持，显示原始值"
+msgstr "{n|# चैनल|# चैनलों} का रूपांतरण समर्थित नहीं है, मूल मान दिखाए गए हैं"

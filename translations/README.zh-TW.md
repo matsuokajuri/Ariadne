@@ -99,32 +99,34 @@
 
 ## 支援的格式
 
-解碼功能由 [Specular](https://github.com/amazynk/specular) 的解碼函式庫提供。「已測試」欄中的項目均經過逐項驗證；「未逐項測試」欄中的項目受解碼函式庫支援，但尚未在 Ariadne 中逐項驗證。
+解碼功能由 [Specular](https://github.com/amazynk/specular) 的解碼函式庫提供。「已測試」欄中的項目均經過逐項驗證；「未逐項測試」欄中的項目已支援，但尚未使用實際檔案逐項驗證。
 
 | | 已測試 | 未逐項測試 |
 |---|---|---|
-| **圖片** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS、JPEG XR、WMF、EMF | XCF、KRA、舊版 AI、相機 RAW |
-| **影片** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 和 G2、Theora、VVC、EVC、AVS2、AVS3、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson 等 60 多種<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF（Flash） | RealVideo 8–10 和 HD（大多數 RMVB）、電視錄影中的字幕 |
-| **音訊** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT | RealAudio Lossless |
-| **MIDI** | MID、KAR、RMI | |
+| **圖片** | JPEG、PNG、GIF、WebP、AVIF、HEIC、JPEG XL、JPEG 2000、BMP、TIFF、TGA、QOI、PPM、EXR、HDR、SVG、EPS、PS、ICO、ICNS、PCX、PSD、DDS、JPEG XR、WMF、EMF | XCF、KRA、舊版 AI、相機 RAW、CDR、CMX、MDP、LIVP、WPG、Lottie、PAG、SVGA、TGS、ANS、XBin、ABR、CSH、GRD、ACB、CUBE、ICC |
+| **影片** | H.264、HEVC、AV1、VP9、VP8、MPEG-2、MPEG-4、WMV 7–9、VC-1、DivX 3、ProRes、DNxHD、DNxHR、RealVideo 1 和 G2、Theora、VVC、EVC、AVS2、AVS3、H.261、H.263、Dirac、HuffYUV、UT Video、MagicYUV、FFV1、Cinepak、Sorenson 等 60 多種<br>MP4、MKV、WebM、MOV、AVI、WMV、RM、TS、M2TS、MPG、VOB、MXF、FLV、OGV、3GP、NUT、GXF、WTV、IVF、SWF（Flash） | RealVideo 8–10 和 HD（大多數 RMVB）、電視錄影中的字幕、Bink、Smacker、FLA、XFL、DVD、藍光和 VCD 光碟映像、剪輯專案的時間軸（Premiere Pro、After Effects、Final Cut Pro、Kdenlive、Shotcut、OpenTimelineIO、CapCut） |
+| **音訊** | MP3、FLAC、WAV、AAC、ALAC、WMA、Vorbis、Opus、APE、WavPack、TTA、AIFF、AC-3、DTS、Dolby TrueHD、DSD、AMR、RealAudio、ADX、aptX、SBC、G.72x、iLBC、SMPTE 302M、MOD、XM、S3M、IT | RealAudio Lossless、Audacity（AUP3、AUP）、Ableton Live、FL Studio、REAPER、LMMS |
+| **MIDI** | MID、KAR、RMI | MusicXML、ABC、Guitar Pro、MuseScore、VSQX、UST、SVP、XMI、HMI、HMP、MUS |
 | **播放清單** | M3U、M3U8、PLS、XSPF（僅支援本機檔案，網路位址會略過） | |
-| **文件** | PDF、EPUB、MOBI、AZW3、KFX、FB2、CHM、DjVu、XPS、TXT、Markdown、Mermaid | |
-| **辦公文件** | Word、Excel、PowerPoint（Word 2.0、Excel 97 和 PowerPoint 95 至今的新舊格式，包括 XLSB 和 2003 版 XML）、OneNote、Publisher、Project、RTF、CSV、ODT、ODS、ODP | PowerPoint 4.0、WPS Office 專有格式 |
-| **資料表** | SQLite、Access、DBF、Parquet、Arrow | |
-| **網頁和程式碼** | HTML、MHTML、Jupyter、JSON、常見的程式語言 | |
-| **3D** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、高斯潑濺、DAE | |
-| **圖面和地圖** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG | Visio（VSD） |
-| **字型** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | |
-| **醫學和科學** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5、CZI | |
+| **文件** | PDF、EPUB、MOBI、AZW3、KFX、FB2、CHM、DjVu、XPS、TXT、Markdown、Mermaid | OFD、LaTeX、LyX、WPD、WRI、ABW、HLP、FB3、UMD、SNB、AZW4、CAJ、IDML、Scribus、Scrivener、XMind、FreeMind、reMarkable、Supernote、Samsung Notes、Xournal++、ENEX、Fountain、BibTeX、RIS |
+| **辦公文件** | Word、Excel、PowerPoint（Word 2.0、Excel 97 和 PowerPoint 95 至今的新舊格式，包括 XLSB 和 2003 版 XML）、OneNote、Publisher、Project、RTF、CSV、ODT、ODS、ODP | PowerPoint 4.0、WPS Office 專有格式、HWP、HWPX、UOF、Works、Lotus 1-2-3、Quattro Pro、Gnumeric、SXW、SXC、SXI、EML、MSG、PST、OST、MBOX、ICS、VCF、Primavera P6（XER）、GanttProject |
+| **資料表** | SQLite、Access、DBF、Parquet、Arrow | SPSS、Stata、SAS、R（RDS、RDATA）、Avro、ORC、Tableau、Anki、GraphPad Prism、LibreOffice Base、BSON、MessagePack、CBOR、PyTorch、ONNX、GGUF、safetensors、EVTX、PCAP、GEDCOM |
+| **網頁和程式碼** | HTML、MHTML、Jupyter、JSON、常見的程式語言 | R Markdown、Quarto、Mathematica（NB）、MATLAB（MLX）、WARC、WACZ、WEBARCHIVE、MAFF、PO、XLIFF、TMX、CER、P7B、TORRENT、asciinema、ttyrec |
+| **3D** | STL、OBJ、PLY、OFF、3MF、glTF、GLB、STEP、IGES、FBX、USD、高斯潑濺、DAE | 3DS、3DM、IFC、VRML、X3D、Alembic、Blender、Maya（MA）、SAT、BREP、FCStd、AMF、PMX、PMD、MD2、MD3、MDL、VOX、GOX、Blockbench、Minecraft（SCHEM、LITEMATIC、NBT）、CityGML、CityJSON、Gmsh、Abaqus、Nastran、ANSYS、LS-DYNA、G-code、CTB |
+| **圖面和地圖** | DWG、DXF、Gerber、GDSII、KiCad、draw.io、Excalidraw、GeoJSON、KML、GPX、Shapefile、GeoPackage、MBTiles、Visio（VSDX、VDX）、ODG | Visio（VSD）、Altium、Eagle、EasyEDA、LTspice、DWF、DGN、ChemDraw、BPMN、GraphML、GEXF、Dia、tldraw、DST、PES、JEF、LightBurn、QGIS、WKT、WKB、E00、CZML、Tiled、LDtk、Surfer |
+| **字型** | TTF、OTF、TTC、WOFF、WOFF2、EOT、PFB | SFD、GLYPHS、UFO、TTX |
+| **醫學和科學** | DICOM、NIfTI、NRRD、MRC、FITS、VTK、HDF5、CZI | JCAMP-DX、OMNIC、OPUS、XRDML、BRML、MiniSEED、SAC、WFDB、EDF、BrainVision、PDB、mmCIF、MMTF、CML、FASTA、FASTQ、BAM、VCF、AB1、SPICE RAW、Touchstone、OIF、OIB、ZVI、MF4 |
 
 - Word、PowerPoint、RTF、ODT、ODP 和網頁由 Windows 內建的 Edge 在背景排版。排版過程不會存取網路，因此不會顯示網頁中的外部圖片。Markdown 和 Jupyter 中的公式同樣由 Edge 排版，包含不支援命令的公式依原文顯示。
-- Flash 動畫、Mermaid 圖表和 PDF 動態表單（XFA）由隨附的 Ruffle、Mermaid 和 PDF.js 在背景的 Edge 中顯示，同樣不會存取網路。動態表單依已儲存的資料顯示，不會執行其中的指令碼。
+- Flash 動畫、Mermaid 圖表和 PDF 動態表單（XFA）由隨附的 Ruffle、Mermaid 和 PDF.js 在背景的 Edge 中顯示，同樣不會存取網路。動態表單中的計算指令碼會執行，但不會變更檔案。
+- 剪輯專案僅顯示時間軸和片段清單，不播放素材。文件、筆記本和模型檔案中的巨集和程式碼不會執行。
 - WMV 和 WMA 使用 Windows 內建的解碼器；Windows N 版本必須先安裝 Microsoft 的「媒體功能套件」。
 - PDF 和 EPS 未內嵌字型時，會以系統中已安裝的字型取代：優先使用同名字型，其次依文字種類和字型外觀選擇相近的字型，直排文字也適用。
 - PDF、EPUB、MOBI、AZW3、WebP 和 Office 檔案不完整時（例如下載中斷），會顯示已包含的內容，並註明缺少的部分。如果現有部分不足以顯示，則無法開啟。
 - 使用憑證加密的 PDF，需要 Windows 憑證存放區中有對應的憑證，且使用其私密金鑰時不需輸入 PIN。
 - EPS、PS 和舊版 AI 由 [Ghostscript](https://www.ghostscript.com) 在背景算繪，該程式無法存取使用者的其他檔案，且[需要另外編譯](#編譯)。
 - DWG 中的 3D 實體會顯示為線框；Excel 公式顯示檔案中儲存的計算結果。
+- SolidWorks、Inventor、CATIA、Revit、3ds Max、InDesign 和 Adobe XD 檔案僅顯示內嵌的預覽圖。
 
 RealVideo 8–10 和 HD（大多數 RMVB 使用這類編碼）沒有可公開取得的實際影片可供測試，目前僅以合成資料與 FFmpeg 逐影格比對，結果完全一致。杜比視界 Profile 5 同樣沒有可公開取得的實際影片。如遇到無法播放的檔案，請[回報問題](https://github.com/matsuokajuri/Ariadne/issues)。
 

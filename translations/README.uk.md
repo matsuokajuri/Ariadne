@@ -99,32 +99,34 @@
 
 ## Підтримувані формати
 
-Декодування виконують бібліотеки [Specular](https://github.com/amazynk/specular). Кожен пункт у стовпці «Перевірено» протестовано. Пункти у стовпці «Не перевірено окремо» підтримуються бібліотеками, але кожен із них в Ariadne ще не тестувався.
+Декодування виконують бібліотеки [Specular](https://github.com/amazynk/specular). Кожен пункт у стовпці «Перевірено» протестовано. Пункти у стовпці «Не перевірено окремо» підтримуються, але ще не перевірені по одному на справжніх файлах.
 
 | | Перевірено | Не перевірено окремо |
 |---|---|---|
-| **Зображення** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, файли AI старих версій, RAW із цифрових камер |
-| **Відео** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 і G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson та інші, усього понад шістдесят<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 і HD (більшість файлів RMVB), субтитри в записах телепередач |
-| **Аудіо** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
-| **MIDI** | MID, KAR, RMI | |
+| **Зображення** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, файли AI старих версій, RAW із цифрових камер, CDR, CMX, MDP, LIVP, WPG, Lottie, PAG, SVGA, TGS, ANS, XBin, ABR, CSH, GRD, ACB, CUBE, ICC |
+| **Відео** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 і G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson та інші, усього понад шістдесят<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 і HD (більшість файлів RMVB), субтитри в записах телепередач, Bink, Smacker, FLA, XFL, образи DVD, Blu-ray і VCD, часові шкали проєктів відеомонтажу (Premiere Pro, After Effects, Final Cut Pro, Kdenlive, Shotcut, OpenTimelineIO, CapCut) |
+| **Аудіо** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless, Audacity (AUP3, AUP), Ableton Live, FL Studio, REAPER, LMMS |
+| **MIDI** | MID, KAR, RMI | MusicXML, ABC, Guitar Pro, MuseScore, VSQX, UST, SVP, XMI, HMI, HMP, MUS |
 | **Списки відтворення** | M3U, M3U8, PLS, XSPF (лише локальні файли; мережеві адреси пропускаються) | |
-| **Документи** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
-| **Офісні документи** | Word, Excel, PowerPoint (усі формати, починаючи з Word 2.0, Excel 97 і PowerPoint 95, зокрема XLSB і формати XML версії 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Власні формати WPS Office |
-| **Таблиці даних** | SQLite, Access, DBF, Parquet, Arrow | |
-| **Вебсторінки та код** | HTML, MHTML, Jupyter, JSON, поширені мови програмування | |
-| **Тривимірні моделі** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, гаусові сплати, DAE | |
-| **Креслення та карти** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
-| **Шрифти** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **Медицина та наука** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
+| **Документи** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | OFD, LaTeX, LyX, WPD, WRI, ABW, HLP, FB3, UMD, SNB, AZW4, CAJ, IDML, Scribus, Scrivener, XMind, FreeMind, reMarkable, Supernote, Samsung Notes, Xournal++, ENEX, Fountain, BibTeX, RIS |
+| **Офісні документи** | Word, Excel, PowerPoint (усі формати, починаючи з Word 2.0, Excel 97 і PowerPoint 95, зокрема XLSB і формати XML версії 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Власні формати WPS Office, HWP, HWPX, UOF, Works, Lotus 1-2-3, Quattro Pro, Gnumeric, SXW, SXC, SXI, EML, MSG, PST, OST, MBOX, ICS, VCF, Primavera P6 (XER), GanttProject |
+| **Таблиці даних** | SQLite, Access, DBF, Parquet, Arrow | SPSS, Stata, SAS, R (RDS, RDATA), Avro, ORC, Tableau, Anki, GraphPad Prism, LibreOffice Base, BSON, MessagePack, CBOR, PyTorch, ONNX, GGUF, safetensors, EVTX, PCAP, GEDCOM |
+| **Вебсторінки та код** | HTML, MHTML, Jupyter, JSON, поширені мови програмування | R Markdown, Quarto, Mathematica (NB), MATLAB (MLX), WARC, WACZ, WEBARCHIVE, MAFF, PO, XLIFF, TMX, CER, P7B, TORRENT, asciinema, ttyrec |
+| **Тривимірні моделі** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, гаусові сплати, DAE | 3DS, 3DM, IFC, VRML, X3D, Alembic, Blender, Maya (MA), SAT, BREP, FCStd, AMF, PMX, PMD, MD2, MD3, MDL, VOX, GOX, Blockbench, Minecraft (SCHEM, LITEMATIC, NBT), CityGML, CityJSON, Gmsh, Abaqus, Nastran, ANSYS, LS-DYNA, G-code, CTB |
+| **Креслення та карти** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD), Altium, Eagle, EasyEDA, LTspice, DWF, DGN, ChemDraw, BPMN, GraphML, GEXF, Dia, tldraw, DST, PES, JEF, LightBurn, QGIS, WKT, WKB, E00, CZML, Tiled, LDtk, Surfer |
+| **Шрифти** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | SFD, GLYPHS, UFO, TTX |
+| **Медицина та наука** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | JCAMP-DX, OMNIC, OPUS, XRDML, BRML, MiniSEED, SAC, WFDB, EDF, BrainVision, PDB, mmCIF, MMTF, CML, FASTA, FASTQ, BAM, VCF, AB1, SPICE RAW, Touchstone, OIF, OIB, ZVI, MF4 |
 
 - Верстання документів Word, PowerPoint, RTF, ODT, ODP і вебсторінок виконується у фоновому режимі браузером Edge, що входить до складу Windows. Доступ до мережі при цьому не використовується, тому зовнішні зображення на вебсторінках не відображаються. Формули у файлах Markdown і Jupyter також верстає Edge; формули з непідтримуваними командами показуються вихідним текстом.
-- Анімація Flash, діаграми Mermaid і динамічні форми PDF (XFA) відображаються програмами Ruffle, Mermaid і PDF.js, що входять до комплекту та працюють у фоновому режимі в Edge, також без доступу до мережі. Динамічні форми показуються зі збереженими даними; сценарії в них не виконуються.
+- Анімація Flash, діаграми Mermaid і динамічні форми PDF (XFA) відображаються програмами Ruffle, Mermaid і PDF.js, що входять до комплекту та працюють у фоновому режимі в Edge, також без доступу до мережі. Сценарії обчислень у динамічних формах виконуються, але ніколи не змінюють файл.
+- Проєкти відеомонтажу показуються як часова шкала і список кліпів, матеріали не відтворюються. Макроси й код у документах, блокнотах і файлах моделей не виконуються.
 - Для WMV і WMA використовуються декодери, що входять до складу Windows. У випусках Windows N спочатку потрібно інсталювати пакет функцій мультимедіа Microsoft (Media Feature Pack).
 - Якщо шрифти не вбудовано у файл PDF або EPS, замість них використовуються шрифти, інстальовані в системі: насамперед шрифт із тим самим ім’ям, а за його відсутності — схожий шрифт, дібраний за писемністю та накресленням. Це стосується й вертикального тексту.
 - Якщо файл PDF, EPUB, MOBI, AZW3, WebP або Office неповний, наприклад через перерване завантаження, відображається наявний вміст із зазначенням того, чого бракує. Якщо доступної частини недостатньо для відображення, файл відкрити не можна.
 - Щоб відкрити файл PDF, зашифрований за допомогою сертифіката, відповідний сертифікат має бути у сховищі сертифікатів Windows, а його закритий ключ має бути доступний без введення PIN-коду.
 - Файли EPS, PS і файли AI старих версій обробляються у фоновому режимі програмою [Ghostscript](https://www.ghostscript.com), яка не має доступу до інших файлів користувача та [потребує окремого збирання](#збирання).
 - Тривимірні тіла у файлах DWG відображаються у вигляді каркаса. Для формул Excel показуються результати, збережені у файлі.
+- Із файлів SolidWorks, Inventor, CATIA, Revit, 3ds Max, InDesign та Adobe XD показується лише вбудоване зображення для попереднього перегляду.
 
 Реальних фільмів у форматах RealVideo 8–10 і HD, які використовуються в більшості файлів RMVB, у відкритому доступі немає. Поки що декодування лише порівнювалося покадрово з FFmpeg на синтетичних даних; результати повністю збіглися. Реальних фільмів у форматі Dolby Vision Profile 5 у відкритому доступі також немає. Якщо файл не відтворюється, [повідомте про проблему](https://github.com/matsuokajuri/Ariadne/issues).
 

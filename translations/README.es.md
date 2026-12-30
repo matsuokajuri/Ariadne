@@ -99,32 +99,34 @@ Además, los controles de video aparecen sobre la imagen y se ocultan cuando el 
 
 ## Formatos compatibles
 
-Las bibliotecas de [Specular](https://github.com/amazynk/specular) se encargan de la decodificación. Todo lo que figura en la columna “Probado” se ha verificado elemento por elemento; lo que figura en la columna “No probado individualmente” es compatible con las bibliotecas, pero aún no se ha verificado elemento por elemento en Ariadne.
+Las bibliotecas de [Specular](https://github.com/amazynk/specular) se encargan de la decodificación. Todo lo que figura en la columna “Probado” se ha verificado elemento por elemento; lo que figura en la columna “No probado individualmente” es compatible, pero aún no se ha verificado elemento por elemento con archivos reales.
 
 | | Probado | No probado individualmente |
 |---|---|---|
-| **Imágenes** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, AI antiguos, RAW de cámara |
-| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 y G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson y otros, más de sesenta en total<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 y HD (la mayoría de los archivos RMVB), subtítulos de grabaciones de televisión |
-| **Audio** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
-| **MIDI** | MID, KAR, RMI | |
+| **Imágenes** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, AI antiguos, RAW de cámara, CDR, CMX, MDP, LIVP, WPG, Lottie, PAG, SVGA, TGS, ANS, XBin, ABR, CSH, GRD, ACB, CUBE, ICC |
+| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 y G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson y otros, más de sesenta en total<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 y HD (la mayoría de los archivos RMVB), subtítulos de grabaciones de televisión, Bink, Smacker, FLA, XFL, imágenes de DVD, Blu-ray y VCD, líneas de tiempo de proyectos de edición de vídeo (Premiere Pro, After Effects, Final Cut Pro, Kdenlive, Shotcut, OpenTimelineIO, CapCut) |
+| **Audio** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless, Audacity (AUP3, AUP), Ableton Live, FL Studio, REAPER, LMMS |
+| **MIDI** | MID, KAR, RMI | MusicXML, ABC, Guitar Pro, MuseScore, VSQX, UST, SVP, XMI, HMI, HMP, MUS |
 | **Listas de reproducción** | M3U, M3U8, PLS, XSPF (solo archivos locales; las direcciones de red se omiten) | |
-| **Documentos** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
-| **Documentos ofimáticos** | Word, Excel, PowerPoint (todos los formatos desde Word 2.0, Excel 97 y PowerPoint 95, incluidos XLSB y los formatos XML de 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Formatos propietarios de WPS Office |
-| **Tablas de datos** | SQLite, Access, DBF, Parquet, Arrow | |
-| **Páginas web y código** | HTML, MHTML, Jupyter, JSON, lenguajes de programación habituales | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, splats gaussianos, DAE | |
-| **Planos y mapas** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
-| **Fuentes** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **Medicina y ciencia** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
+| **Documentos** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | OFD, LaTeX, LyX, WPD, WRI, ABW, HLP, FB3, UMD, SNB, AZW4, CAJ, IDML, Scribus, Scrivener, XMind, FreeMind, reMarkable, Supernote, Samsung Notes, Xournal++, ENEX, Fountain, BibTeX, RIS |
+| **Documentos ofimáticos** | Word, Excel, PowerPoint (todos los formatos desde Word 2.0, Excel 97 y PowerPoint 95, incluidos XLSB y los formatos XML de 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Formatos propietarios de WPS Office, HWP, HWPX, UOF, Works, Lotus 1-2-3, Quattro Pro, Gnumeric, SXW, SXC, SXI, EML, MSG, PST, OST, MBOX, ICS, VCF, Primavera P6 (XER), GanttProject |
+| **Tablas de datos** | SQLite, Access, DBF, Parquet, Arrow | SPSS, Stata, SAS, R (RDS, RDATA), Avro, ORC, Tableau, Anki, GraphPad Prism, LibreOffice Base, BSON, MessagePack, CBOR, PyTorch, ONNX, GGUF, safetensors, EVTX, PCAP, GEDCOM |
+| **Páginas web y código** | HTML, MHTML, Jupyter, JSON, lenguajes de programación habituales | R Markdown, Quarto, Mathematica (NB), MATLAB (MLX), WARC, WACZ, WEBARCHIVE, MAFF, PO, XLIFF, TMX, CER, P7B, TORRENT, asciinema, ttyrec |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, splats gaussianos, DAE | 3DS, 3DM, IFC, VRML, X3D, Alembic, Blender, Maya (MA), SAT, BREP, FCStd, AMF, PMX, PMD, MD2, MD3, MDL, VOX, GOX, Blockbench, Minecraft (SCHEM, LITEMATIC, NBT), CityGML, CityJSON, Gmsh, Abaqus, Nastran, ANSYS, LS-DYNA, G-code, CTB |
+| **Planos y mapas** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD), Altium, Eagle, EasyEDA, LTspice, DWF, DGN, ChemDraw, BPMN, GraphML, GEXF, Dia, tldraw, DST, PES, JEF, LightBurn, QGIS, WKT, WKB, E00, CZML, Tiled, LDtk, Surfer |
+| **Fuentes** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | SFD, GLYPHS, UFO, TTX |
+| **Medicina y ciencia** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | JCAMP-DX, OMNIC, OPUS, XRDML, BRML, MiniSEED, SAC, WFDB, EDF, BrainVision, PDB, mmCIF, MMTF, CML, FASTA, FASTQ, BAM, VCF, AB1, SPICE RAW, Touchstone, OIF, OIB, ZVI, MF4 |
 
 - El navegador Edge incluido en Windows compone en segundo plano los documentos de Word, PowerPoint, RTF, ODT y ODP, así como las páginas web. Durante este proceso no se accede a la red, por lo que no se muestran las imágenes externas de las páginas web. Edge también compone las fórmulas de los archivos Markdown y Jupyter; las que contienen comandos no admitidos se muestran como texto original.
-- Las animaciones Flash, los diagramas Mermaid y los formularios PDF dinámicos (XFA) se muestran mediante Ruffle, Mermaid y PDF.js, incluidos en el programa, que se ejecutan en Edge en segundo plano, también sin acceder a la red. Los formularios dinámicos se muestran con los datos guardados; sus scripts no se ejecutan.
+- Las animaciones Flash, los diagramas Mermaid y los formularios PDF dinámicos (XFA) se muestran mediante Ruffle, Mermaid y PDF.js, incluidos en el programa, que se ejecutan en Edge en segundo plano, también sin acceder a la red. Los scripts de cálculo de los formularios dinámicos se ejecutan, pero nunca modifican el archivo.
+- Los proyectos de edición de vídeo se muestran como una línea de tiempo y una lista de clips, sin reproducir el material. Las macros y el código de documentos, cuadernos y archivos de modelos no se ejecutan.
 - WMV y WMA usan los decodificadores incluidos en Windows. En las ediciones N de Windows es necesario instalar antes el Media Feature Pack de Microsoft.
 - Las fuentes que no están incrustadas en un archivo PDF o EPS se sustituyen por fuentes instaladas en el sistema: preferentemente, una con el mismo nombre; si no la hay, una similar elegida según el sistema de escritura y la forma de los caracteres. Esto también se aplica al texto vertical.
 - Si un archivo PDF, EPUB, MOBI, AZW3, WebP o de Office está incompleto, por ejemplo tras una descarga interrumpida, se muestra el contenido disponible y se indica lo que falta. Si la parte disponible no es suficiente para mostrar nada, el archivo no se puede abrir.
 - Para abrir un PDF cifrado con un certificado, el certificado correspondiente debe estar en el almacén de certificados de Windows y su clave privada debe poder usarse sin introducir un PIN.
 - Los archivos EPS, PS y AI antiguos se procesan en segundo plano con [Ghostscript](https://www.ghostscript.com), que no tiene acceso a los demás archivos del usuario y [debe compilarse por separado](#compilación).
 - Los sólidos 3D de los archivos DWG se muestran como estructura alámbrica. En las fórmulas de Excel se muestran los resultados guardados en el archivo.
+- De los archivos de SolidWorks, Inventor, CATIA, Revit, 3ds Max, InDesign y Adobe XD solo se muestra la vista previa incrustada.
 
 No hay películas reales disponibles públicamente para probar RealVideo 8–10 y HD, las codificaciones que usa la mayoría de los archivos RMVB. Hasta ahora, la decodificación solo se ha comparado con la de FFmpeg fotograma a fotograma mediante datos sintéticos, con resultados idénticos. Tampoco hay películas reales en Dolby Vision Profile 5 disponibles públicamente. Si un archivo no se reproduce, [notifique el problema](https://github.com/matsuokajuri/Ariadne/issues).
 

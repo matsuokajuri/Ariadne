@@ -99,32 +99,34 @@ Rust로 작성된 Windows용 멀티미디어 플레이어 겸 뷰어로, 파일 
 
 ## 지원 형식
 
-디코딩 기능은 [Specular](https://github.com/amazynk/specular)의 디코딩 라이브러리에서 제공합니다. “테스트 완료” 열의 항목은 모두 개별적으로 검증되었습니다. “개별 테스트 미완료” 열의 항목은 라이브러리에서 지원하지만 Ariadne에서는 아직 개별적으로 검증되지 않았습니다.
+디코딩 기능은 [Specular](https://github.com/amazynk/specular)의 디코딩 라이브러리에서 제공합니다. “테스트 완료” 열의 항목은 모두 개별적으로 검증되었습니다. “개별 테스트 미완료” 열의 항목은 지원되지만 실제 파일로 개별 검증을 아직 마치지 않았습니다.
 
 | | 테스트 완료 | 개별 테스트 미완료 |
 |---|---|---|
-| **이미지** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, 이전 버전 AI, 카메라 RAW |
-| **비디오** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 및 G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson 등 60여 종<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 및 HD(대부분의 RMVB), TV 녹화 파일의 자막 |
-| **오디오** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
-| **MIDI** | MID, KAR, RMI | |
+| **이미지** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, 이전 버전 AI, 카메라 RAW, CDR, CMX, MDP, LIVP, WPG, Lottie, PAG, SVGA, TGS, ANS, XBin, ABR, CSH, GRD, ACB, CUBE, ICC |
+| **비디오** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 및 G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson 등 60여 종<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 및 HD(대부분의 RMVB), TV 녹화 파일의 자막, Bink, Smacker, FLA, XFL, DVD, 블루레이, VCD 디스크 이미지, 동영상 편집 프로젝트의 타임라인 (Premiere Pro, After Effects, Final Cut Pro, Kdenlive, Shotcut, OpenTimelineIO, CapCut) |
+| **오디오** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless, Audacity (AUP3, AUP), Ableton Live, FL Studio, REAPER, LMMS |
+| **MIDI** | MID, KAR, RMI | MusicXML, ABC, Guitar Pro, MuseScore, VSQX, UST, SVP, XMI, HMI, HMP, MUS |
 | **재생 목록** | M3U, M3U8, PLS, XSPF(로컬 파일만 지원, 네트워크 주소는 건너뜀) | |
-| **문서** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
-| **Office 문서** | Word, Excel, PowerPoint(Word 2.0, Excel 97, PowerPoint 95 이후의 모든 형식, XLSB 및 2003 XML 형식 포함), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, WPS Office 고유 형식 |
-| **데이터 테이블** | SQLite, Access, DBF, Parquet, Arrow | |
-| **웹 페이지 및 코드** | HTML, MHTML, Jupyter, JSON, 주요 프로그래밍 언어 | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, 가우시안 스플랫, DAE | |
-| **도면 및 지도** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
-| **글꼴** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **의학 및 과학** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
+| **문서** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | OFD, LaTeX, LyX, WPD, WRI, ABW, HLP, FB3, UMD, SNB, AZW4, CAJ, IDML, Scribus, Scrivener, XMind, FreeMind, reMarkable, Supernote, Samsung Notes, Xournal++, ENEX, Fountain, BibTeX, RIS |
+| **Office 문서** | Word, Excel, PowerPoint(Word 2.0, Excel 97, PowerPoint 95 이후의 모든 형식, XLSB 및 2003 XML 형식 포함), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, WPS Office 고유 형식, HWP, HWPX, UOF, Works, Lotus 1-2-3, Quattro Pro, Gnumeric, SXW, SXC, SXI, EML, MSG, PST, OST, MBOX, ICS, VCF, Primavera P6 (XER), GanttProject |
+| **데이터 테이블** | SQLite, Access, DBF, Parquet, Arrow | SPSS, Stata, SAS, R (RDS, RDATA), Avro, ORC, Tableau, Anki, GraphPad Prism, LibreOffice Base, BSON, MessagePack, CBOR, PyTorch, ONNX, GGUF, safetensors, EVTX, PCAP, GEDCOM |
+| **웹 페이지 및 코드** | HTML, MHTML, Jupyter, JSON, 주요 프로그래밍 언어 | R Markdown, Quarto, Mathematica (NB), MATLAB (MLX), WARC, WACZ, WEBARCHIVE, MAFF, PO, XLIFF, TMX, CER, P7B, TORRENT, asciinema, ttyrec |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, 가우시안 스플랫, DAE | 3DS, 3DM, IFC, VRML, X3D, Alembic, Blender, Maya (MA), SAT, BREP, FCStd, AMF, PMX, PMD, MD2, MD3, MDL, VOX, GOX, Blockbench, Minecraft (SCHEM, LITEMATIC, NBT), CityGML, CityJSON, Gmsh, Abaqus, Nastran, ANSYS, LS-DYNA, G-code, CTB |
+| **도면 및 지도** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD), Altium, Eagle, EasyEDA, LTspice, DWF, DGN, ChemDraw, BPMN, GraphML, GEXF, Dia, tldraw, DST, PES, JEF, LightBurn, QGIS, WKT, WKB, E00, CZML, Tiled, LDtk, Surfer |
+| **글꼴** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | SFD, GLYPHS, UFO, TTX |
+| **의학 및 과학** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | JCAMP-DX, OMNIC, OPUS, XRDML, BRML, MiniSEED, SAC, WFDB, EDF, BrainVision, PDB, mmCIF, MMTF, CML, FASTA, FASTQ, BAM, VCF, AB1, SPICE RAW, Touchstone, OIF, OIB, ZVI, MF4 |
 
 - Word, PowerPoint, RTF, ODT, ODP 및 웹 페이지의 레이아웃은 Windows에 포함된 Edge가 백그라운드에서 처리합니다. 이 과정에서 네트워크에 액세스하지 않으므로 웹 페이지의 외부 이미지는 표시되지 않습니다. Markdown 및 Jupyter의 수식도 Edge가 처리하며, 지원되지 않는 명령이 포함된 수식은 원문으로 표시됩니다.
-- Flash 애니메이션, Mermaid 다이어그램 및 PDF 동적 양식(XFA)은 함께 제공되는 Ruffle, Mermaid, PDF.js를 백그라운드의 Edge에서 실행하여 표시하며, 이때도 네트워크에 액세스하지 않습니다. 동적 양식은 저장된 데이터로 표시되며 양식의 스크립트는 실행되지 않습니다.
+- Flash 애니메이션, Mermaid 다이어그램 및 PDF 동적 양식(XFA)은 함께 제공되는 Ruffle, Mermaid, PDF.js를 백그라운드의 Edge에서 실행하여 표시하며, 이때도 네트워크에 액세스하지 않습니다. 동적 양식의 계산 스크립트는 실행되지만 파일은 변경되지 않습니다.
+- 동영상 편집 프로젝트는 타임라인과 클립 목록만 표시하며 미디어는 재생하지 않습니다. 문서, 노트북, 모델 파일의 매크로와 코드는 실행되지 않습니다.
 - WMV와 WMA에는 Windows에 포함된 디코더를 사용합니다. Windows N 버전에서는 먼저 Microsoft의 “미디어 기능 팩”을 설치해야 합니다.
 - PDF 및 EPS에 글꼴이 포함되어 있지 않으면 시스템에 설치된 글꼴로 대체됩니다. 이름이 같은 글꼴을 우선 사용하고, 없으면 문자 종류와 글자 모양에 따라 비슷한 글꼴을 선택합니다. 세로쓰기 텍스트에도 동일하게 적용됩니다.
 - PDF, EPUB, MOBI, AZW3, WebP 또는 Office 파일이 완전하지 않은 경우(예: 다운로드 중단) 포함된 내용을 표시하고 누락된 부분을 안내합니다. 남아 있는 부분만으로 표시할 수 없는 파일은 열 수 없습니다.
 - 인증서로 암호화된 PDF를 열려면 해당 인증서가 Windows 인증서 저장소에 있어야 하고 PIN을 입력하지 않고도 개인 키를 사용할 수 있어야 합니다.
 - EPS, PS 및 이전 버전 AI는 [Ghostscript](https://www.ghostscript.com)가 백그라운드에서 렌더링합니다. Ghostscript는 사용자의 다른 파일에 액세스할 수 없으며, [별도로 빌드해야 합니다](#빌드).
 - DWG의 3D 솔리드는 와이어프레임으로 표시됩니다. Excel 수식에는 파일에 저장된 계산 결과가 표시됩니다.
+- SolidWorks, Inventor, CATIA, Revit, 3ds Max, InDesign, Adobe XD 파일은 포함된 미리 보기 이미지만 표시됩니다.
 
 대부분의 RMVB에 사용되는 RealVideo 8–10 및 HD는 테스트에 사용할 수 있도록 공개된 실제 영상이 없습니다. 현재까지는 합성 데이터를 사용하여 FFmpeg과 프레임 단위로 비교하는 방식으로만 확인했으며, 결과는 완전히 일치했습니다. Dolby Vision Profile 5 역시 공개된 실제 영상이 없습니다. 재생되지 않는 파일이 있으면 [문제를 보고해 주세요](https://github.com/matsuokajuri/Ariadne/issues).
 

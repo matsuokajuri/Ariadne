@@ -222,10 +222,10 @@ fn is_font(name: &str) -> bool {
         .any(|e| ext.eq_ignore_ascii_case(e))
 }
 
-/// 附在片子里的字体，和字幕旁边“fonts”文件夹里的。
-pub fn fonts(movie: Option<&Arc<Source>>, beside: &Path) -> Vec<Bytes> {
+/// 附在片子（和 `.mks`）里的字体，和字幕旁边“fonts”文件夹里的。
+pub fn fonts<'a>(movies: impl IntoIterator<Item = &'a Arc<Source>>, beside: &Path) -> Vec<Bytes> {
     let mut out: Vec<Bytes> = Vec::new();
-    if let Some(m) = movie {
+    for m in movies {
         let all = m.bytes();
         let tags = specular_video::mkv::file_tags(all);
         for (name, mime, bytes) in tags.map(|t| t.attachments).unwrap_or_default() {

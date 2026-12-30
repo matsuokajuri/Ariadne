@@ -99,32 +99,34 @@ Windows-এর জন্য Rust-এ লেখা মাল্টিমিডি
 
 ## সমর্থিত ফরম্যাট
 
-ডিকোডিং করা হয় [Specular](https://github.com/amazynk/specular)-এর লাইব্রেরি দিয়ে। “পরীক্ষিত” কলামের প্রতিটি বিষয় আলাদাভাবে যাচাই করা হয়েছে; “আলাদাভাবে পরীক্ষিত নয়” কলামের বিষয়গুলি লাইব্রেরি সমর্থন করে, তবে Ariadne-এ সেগুলি এখনো একে একে যাচাই করা হয়নি।
+ডিকোডিং করা হয় [Specular](https://github.com/amazynk/specular)-এর লাইব্রেরি দিয়ে। “পরীক্ষিত” কলামের প্রতিটি বিষয় আলাদাভাবে যাচাই করা হয়েছে; “আলাদাভাবে পরীক্ষিত নয়” কলামের বিষয়গুলি সমর্থিত, তবে প্রকৃত ফাইল দিয়ে সেগুলি এখনো একে একে যাচাই করা হয়নি।
 
 | | পরীক্ষিত | আলাদাভাবে পরীক্ষিত নয় |
 |---|---|---|
-| **ছবি** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, পুরোনো AI ফাইল, ক্যামেরা RAW |
-| **ভিডিও** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 ও G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson ইত্যাদি, মোট ষাটটির বেশি<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 ও HD (অধিকাংশ RMVB ফাইল), টিভি রেকর্ডিংয়ের সাবটাইটেল |
-| **অডিও** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
-| **MIDI** | MID, KAR, RMI | |
+| **ছবি** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, পুরোনো AI ফাইল, ক্যামেরা RAW, CDR, CMX, MDP, LIVP, WPG, Lottie, PAG, SVGA, TGS, ANS, XBin, ABR, CSH, GRD, ACB, CUBE, ICC |
+| **ভিডিও** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 ও G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson ইত্যাদি, মোট ষাটটির বেশি<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 ও HD (অধিকাংশ RMVB ফাইল), টিভি রেকর্ডিংয়ের সাবটাইটেল, Bink, Smacker, FLA, XFL, DVD, Blu-ray ও VCD ডিস্ক ইমেজ, ভিডিও সম্পাদনা প্রকল্পের টাইমলাইন (Premiere Pro, After Effects, Final Cut Pro, Kdenlive, Shotcut, OpenTimelineIO, CapCut) |
+| **অডিও** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless, Audacity (AUP3, AUP), Ableton Live, FL Studio, REAPER, LMMS |
+| **MIDI** | MID, KAR, RMI | MusicXML, ABC, Guitar Pro, MuseScore, VSQX, UST, SVP, XMI, HMI, HMP, MUS |
 | **প্লেলিস্ট** | M3U, M3U8, PLS, XSPF (কেবল স্থানীয় ফাইল; নেটওয়ার্ক ঠিকানা এড়িয়ে যাওয়া হয়) | |
-| **নথি** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
-| **অফিস নথি** | Word, Excel, PowerPoint (Word 2.0, Excel 97 ও PowerPoint 95 থেকে এ পর্যন্ত সব পুরোনো ও নতুন ফরম্যাট, XLSB ও 2003-এর XML ফরম্যাটসহ), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, WPS Office-এর নিজস্ব ফরম্যাট |
-| **ডেটা সারণি** | SQLite, Access, DBF, Parquet, Arrow | |
-| **ওয়েব পৃষ্ঠা ও কোড** | HTML, MHTML, Jupyter, JSON, প্রচলিত প্রোগ্রামিং ভাষা | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, গাউসিয়ান স্প্ল্যাট, DAE | |
-| **ড্রয়িং ও মানচিত্র** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
-| **ফন্ট** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **চিকিৎসা ও বিজ্ঞান** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
+| **নথি** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | OFD, LaTeX, LyX, WPD, WRI, ABW, HLP, FB3, UMD, SNB, AZW4, CAJ, IDML, Scribus, Scrivener, XMind, FreeMind, reMarkable, Supernote, Samsung Notes, Xournal++, ENEX, Fountain, BibTeX, RIS |
+| **অফিস নথি** | Word, Excel, PowerPoint (Word 2.0, Excel 97 ও PowerPoint 95 থেকে এ পর্যন্ত সব পুরোনো ও নতুন ফরম্যাট, XLSB ও 2003-এর XML ফরম্যাটসহ), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, WPS Office-এর নিজস্ব ফরম্যাট, HWP, HWPX, UOF, Works, Lotus 1-2-3, Quattro Pro, Gnumeric, SXW, SXC, SXI, EML, MSG, PST, OST, MBOX, ICS, VCF, Primavera P6 (XER), GanttProject |
+| **ডেটা সারণি** | SQLite, Access, DBF, Parquet, Arrow | SPSS, Stata, SAS, R (RDS, RDATA), Avro, ORC, Tableau, Anki, GraphPad Prism, LibreOffice Base, BSON, MessagePack, CBOR, PyTorch, ONNX, GGUF, safetensors, EVTX, PCAP, GEDCOM |
+| **ওয়েব পৃষ্ঠা ও কোড** | HTML, MHTML, Jupyter, JSON, প্রচলিত প্রোগ্রামিং ভাষা | R Markdown, Quarto, Mathematica (NB), MATLAB (MLX), WARC, WACZ, WEBARCHIVE, MAFF, PO, XLIFF, TMX, CER, P7B, TORRENT, asciinema, ttyrec |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, গাউসিয়ান স্প্ল্যাট, DAE | 3DS, 3DM, IFC, VRML, X3D, Alembic, Blender, Maya (MA), SAT, BREP, FCStd, AMF, PMX, PMD, MD2, MD3, MDL, VOX, GOX, Blockbench, Minecraft (SCHEM, LITEMATIC, NBT), CityGML, CityJSON, Gmsh, Abaqus, Nastran, ANSYS, LS-DYNA, G-code, CTB |
+| **ড্রয়িং ও মানচিত্র** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD), Altium, Eagle, EasyEDA, LTspice, DWF, DGN, ChemDraw, BPMN, GraphML, GEXF, Dia, tldraw, DST, PES, JEF, LightBurn, QGIS, WKT, WKB, E00, CZML, Tiled, LDtk, Surfer |
+| **ফন্ট** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | SFD, GLYPHS, UFO, TTX |
+| **চিকিৎসা ও বিজ্ঞান** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | JCAMP-DX, OMNIC, OPUS, XRDML, BRML, MiniSEED, SAC, WFDB, EDF, BrainVision, PDB, mmCIF, MMTF, CML, FASTA, FASTQ, BAM, VCF, AB1, SPICE RAW, Touchstone, OIF, OIB, ZVI, MF4 |
 
 - Word, PowerPoint, RTF, ODT, ODP ও ওয়েব পৃষ্ঠার বিন্যাস Windows-এর অন্তর্ভুক্ত Edge ব্রাউজার পটভূমিতে তৈরি করে। এ সময় নেটওয়ার্ক ব্যবহার করা হয় না, তাই ওয়েব পৃষ্ঠার বাহ্যিক ছবি দেখানো হয় না। Markdown ও Jupyter ফাইলের সূত্রের বিন্যাসও Edge তৈরি করে; অসমর্থিত কমান্ডসহ সূত্র মূল পাঠ্য হিসেবে দেখানো হয়।
-- Flash অ্যানিমেশন, Mermaid চিত্র ও PDF-এর ডায়নামিক ফর্ম (XFA) সঙ্গে দেওয়া Ruffle, Mermaid ও PDF.js দিয়ে পটভূমিতে Edge-এ দেখানো হয়; এখানেও নেটওয়ার্ক ব্যবহার করা হয় না। ডায়নামিক ফর্ম সংরক্ষিত ডেটা অনুযায়ী দেখানো হয়, এর স্ক্রিপ্ট চালানো হয় না।
+- Flash অ্যানিমেশন, Mermaid চিত্র ও PDF-এর ডায়নামিক ফর্ম (XFA) সঙ্গে দেওয়া Ruffle, Mermaid ও PDF.js দিয়ে পটভূমিতে Edge-এ দেখানো হয়; এখানেও নেটওয়ার্ক ব্যবহার করা হয় না। ডায়নামিক ফর্মের গণনার স্ক্রিপ্ট চালানো হয়, তবে ফাইল কখনো পরিবর্তন করা হয় না।
+- ভিডিও সম্পাদনা প্রকল্প টাইমলাইন ও ক্লিপের তালিকা হিসেবে দেখানো হয়, মিডিয়া চালানো হয় না। নথি, নোটবুক ও মডেল ফাইলের ম্যাক্রো ও কোড চালানো হয় না।
 - WMV ও WMA-এর জন্য Windows-এর অন্তর্ভুক্ত ডিকোডার ব্যবহৃত হয়। Windows N সংস্করণে আগে Microsoft-এর “Media Feature Pack” ইনস্টল করতে হবে।
 - PDF বা EPS ফাইলে ফন্ট এমবেড করা না থাকলে সিস্টেমে ইনস্টল করা ফন্ট ব্যবহার করা হয়: প্রথমে একই নামের ফন্ট, সেটি না থাকলে লিপি ও অক্ষরের আকৃতি অনুযায়ী বেছে নেওয়া কাছাকাছি ফন্ট। উল্লম্ব লেখার ক্ষেত্রেও এটি প্রযোজ্য।
 - PDF, EPUB, MOBI, AZW3, WebP বা Office ফাইল অসম্পূর্ণ হলে, যেমন ডাউনলোড মাঝপথে থেমে গেলে, এতে থাকা বিষয়বস্তু দেখানো হয় এবং কী অনুপস্থিত তা জানানো হয়। বিদ্যমান অংশ দেখানোর জন্য যথেষ্ট না হলে ফাইলটি খোলা যায় না।
 - সার্টিফিকেট দিয়ে এনক্রিপ্ট করা PDF খুলতে হলে সংশ্লিষ্ট সার্টিফিকেট Windows সার্টিফিকেট স্টোরে থাকতে হবে এবং এর প্রাইভেট কী PIN ছাড়াই ব্যবহারযোগ্য হতে হবে।
 - EPS, PS ও পুরোনো AI ফাইল [Ghostscript](https://www.ghostscript.com) দিয়ে পটভূমিতে রেন্ডার করা হয়। এই প্রোগ্রাম আপনার অন্যান্য ফাইলে প্রবেশ করতে পারে না এবং [এটি আলাদাভাবে বিল্ড করতে হয়](#সোর্স-কোড-থেকে-বিল্ড-করা)।
 - DWG ফাইলের 3D সলিড ওয়্যারফ্রেম হিসেবে দেখানো হয়। Excel সূত্রের ক্ষেত্রে ফাইলে সংরক্ষিত ফলাফল দেখানো হয়।
+- SolidWorks, Inventor, CATIA, Revit, 3ds Max, InDesign ও Adobe XD ফাইলের কেবল এমবেড করা প্রিভিউ দেখানো হয়।
 
 অধিকাংশ RMVB ফাইলে ব্যবহৃত RealVideo 8–10 ও HD এনকোডিংয়ের কোনো প্রকৃত চলচ্চিত্র পরীক্ষার জন্য সর্বসাধারণের কাছে উপলব্ধ নেই। এ পর্যন্ত কেবল কৃত্রিম ডেটা দিয়ে FFmpeg-এর সঙ্গে প্রতিটি ফ্রেম তুলনা করা হয়েছে এবং ফলাফল সম্পূর্ণ অভিন্ন ছিল। Dolby Vision Profile 5-এর কোনো প্রকৃত চলচ্চিত্রও সর্বসাধারণের কাছে উপলব্ধ নেই। কোনো ফাইল না চললে অনুগ্রহ করে [সমস্যাটি জানান](https://github.com/matsuokajuri/Ariadne/issues)।
 

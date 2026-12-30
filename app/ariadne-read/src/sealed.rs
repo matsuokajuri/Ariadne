@@ -37,6 +37,9 @@ pub fn why(ext: &str, b: &[u8]) -> Option<DecodeError> {
     if matches!(ext, "p12" | "pfx") && b.starts_with(&[0x30]) {
         return Some(crate::told(t!("文件保存证书和私钥，受密码保护，无法显示")));
     }
+    if ext == "pag" && b.starts_with(b"PAG\x03") {
+        return Some(crate::told(t!("不支持此文件的加密方式")));
+    }
     let name = by(ext, &b[..b.len().min(64)])?;
     Some(crate::told(tf!(
         "文件由 {name} 加密，仅可在该软件中播放",

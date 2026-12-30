@@ -4,12 +4,16 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Lottie animations (Bodymovin JSON, and .lottie packages) read and drawn frame by frame as vector pages for Specular (own reader)"
+description = "Lottie (Bodymovin JSON, and .lottie packages) and PAG animations read and drawn frame by frame as vector pages for Specular (own reader)"
 
 [dependencies]
 specular-drawpage = { path = "../specular-drawpage" }
 specular-ora = { path = "../specular-ora" }  # bounded ZIP reader for .lottie packages
+specular-h264 = { path = "../specular-h264" }  # compositions of PAG files kept as video
 serde_json = "1"
+
+[dev-dependencies]
+specular-h264enc = { path = "../specular-h264enc" }
 
 [lints]
 workspace = true

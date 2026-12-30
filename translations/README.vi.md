@@ -99,32 +99,34 @@ Ngoài ra, các nút điều khiển video hiển thị trên hình ảnh và t�
 
 ## Định dạng được hỗ trợ
 
-Chức năng giải mã do các thư viện của [Specular](https://github.com/amazynk/specular) cung cấp. Mọi mục trong cột “Đã kiểm thử” đều đã được xác minh riêng; các mục trong cột “Chưa kiểm thử từng mục” được thư viện hỗ trợ nhưng chưa được xác minh riêng trong Ariadne.
+Chức năng giải mã do các thư viện của [Specular](https://github.com/amazynk/specular) cung cấp. Mọi mục trong cột “Đã kiểm thử” đều đã được xác minh riêng; các mục trong cột “Chưa kiểm thử từng mục” đã được hỗ trợ nhưng chưa được xác minh riêng bằng tệp thực tế.
 
 | | Đã kiểm thử | Chưa kiểm thử từng mục |
 |---|---|---|
-| **Ảnh** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, tệp AI phiên bản cũ, tệp RAW của máy ảnh |
-| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 và G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson và các định dạng khác, tổng cộng hơn sáu mươi<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 và HD (hầu hết các tệp RMVB), phụ đề trong bản ghi truyền hình |
-| **Âm thanh** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
-| **MIDI** | MID, KAR, RMI | |
+| **Ảnh** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, tệp AI phiên bản cũ, tệp RAW của máy ảnh, CDR, CMX, MDP, LIVP, WPG, Lottie, PAG, SVGA, TGS, ANS, XBin, ABR, CSH, GRD, ACB, CUBE, ICC |
+| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 và G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson và các định dạng khác, tổng cộng hơn sáu mươi<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 và HD (hầu hết các tệp RMVB), phụ đề trong bản ghi truyền hình, Bink, Smacker, FLA, XFL, ảnh đĩa DVD, Blu-ray và VCD, dòng thời gian của dự án dựng video (Premiere Pro, After Effects, Final Cut Pro, Kdenlive, Shotcut, OpenTimelineIO, CapCut) |
+| **Âm thanh** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless, Audacity (AUP3, AUP), Ableton Live, FL Studio, REAPER, LMMS |
+| **MIDI** | MID, KAR, RMI | MusicXML, ABC, Guitar Pro, MuseScore, VSQX, UST, SVP, XMI, HMI, HMP, MUS |
 | **Danh sách phát** | M3U, M3U8, PLS, XSPF (chỉ hỗ trợ tệp cục bộ; địa chỉ mạng bị bỏ qua) | |
-| **Tài liệu** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
-| **Tài liệu văn phòng** | Word, Excel, PowerPoint (mọi định dạng từ Word 2.0, Excel 97 và PowerPoint 95 đến nay, bao gồm XLSB và các định dạng XML của phiên bản 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Định dạng riêng của WPS Office |
-| **Bảng dữ liệu** | SQLite, Access, DBF, Parquet, Arrow | |
-| **Trang web và mã nguồn** | HTML, MHTML, Jupyter, JSON, các ngôn ngữ lập trình phổ biến | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat, DAE | |
-| **Bản vẽ và bản đồ** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
-| **Phông chữ** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **Y khoa và khoa học** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
+| **Tài liệu** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | OFD, LaTeX, LyX, WPD, WRI, ABW, HLP, FB3, UMD, SNB, AZW4, CAJ, IDML, Scribus, Scrivener, XMind, FreeMind, reMarkable, Supernote, Samsung Notes, Xournal++, ENEX, Fountain, BibTeX, RIS |
+| **Tài liệu văn phòng** | Word, Excel, PowerPoint (mọi định dạng từ Word 2.0, Excel 97 và PowerPoint 95 đến nay, bao gồm XLSB và các định dạng XML của phiên bản 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Định dạng riêng của WPS Office, HWP, HWPX, UOF, Works, Lotus 1-2-3, Quattro Pro, Gnumeric, SXW, SXC, SXI, EML, MSG, PST, OST, MBOX, ICS, VCF, Primavera P6 (XER), GanttProject |
+| **Bảng dữ liệu** | SQLite, Access, DBF, Parquet, Arrow | SPSS, Stata, SAS, R (RDS, RDATA), Avro, ORC, Tableau, Anki, GraphPad Prism, LibreOffice Base, BSON, MessagePack, CBOR, PyTorch, ONNX, GGUF, safetensors, EVTX, PCAP, GEDCOM |
+| **Trang web và mã nguồn** | HTML, MHTML, Jupyter, JSON, các ngôn ngữ lập trình phổ biến | R Markdown, Quarto, Mathematica (NB), MATLAB (MLX), WARC, WACZ, WEBARCHIVE, MAFF, PO, XLIFF, TMX, CER, P7B, TORRENT, asciinema, ttyrec |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat, DAE | 3DS, 3DM, IFC, VRML, X3D, Alembic, Blender, Maya (MA), SAT, BREP, FCStd, AMF, PMX, PMD, MD2, MD3, MDL, VOX, GOX, Blockbench, Minecraft (SCHEM, LITEMATIC, NBT), CityGML, CityJSON, Gmsh, Abaqus, Nastran, ANSYS, LS-DYNA, G-code, CTB |
+| **Bản vẽ và bản đồ** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD), Altium, Eagle, EasyEDA, LTspice, DWF, DGN, ChemDraw, BPMN, GraphML, GEXF, Dia, tldraw, DST, PES, JEF, LightBurn, QGIS, WKT, WKB, E00, CZML, Tiled, LDtk, Surfer |
+| **Phông chữ** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | SFD, GLYPHS, UFO, TTX |
+| **Y khoa và khoa học** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | JCAMP-DX, OMNIC, OPUS, XRDML, BRML, MiniSEED, SAC, WFDB, EDF, BrainVision, PDB, mmCIF, MMTF, CML, FASTA, FASTQ, BAM, VCF, AB1, SPICE RAW, Touchstone, OIF, OIB, ZVI, MF4 |
 
 - Word, PowerPoint, RTF, ODT, ODP và trang web được dàn trang trong nền bằng trình duyệt Edge có sẵn trong Windows. Quá trình dàn trang không truy cập mạng, vì vậy hình ảnh bên ngoài trong trang web không được hiển thị. Công thức trong tệp Markdown và Jupyter cũng do Edge dàn trang; công thức có lệnh không được hỗ trợ được hiển thị dưới dạng văn bản gốc.
-- Hoạt ảnh Flash, biểu đồ Mermaid và biểu mẫu PDF động (XFA) được hiển thị bằng Ruffle, Mermaid và PDF.js đi kèm chương trình, chạy trong nền bằng Edge và cũng không truy cập mạng. Biểu mẫu động được hiển thị theo dữ liệu đã lưu; tập lệnh trong biểu mẫu không được chạy.
+- Hoạt ảnh Flash, biểu đồ Mermaid và biểu mẫu PDF động (XFA) được hiển thị bằng Ruffle, Mermaid và PDF.js đi kèm chương trình, chạy trong nền bằng Edge và cũng không truy cập mạng. Tập lệnh tính toán trong biểu mẫu động được chạy nhưng không bao giờ thay đổi tệp.
+- Dự án dựng video được hiển thị dưới dạng dòng thời gian và danh sách clip, không phát nội dung gốc. Macro và mã trong tài liệu, sổ ghi chép và tệp mô hình không được chạy.
 - WMV và WMA sử dụng bộ giải mã có sẵn trong Windows. Trên các phiên bản Windows N, trước tiên cần cài đặt Gói Tính năng Phương tiện (Media Feature Pack) của Microsoft.
 - Phông chữ không được nhúng trong tệp PDF hoặc EPS sẽ được thay thế bằng phông chữ đã cài đặt trên hệ thống: ưu tiên phông chữ cùng tên, nếu không có thì chọn phông chữ tương tự dựa trên hệ chữ viết và kiểu dáng. Quy tắc này cũng áp dụng cho văn bản dọc.
 - Nếu tệp PDF, EPUB, MOBI, AZW3, WebP hoặc Office không đầy đủ, chẳng hạn do quá trình tải xuống bị gián đoạn, nội dung có trong tệp vẫn được hiển thị kèm thông báo về phần còn thiếu. Nếu phần hiện có không đủ để hiển thị thì không thể mở tệp.
 - Để mở tệp PDF được mã hóa bằng chứng chỉ, chứng chỉ tương ứng phải có trong kho chứng chỉ của Windows và khóa riêng của chứng chỉ phải dùng được mà không cần nhập mã PIN.
 - Tệp EPS, PS và AI phiên bản cũ được kết xuất trong nền bằng [Ghostscript](https://www.ghostscript.com). Chương trình này không thể truy cập các tệp khác của bạn và [cần được biên dịch riêng](#biên-dịch).
 - Khối đặc 3D trong tệp DWG được hiển thị dưới dạng khung dây. Công thức Excel hiển thị kết quả đã lưu trong tệp.
+- Với tệp SolidWorks, Inventor, CATIA, Revit, 3ds Max, InDesign và Adobe XD, chỉ hình xem trước nhúng trong tệp được hiển thị.
 
 Hầu hết các tệp RMVB sử dụng RealVideo 8–10 và HD, nhưng hiện không có phim thực tế nào ở các định dạng này được cung cấp công khai để kiểm thử. Cho đến nay, việc giải mã mới chỉ được so sánh với FFmpeg theo từng khung hình bằng dữ liệu tổng hợp, và kết quả hoàn toàn trùng khớp. Dolby Vision Profile 5 cũng không có phim thực tế nào được cung cấp công khai. Nếu gặp tệp không phát được, vui lòng [báo cáo sự cố](https://github.com/matsuokajuri/Ariadne/issues).
 

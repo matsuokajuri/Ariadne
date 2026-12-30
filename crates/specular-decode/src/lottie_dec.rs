@@ -1,5 +1,5 @@
-//! Lottie animations (`specular-lottie`): Bodymovin JSON and `.lottie` packages, played
-//! as animations, each frame drawn from the layer tree. A `.json` file opens here only when
+//! Lottie animations (`specular-lottie`): Bodymovin JSON and `.lottie` packages, and PAG
+//! files, played as animations, each frame drawn from the layer tree. A `.json` file opens here only when
 //! its content is a Lottie animation (the extension is not claimed: other JSON stays text,
 //! and "Open as…" text still shows the source).
 
@@ -32,19 +32,24 @@ impl Decoder for LottieDecoder {
         false
     }
     fn probe_file(&self, data: &[u8]) -> bool {
-        specular_lottie::is_lottie_json(data) || specular_lottie::is_dotlottie(data)
+        specular_lottie::is_lottie_json(data)
+            || specular_lottie::is_dotlottie(data)
+            || specular_lottie::is_pag(data)
     }
     fn confidence(&self, data: &[u8]) -> Option<Confidence> {
         self.probe_file(data).then_some(Confidence::Certain)
     }
     fn extensions(&self) -> &'static [&'static str] {
-        &["lottie"]
+        &["lottie", "pag"]
     }
     fn open(&self, source: Arc<Source>) -> Result<Arc<dyn Session>> {
         let images: specular_drawpage::ImageDecoder =
             Arc::new(|d: &[u8]| crate::svg::decode_rgba(d));
         let d = source.bytes();
-        let anim = if d.starts_with(b"PK") {
+        let pag = specular_lottie::is_pag(d);
+        let anim = if pag {
+            specular_lottie::open_pag(d, Some(&images))
+        } else if d.starts_with(b"PK") {
             specular_lottie::open_dotlottie(d, Some(&images))
         } else {
             specular_lottie::open_json(d, Some(&images), &|_| None)
@@ -67,8 +72,10 @@ impl Decoder for LottieDecoder {
         if !anim.name.is_empty() {
             fields.push(("Name".into(), anim.name.clone()));
         }
-        if !anim.not_drawn.is_empty() {
-            fields.push(("Not drawn".into(), anim.not_drawn.join(", ")));
+        // Part of the coding: what is missing is told beside the picture.
+        let mut missing = String::new();
+        for n in &anim.not_drawn {
+            missing.push_str(&format!("; {n} not drawn"));
         }
         let info = ImageInfo {
             format: Format::Lottie,
@@ -80,7 +87,8 @@ impl Decoder for LottieDecoder {
             bit_depth: 8,
             progressive: false,
             coding: format!(
-                "Lottie animation, {frames} frames at {} fps{}",
+                "{} animation, {frames} frames at {} fps{}{missing}",
+                if pag { "PAG" } else { "Lottie" },
                 anim.frame_rate,
                 if d.starts_with(b"PK") {
                     ", .lottie package"

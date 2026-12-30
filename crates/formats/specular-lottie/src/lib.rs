@@ -3,30 +3,46 @@
 //! drawn frame by frame as `specular-drawpage` pages.
 //!
 //! Drawn: shape layers (groups with transforms; rectangles, ellipses, polystars and paths;
-//! solid and gradient fills and strokes with dashes; trim paths), solid layers, image
-//! layers with embedded pictures, precompositions (with their own time and size), null
-//! layers as parents, layer transforms (anchor, position or split position, scale,
-//! rotation, skew, opacity) through the parent chain, masks (add, subtract, intersect;
-//! lighten and difference as add, darken as intersect),
-//! track mattes (alpha and luma, and both inverted) and blend modes. Keyframes ease along
-//! their cubic beziers; positions follow their spatial tangents.
+//! solid and gradient fills and strokes with dashes; trims, rounded corners, pucker and
+//! bloat, twists, zig-zags, offset and merged paths, repeaters), solid layers, image layers
+//! with embedded pictures, text layers (the file's own letters or fonts of the computer,
+//! boxes, text on paths, animators), precompositions (with their own time and size), null
+//! layers as parents, layer transforms through the parent chain (those in space seen from
+//! straight ahead), masks (with opacity, feather and expansion), track mattes, blend modes,
+//! fills, tints, tritones, shadows, glows, blurs and strokes as effects. Keyframes ease
+//! along their cubic beziers; positions follow their spatial tangents. Expressions that
+//! only do sums, or ask about the property's own keys, its layer's effects and the time,
+//! are worked out; the others leave the keys as they are.
 //!
-//! Not drawn, and counted: text layers, effects, repeaters, merge paths, expressions
-//! (their static values are used). Nothing is fetched: pictures referenced by URL are
-//! left out.
+//! Not drawn, and counted: cameras, other effects and styles, sounds. Nothing is fetched:
+//! pictures referenced by URL are left out.
 
+mod cut;
+mod effect;
+mod expr;
+mod film;
+mod pag;
 mod prop;
 mod render;
+mod shape;
+mod text;
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde_json::Value;
 use specular_drawpage::{Blend, ImageDecoder};
 
+pub use pag::{is_pag, open_pag};
 pub use render::frame_page;
 
-use prop::{PathProp, Prop};
+use cut::How;
+use effect::Effect;
+use expr::{Around, Control};
+use film::Film;
+use prop::{PathProp, Prop, Reader};
+use text::{Fonts, Text};
 
 /// Why an animation was not read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,11 +96,13 @@ pub fn is_lottie_json(d: &[u8]) -> bool {
 pub fn is_dotlottie(d: &[u8]) -> bool {
     d.starts_with(b"PK\x03\x04")
         && specular_ora::zip::Zip::parse(d).is_ok_and(|z| {
-            z.find("manifest.json").is_some()
-                && z.entries
-                    .iter()
-                    .any(|e| e.name.starts_with("animations/") && e.name.ends_with(".json"))
+            z.find("manifest.json").is_some() && z.entries.iter().any(|e| is_animation(&e.name))
         })
+}
+
+/// Whether a package's part is an animation (`a/` since version 2).
+fn is_animation(name: &str) -> bool {
+    (name.starts_with("animations/") || name.starts_with("a/")) && name.ends_with(".json")
 }
 
 /// A layer transform.
@@ -99,29 +117,50 @@ pub(crate) struct Transform {
     pub opacity: Prop,
     pub skew: Prop,
     pub skew_axis: Prop,
+    /// Turned in space: about x and y, and the orientation about all three.
+    pub space: Option<[Prop; 3]>,
 }
 
 impl Transform {
-    fn parse(v: Option<&Value>) -> Transform {
+    /// The one that changes nothing.
+    pub fn still() -> Transform {
+        let zero = || Prop::Fixed(vec![0.0, 0.0]);
+        Transform {
+            anchor: zero(),
+            position: zero(),
+            split: None,
+            scale: Prop::Fixed(vec![100.0, 100.0]),
+            rotation: zero(),
+            opacity: Prop::Fixed(vec![100.0]),
+            skew: zero(),
+            skew_axis: zero(),
+            space: None,
+        }
+    }
+
+    fn parse(v: Option<&Value>, rd: &Reader) -> Transform {
         let g = |k: &str| v.and_then(|v| v.get(k));
         let p = g("p");
         let split = p
             .filter(|p| p.get("s").and_then(Value::as_bool) == Some(true))
-            .map(|p| {
-                (
-                    Prop::parse(p.get("x"), &[0.0]),
-                    Prop::parse(p.get("y"), &[0.0]),
-                )
-            });
+            .map(|p| (rd.prop(p.get("x"), &[0.0]), rd.prop(p.get("y"), &[0.0])));
+        let space = ["rx", "ry", "or"].iter().any(|k| g(k).is_some());
         Transform {
-            anchor: Prop::parse(g("a"), &[0.0, 0.0]),
-            position: Prop::parse(p, &[0.0, 0.0]),
+            anchor: rd.prop(g("a"), &[0.0, 0.0]),
+            position: rd.prop(p, &[0.0, 0.0]),
             split,
-            scale: Prop::parse(g("s"), &[100.0, 100.0]),
-            rotation: Prop::parse(g("r").or(g("rz")), &[0.0]),
-            opacity: Prop::parse(g("o"), &[100.0]),
-            skew: Prop::parse(g("sk"), &[0.0]),
-            skew_axis: Prop::parse(g("sa"), &[0.0]),
+            scale: rd.prop(g("s"), &[100.0, 100.0]),
+            rotation: rd.prop(g("r").or(g("rz")), &[0.0]),
+            opacity: rd.prop(g("o"), &[100.0]),
+            skew: rd.prop(g("sk"), &[0.0]),
+            skew_axis: rd.prop(g("sa"), &[0.0]),
+            space: space.then(|| {
+                [
+                    rd.prop(g("rx"), &[0.0]),
+                    rd.prop(g("ry"), &[0.0]),
+                    rd.prop(g("or"), &[0.0, 0.0, 0.0]),
+                ]
+            }),
         }
     }
 }
@@ -134,64 +173,112 @@ pub(crate) struct Gradient {
     pub end: Prop,
     pub count: usize,
     pub stops: Prop,
+    /// Where a radial one is brightest: how far out, per cent, and its angle to the end.
+    pub highlight: Option<(Prop, Prop)>,
+}
+
+/// A star or polygon.
+#[derive(Clone, Debug)]
+pub(crate) struct Star {
+    pub star: bool,
+    pub points: Prop,
+    pub position: Prop,
+    pub rotation: Prop,
+    pub inner: Prop,
+    pub outer: Prop,
+    pub inner_round: Prop,
+    pub outer_round: Prop,
+    /// Drawn the other way round.
+    pub back: bool,
+}
+
+/// What a line is painted with.
+#[derive(Clone, Debug)]
+pub(crate) enum Ink {
+    Colour(Prop),
+    Gradient(Gradient),
+}
+
+/// How a line is drawn.
+#[derive(Clone, Debug)]
+pub(crate) struct Style {
+    pub width: Prop,
+    pub cap: u8,
+    pub join: u8,
+    pub miter: f64,
+    pub dashes: Vec<(char, Prop)>,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) enum Item {
     Group {
         items: Vec<Item>,
-        transform: Option<Transform>,
+        transform: Option<Box<Transform>>,
     },
     Rect {
         position: Prop,
         size: Prop,
         round: Prop,
+        back: bool,
     },
     Ellipse {
         position: Prop,
         size: Prop,
+        back: bool,
     },
-    Star {
-        star: bool,
-        points: Prop,
-        position: Prop,
-        rotation: Prop,
-        inner: Prop,
-        outer: Prop,
-    },
-    Path(PathProp),
+    Star(Box<Star>),
+    Path(PathProp, bool),
     Fill {
         colour: Prop,
         opacity: Prop,
         even_odd: bool,
     },
     GradientFill {
-        g: Gradient,
+        g: Box<Gradient>,
         opacity: Prop,
         even_odd: bool,
     },
     Stroke {
-        colour: Prop,
+        paint: Box<Ink>,
         opacity: Prop,
-        width: Prop,
-        cap: u8,
-        join: u8,
-        dashes: Vec<(char, Prop)>,
+        line: Box<Style>,
     },
-    GradientStroke {
-        g: Gradient,
-        opacity: Prop,
-        width: Prop,
-        cap: u8,
-        join: u8,
-    },
+    /// The paint before it goes on top of its group's others.
+    Above,
     Trim {
         start: Prop,
         end: Prop,
         offset: Prop,
+        /// All paths one after the other, not each for itself.
+        together: bool,
     },
-    /// Not drawn (repeaters, merge paths, rounded corners, …).
-    Other,
+    Round(Prop),
+    Pucker(Prop),
+    Twist {
+        angle: Prop,
+        centre: Prop,
+    },
+    ZigZag {
+        ridges: Prop,
+        size: Prop,
+        smooth: Prop,
+    },
+    Offset {
+        amount: Prop,
+        join: u8,
+        miter: Prop,
+    },
+    /// Paths made one; without a way they are only taken together.
+    Merge(Option<How>),
+    Repeat {
+        copies: Prop,
+        offset: Prop,
+        transform: Box<Transform>,
+        start: Prop,
+        end: Prop,
+        /// Later copies on top.
+        above: bool,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -200,6 +287,8 @@ pub(crate) struct Mask {
     pub inverted: bool,
     pub path: PathProp,
     pub opacity: Prop,
+    pub feather: Prop,
+    pub expansion: Prop,
 }
 
 #[derive(Clone, Debug)]
@@ -217,8 +306,9 @@ pub(crate) enum Content {
         h: f64,
         remap: Option<Prop>,
     },
+    Text(Box<Text>),
     Null,
-    /// Text and others: not drawn.
+    /// Not drawn.
     Unsupported,
 }
 
@@ -241,6 +331,21 @@ pub(crate) struct Layer {
     /// This layer is the matte of the next.
     pub is_matte: bool,
     pub blend: Option<Blend>,
+    pub effects: Vec<Effect>,
+    pub styles: Vec<Effect>,
+    /// Turned along its way.
+    pub orient: bool,
+    /// A precomposition that is not cut off at its edges.
+    pub open: bool,
+}
+
+/// A picture and the size it is shown at.
+#[derive(Clone)]
+pub(crate) struct Picture {
+    pub image: Arc<specular_drawpage::Image>,
+    pub size: Option<(f64, f64)>,
+    /// Where its corner is.
+    pub at: (f64, f64),
 }
 
 /// A read animation.
@@ -254,8 +359,11 @@ pub struct Animation {
     pub version: String,
     pub(crate) layers: Vec<Layer>,
     pub(crate) precomps: HashMap<String, Vec<Layer>>,
-    pub(crate) images: HashMap<String, Arc<specular_drawpage::Image>>,
-    /// Layers and features read but not drawn (text, effects, repeaters, missing pictures).
+    pub(crate) images: HashMap<String, Picture>,
+    /// Compositions kept as finished frames.
+    pub(crate) films: HashMap<String, Film>,
+    pub(crate) fonts: Fonts,
+    /// Layers and features read but not drawn (cameras, effects, missing pictures).
     pub not_drawn: Vec<String>,
 }
 
@@ -285,7 +393,8 @@ fn colour01(v: &[f64]) -> [u8; 4] {
     [c(0, 0.0), c(1, 0.0), c(2, 0.0), c(3, 1.0)]
 }
 
-fn parse_items(v: Option<&Value>, depth: usize, notes: &mut Vec<String>) -> Vec<Item> {
+/// The items of a shape group.
+pub(crate) fn parse_items(v: Option<&Value>, depth: usize, rd: &Reader) -> Vec<Item> {
     let Some(Value::Array(items)) = v else {
         return Vec::new();
     };
@@ -295,119 +404,169 @@ fn parse_items(v: Option<&Value>, depth: usize, notes: &mut Vec<String>) -> Vec<
             continue;
         }
         let g = |k: &str| it.get(k);
-        let ty = it.get("ty").and_then(Value::as_str).unwrap_or("");
-        let fill_rule = g("r").and_then(Value::as_i64) == Some(2);
+        let p = |k: &str, d: &[f64]| rd.prop(it.get(k), d);
+        let small = |k: &str, d: u8| g(k).and_then(Value::as_u64).unwrap_or(d.into()) as u8;
+        let even_odd = g("r").and_then(Value::as_i64) == Some(2);
+        // Drawn the other way round.
+        let back = g("d").and_then(Value::as_i64) == Some(3);
         let gradient = || Gradient {
             radial: g("t").and_then(Value::as_i64) == Some(2),
-            start: Prop::parse(g("s"), &[0.0, 0.0]),
-            end: Prop::parse(g("e"), &[0.0, 0.0]),
+            start: p("s", &[0.0, 0.0]),
+            end: p("e", &[0.0, 0.0]),
             count: it.pointer("/g/p").and_then(Value::as_u64).unwrap_or(0) as usize,
-            stops: Prop::parse(it.pointer("/g/k"), &[]),
+            stops: rd.prop(it.pointer("/g/k"), &[]),
+            highlight: g("h").map(|h| (rd.prop(Some(h), &[0.0]), p("a", &[0.0]))),
         };
-        let cap = g("lc").and_then(Value::as_u64).unwrap_or(2) as u8;
-        let join = g("lj").and_then(Value::as_u64).unwrap_or(2) as u8;
-        out.push(match ty {
+        let line = || Style {
+            width: p("w", &[1.0]),
+            cap: small("lc", 2),
+            join: small("lj", 2),
+            miter: g("ml").and_then(Value::as_f64).unwrap_or(4.0).max(1.0),
+            dashes: g("d")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .map(|d| {
+                            let n = d.get("n").and_then(Value::as_str).unwrap_or("d");
+                            (n.chars().next().unwrap_or('d'), rd.prop(d.get("v"), &[0.0]))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+        };
+        out.push(match it.get("ty").and_then(Value::as_str).unwrap_or("") {
             "gr" if depth < MAX_DEPTH => {
-                let mut items = parse_items(g("it"), depth + 1, notes);
                 // The group's transform is its "tr" item.
-                let tr = it
-                    .get("it")
-                    .and_then(Value::as_array)
-                    .and_then(|a| {
-                        a.iter()
-                            .find(|i| i.get("ty").and_then(Value::as_str) == Some("tr"))
-                    })
-                    .map(|t| Transform::parse(Some(t)));
-                items.retain(|i| !matches!(i, Item::Other));
+                let tr = it.get("it").and_then(Value::as_array).and_then(|a| {
+                    a.iter()
+                        .find(|i| i.get("ty").and_then(Value::as_str) == Some("tr"))
+                });
                 Item::Group {
-                    items,
-                    transform: tr,
+                    items: parse_items(g("it"), depth + 1, rd),
+                    transform: tr.map(|t| Box::new(Transform::parse(Some(t), rd))),
                 }
             }
             "rc" => Item::Rect {
-                position: Prop::parse(g("p"), &[0.0, 0.0]),
-                size: Prop::parse(g("s"), &[0.0, 0.0]),
-                round: Prop::parse(g("r"), &[0.0]),
+                position: p("p", &[0.0, 0.0]),
+                size: p("s", &[0.0, 0.0]),
+                round: p("r", &[0.0]),
+                back,
             },
             "el" => Item::Ellipse {
-                position: Prop::parse(g("p"), &[0.0, 0.0]),
-                size: Prop::parse(g("s"), &[0.0, 0.0]),
+                position: p("p", &[0.0, 0.0]),
+                size: p("s", &[0.0, 0.0]),
+                back,
             },
-            "sr" => Item::Star {
+            "sr" => Item::Star(Box::new(Star {
                 star: g("sy").and_then(Value::as_i64) != Some(2),
-                points: Prop::parse(g("pt"), &[5.0]),
-                position: Prop::parse(g("p"), &[0.0, 0.0]),
-                rotation: Prop::parse(g("r"), &[0.0]),
-                inner: Prop::parse(g("ir"), &[0.0]),
-                outer: Prop::parse(g("or"), &[0.0]),
-            },
-            "sh" => Item::Path(PathProp::parse(g("ks"))),
+                points: p("pt", &[5.0]),
+                position: p("p", &[0.0, 0.0]),
+                rotation: p("r", &[0.0]),
+                inner: p("ir", &[0.0]),
+                outer: p("or", &[0.0]),
+                inner_round: p("is", &[0.0]),
+                outer_round: p("os", &[0.0]),
+                back,
+            })),
+            "sh" => {
+                let mut path = rd.path(g("ks"));
+                if g("closed").and_then(Value::as_bool) == Some(true) {
+                    path.close();
+                }
+                Item::Path(path, back)
+            }
             "fl" => Item::Fill {
-                colour: Prop::parse(g("c"), &[0.0, 0.0, 0.0, 1.0]),
-                opacity: Prop::parse(g("o"), &[100.0]),
-                even_odd: fill_rule,
+                colour: p("c", &[0.0, 0.0, 0.0, 1.0]),
+                opacity: p("o", &[100.0]),
+                even_odd,
             },
             "gf" => Item::GradientFill {
-                g: gradient(),
-                opacity: Prop::parse(g("o"), &[100.0]),
-                even_odd: fill_rule,
+                g: Box::new(gradient()),
+                opacity: p("o", &[100.0]),
+                even_odd,
             },
             "st" => Item::Stroke {
-                colour: Prop::parse(g("c"), &[0.0, 0.0, 0.0, 1.0]),
-                opacity: Prop::parse(g("o"), &[100.0]),
-                width: Prop::parse(g("w"), &[1.0]),
-                cap,
-                join,
-                dashes: g("d")
-                    .and_then(Value::as_array)
-                    .map(|a| {
-                        a.iter()
-                            .map(|d| {
-                                let n = d.get("n").and_then(Value::as_str).unwrap_or("d");
-                                (
-                                    n.chars().next().unwrap_or('d'),
-                                    Prop::parse(d.get("v"), &[0.0]),
-                                )
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default(),
+                paint: Box::new(Ink::Colour(p("c", &[0.0, 0.0, 0.0, 1.0]))),
+                opacity: p("o", &[100.0]),
+                line: Box::new(line()),
             },
-            "gs" => Item::GradientStroke {
-                g: gradient(),
-                opacity: Prop::parse(g("o"), &[100.0]),
-                width: Prop::parse(g("w"), &[1.0]),
-                cap,
-                join,
+            "gs" => Item::Stroke {
+                paint: Box::new(Ink::Gradient(gradient())),
+                opacity: p("o", &[100.0]),
+                line: Box::new(line()),
             },
             "tm" => Item::Trim {
-                start: Prop::parse(g("s"), &[0.0]),
-                end: Prop::parse(g("e"), &[100.0]),
-                offset: Prop::parse(g("o"), &[0.0]),
+                start: p("s", &[0.0]),
+                end: p("e", &[100.0]),
+                offset: p("o", &[0.0]),
+                together: small("m", 1) == 2,
             },
-            "tr" => Item::Other,
-            other => {
-                let what = match other {
-                    "rp" => "repeaters",
-                    "mm" => "merge paths",
-                    "rd" => "rounded corners",
-                    "pb" => "puckers and bloats",
-                    "tw" => "twists",
-                    "zz" => "zig-zags",
-                    "op" => "offset paths",
-                    _ => "unknown shape items",
-                };
-                if !notes.iter().any(|n| n == what) {
-                    notes.push(what.into());
+            "rd" => Item::Round(p("r", &[0.0])),
+            "pb" => Item::Pucker(p("a", &[0.0])),
+            "tw" => Item::Twist {
+                angle: p("a", &[0.0]),
+                centre: p("c", &[0.0, 0.0]),
+            },
+            "zz" => Item::ZigZag {
+                ridges: p("r", &[0.0]),
+                size: p("s", &[0.0]),
+                smooth: p("pt", &[1.0]),
+            },
+            "op" => Item::Offset {
+                amount: p("a", &[0.0]),
+                join: small("lj", 1),
+                miter: p("ml", &[4.0]),
+            },
+            "mm" => Item::Merge(match small("mm", 1) {
+                2 => Some(How::Add),
+                3 => Some(How::Subtract),
+                4 => Some(How::Intersect),
+                5 => Some(How::Exclude),
+                _ => None,
+            }),
+            "rp" => {
+                let tr = g("tr");
+                let o = |k: &str| rd.prop(tr.and_then(|t| t.get(k)), &[100.0]);
+                Item::Repeat {
+                    copies: p("c", &[0.0]),
+                    offset: p("o", &[0.0]),
+                    transform: Box::new(Transform::parse(tr, rd)),
+                    start: o("so"),
+                    end: o("eo"),
+                    above: small("m", 1) != 2,
                 }
-                Item::Other
+            }
+            "tr" | "no" => continue,
+            _ => {
+                rd.note("shape items");
+                continue;
             }
         });
     }
     out
 }
 
-fn parse_layers(v: Option<&Value>, notes: &mut Vec<String>) -> Vec<Layer> {
+/// The effects of a layer as its expressions see them.
+fn controls(v: Option<&Value>) -> Vec<Control> {
+    let names =
+        |v: &Value| ["nm", "mn"].map(|k| v.get(k).and_then(Value::as_str).unwrap_or("").to_owned());
+    v.and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|e| Control {
+            names: names(e),
+            values: e
+                .get("ef")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(|p| (names(p), Prop::parse(p.get("v"), &[0.0])))
+                .collect(),
+        })
+        .collect()
+}
+
+fn parse_layers(v: Option<&Value>, around: &Around, notes: &RefCell<Vec<String>>) -> Vec<Layer> {
     let Some(Value::Array(layers)) = v else {
         return Vec::new();
     };
@@ -415,13 +574,24 @@ fn parse_layers(v: Option<&Value>, notes: &mut Vec<String>) -> Vec<Layer> {
     for l in layers {
         let g = |k: &str| l.get(k);
         let num = |k: &str, d: f64| g(k).and_then(Value::as_f64).unwrap_or(d);
-        let ty = g("ty").and_then(Value::as_i64).unwrap_or(-1);
-        let content = match ty {
+        let text = |k: &str| g(k).and_then(Value::as_str).unwrap_or("").to_owned();
+        let on = |k: &str| g(k).and_then(|v| v.as_i64().or(v.as_bool().map(i64::from))) == Some(1);
+        let rd = &Reader {
+            around: Arc::new(Around {
+                times: (num("ip", 0.0), num("op", around.duration), num("st", 0.0)),
+                index: num("ind", 0.0),
+                name: text("nm"),
+                controls: controls(g("ef")),
+                ..around.clone()
+            }),
+            notes,
+        };
+        let content = match g("ty").and_then(Value::as_i64).unwrap_or(-1) {
             0 => Content::Precomp {
-                id: g("refId").and_then(Value::as_str).unwrap_or("").to_owned(),
+                id: text("refId"),
                 w: num("w", 0.0),
                 h: num("h", 0.0),
-                remap: g("tm").map(|t| Prop::parse(Some(t), &[0.0])),
+                remap: g("tm").map(|t| rd.prop(Some(t), &[0.0])),
             },
             1 => Content::Solid {
                 colour: g("sc")
@@ -431,46 +601,47 @@ fn parse_layers(v: Option<&Value>, notes: &mut Vec<String>) -> Vec<Layer> {
                 w: num("sw", 0.0),
                 h: num("sh", 0.0),
             },
-            2 => Content::Image(g("refId").and_then(Value::as_str).unwrap_or("").to_owned()),
+            2 => Content::Image(text("refId")),
             3 => Content::Null,
-            4 => Content::Shapes(parse_items(g("shapes"), 0, notes)),
-            5 => {
-                if !notes.iter().any(|n| n == "text layers") {
-                    notes.push("text layers".into());
-                }
+            4 => Content::Shapes(parse_items(g("shapes"), 0, rd)),
+            5 => Content::Text(Box::new(Text::read(g("t"), rd))),
+            n => {
+                rd.note(match n {
+                    6 => "sounds",
+                    13 => "cameras",
+                    _ => "layers",
+                });
                 Content::Unsupported
             }
-            _ => Content::Unsupported,
         };
-        if g("ef")
-            .and_then(Value::as_array)
-            .is_some_and(|e| !e.is_empty())
-            && !notes.iter().any(|n| n == "effects")
-        {
-            notes.push("effects".into());
-        }
         let masks = g("masksProperties")
             .and_then(Value::as_array)
-            .map(|a| {
-                a.iter()
-                    .map(|m| Mask {
-                        mode: m
-                            .get("mode")
-                            .and_then(Value::as_str)
-                            .and_then(|s| s.chars().next())
-                            .unwrap_or('a'),
-                        inverted: m.get("inv").and_then(Value::as_bool).unwrap_or(false),
-                        path: PathProp::parse(m.get("pt")),
-                        opacity: Prop::parse(m.get("o"), &[100.0]),
-                    })
-                    .collect()
+            .into_iter()
+            .flatten()
+            .map(|m| {
+                let mut path = rd.path(m.get("pt"));
+                if m.get("cl").and_then(Value::as_bool) == Some(true) {
+                    path.close();
+                }
+                Mask {
+                    mode: m
+                        .get("mode")
+                        .and_then(Value::as_str)
+                        .and_then(|s| s.chars().next())
+                        .unwrap_or('a'),
+                    inverted: m.get("inv").and_then(Value::as_bool).unwrap_or(false),
+                    path,
+                    opacity: rd.prop(m.get("o"), &[100.0]),
+                    feather: rd.prop(m.get("f"), &[0.0, 0.0]),
+                    expansion: rd.prop(m.get("x"), &[0.0]),
+                }
             })
-            .unwrap_or_default();
+            .collect();
         out.push(Layer {
             index: g("ind").and_then(Value::as_i64),
             parent: g("parent").and_then(Value::as_i64),
             content,
-            transform: Transform::parse(g("ks")),
+            transform: Transform::parse(g("ks"), rd),
             in_point: num("ip", f64::NEG_INFINITY),
             out_point: num("op", f64::INFINITY),
             start: num("st", 0.0),
@@ -479,11 +650,34 @@ fn parse_layers(v: Option<&Value>, notes: &mut Vec<String>) -> Vec<Layer> {
             masks,
             matte: g("tt").and_then(Value::as_u64).unwrap_or(0) as u8,
             matte_by: g("tp").and_then(Value::as_i64),
-            is_matte: g("td").and_then(Value::as_u64).unwrap_or(0) == 1,
+            is_matte: on("td"),
             blend: blend(g("bm").and_then(Value::as_u64).unwrap_or(0)),
+            effects: effect::read(g("ef"), rd),
+            styles: effect::styles(g("sy"), rd),
+            orient: on("ao"),
+            open: on("ct"),
         });
     }
     out
+}
+
+/// Puts the values of named slots where they are asked for.
+fn fill_slots(v: &mut Value, slots: &serde_json::Map<String, Value>) {
+    match v {
+        Value::Object(o) => {
+            let slot = o
+                .get("sid")
+                .and_then(Value::as_str)
+                .and_then(|s| slots.get(s)?.get("p"));
+            if let Some(Value::Object(p)) = slot {
+                *o = p.clone();
+                return;
+            }
+            o.values_mut().for_each(|v| fill_slots(v, slots));
+        }
+        Value::Array(a) => a.iter_mut().for_each(|v| fill_slots(v, slots)),
+        _ => {}
+    }
 }
 
 fn blend(n: u64) -> Option<Blend> {
@@ -551,7 +745,7 @@ pub fn open_json(
             MAX_JSON >> 20
         )));
     }
-    let v: Value =
+    let mut v: Value =
         serde_json::from_slice(d).map_err(|e| Error::Malformed(format!("not valid JSON: {e}")))?;
     let num = |k: &str| v.get(k).and_then(Value::as_f64);
     let (Some(w), Some(h), Some(fr), Some(ip), Some(op)) =
@@ -567,7 +761,16 @@ pub fn open_json(
     if !(fr > 0.0 && fr <= 1000.0) || op <= ip {
         return Err(Error::Malformed("frame rate or in and out points".into()));
     }
-    let mut notes = Vec::new();
+    if let Some(Value::Object(slots)) = v.get("slots").cloned() {
+        fill_slots(&mut v, &slots);
+    }
+    let around = Around {
+        frame_rate: fr,
+        size: (w, h),
+        duration: op - ip,
+        ..Around::default()
+    };
+    let notes = RefCell::new(Vec::new());
     let mut precomps = HashMap::new();
     let mut pics = HashMap::new();
     let mut missing = 0;
@@ -580,11 +783,17 @@ pub fn open_json(
         let Some(id) = a.get("id").and_then(Value::as_str) else {
             continue;
         };
-        if let Some(l) = a.get("layers") {
-            precomps.insert(id.to_owned(), parse_layers(Some(l), &mut notes));
+        // Sounds have layers of their own.
+        let p = a.get("p").and_then(Value::as_str).unwrap_or("");
+        let heard = [".mp3", ".wav", ".m4a", ".aac", ".ogg"];
+        if p.starts_with("data:audio") || heard.iter().any(|e| p.to_ascii_lowercase().ends_with(e))
+        {
             continue;
         }
-        let p = a.get("p").and_then(Value::as_str).unwrap_or("");
+        if let Some(l) = a.get("layers") {
+            precomps.insert(id.to_owned(), parse_layers(Some(l), &around, &notes));
+            continue;
+        }
         let u = a.get("u").and_then(Value::as_str).unwrap_or("");
         let bytes = if let Some(rest) = p.strip_prefix("data:") {
             rest.split_once(',').and_then(|(_, b)| base64(b))
@@ -594,17 +803,33 @@ pub fn open_json(
         match (bytes, images) {
             (Some(b), Some(dec)) => match specular_drawpage::Image::decode(dec, &b) {
                 Some(img) => {
-                    pics.insert(id.to_owned(), Arc::new(img));
+                    let side = |k: &str| a.get(k).and_then(Value::as_f64).filter(|v| *v > 0.0);
+                    pics.insert(
+                        id.to_owned(),
+                        Picture {
+                            image: Arc::new(img),
+                            size: side("w").zip(side("h")),
+                            at: (0.0, 0.0),
+                        },
+                    );
                 }
                 None => missing += 1,
             },
             _ => missing += 1,
         }
     }
+    let layers = parse_layers(v.get("layers"), &around, &notes);
+    let fonts = Fonts::read(
+        &v,
+        &Reader {
+            around: Arc::new(around),
+            notes: &notes,
+        },
+    );
+    let mut notes = notes.into_inner();
     if missing > 0 {
         notes.push(format!("{missing} pictures"));
     }
-    let layers = parse_layers(v.get("layers"), &mut notes);
     if v.get("layers").and_then(Value::as_array).is_none() {
         return Err(Error::Malformed("no layers".into()));
     }
@@ -619,6 +844,8 @@ pub fn open_json(
         layers,
         precomps,
         images: pics,
+        films: HashMap::new(),
+        fonts,
         not_drawn: notes,
     })
 }
@@ -633,27 +860,41 @@ pub fn open_dotlottie(d: &[u8], images: Option<&ImageDecoder>) -> Result<Animati
     };
     let manifest: Option<Value> =
         read("manifest.json").and_then(|m| serde_json::from_slice(&m).ok());
-    let first_id = manifest
-        .as_ref()
-        .and_then(|m| m.pointer("/animations/0/id"))
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-    let name = first_id
-        .map(|id| format!("animations/{id}.json"))
-        .filter(|n| z.find(n).is_some())
-        .or_else(|| {
-            z.entries
+    // The one it starts with, else the first.
+    let first = manifest.as_ref().and_then(|m| {
+        [
+            "/initial/animation",
+            "/activeAnimationId",
+            "/animations/0/id",
+        ]
+        .iter()
+        .find_map(|p| m.pointer(p)?.as_str())
+    });
+    let all = || z.entries.iter().filter(|e| is_animation(&e.name));
+    let name = first
+        .and_then(|id| {
+            ["animations", "a"]
                 .iter()
-                .find(|e| e.name.starts_with("animations/") && e.name.ends_with(".json"))
-                .map(|e| e.name.clone())
+                .map(|d| format!("{d}/{id}.json"))
+                .find(|n| z.find(n).is_some())
         })
+        .or_else(|| all().next().map(|e| e.name.clone()))
         .ok_or_else(|| Error::Malformed("a .lottie without animations".into()))?;
     let json = read(&name).ok_or_else(|| Error::Malformed("animation unreadable".into()))?;
     let files = |p: &str| {
         let p = p.trim_start_matches('/');
-        read(&format!("images/{}", p.rsplit('/').next().unwrap_or(p))).or_else(|| read(p))
+        let own = p.rsplit('/').next().unwrap_or(p);
+        ["images", "i"]
+            .iter()
+            .find_map(|d| read(&format!("{d}/{own}")))
+            .or_else(|| read(p))
     };
-    open_json(&json, images, &files)
+    let mut anim = open_json(&json, images, &files)?;
+    let more = all().count().saturating_sub(1);
+    if more > 0 {
+        anim.not_drawn.push(format!("{more} more animations"));
+    }
+    Ok(anim)
 }
 
 #[cfg(test)]

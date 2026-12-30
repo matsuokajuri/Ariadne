@@ -190,6 +190,23 @@ fn resolve(fonts: &Fonts, family: &str, bold: bool, italic: bool) -> Arc<Face> {
     fonts.resolve(&spec, Some(generic), bold, italic).face
 }
 
+/// A letter's outline and how far it moves the pen, in ems: its origin on the baseline, y
+/// down. Letters `family` does not have come from another font, as in text boxes.
+pub fn outline(family: &str, bold: bool, italic: bool, c: char) -> Option<(kurbo::BezPath, f64)> {
+    let mut f = face(family, bold, italic);
+    if !f.has(c)
+        && !c.is_whitespace()
+        && let Some(other) = Fonts::shared().fallback_styled(&f, c, bold, italic)
+    {
+        f = other;
+    }
+    let g = f.glyph(c)?;
+    let k = 1.0 / f64::from(f.units_per_em.max(1.0));
+    let slant = if f.fake_italic { 0.2 * k } else { 0.0 };
+    let m = Affine::new([k, 0.0, slant, -k, 0.0, 0.0]);
+    Some((m * &g.path, f64::from(g.advance) * k))
+}
+
 /// One glyph placed in box space.
 pub(crate) struct Placed {
     pub face: Arc<Face>,

@@ -506,7 +506,7 @@ pub enum Format {
     Dia,
     /// tldraw's files (`.tldr`).
     Tldraw,
-    /// Lottie animations (Bodymovin `.json` by content, `.lottie` packages).
+    /// Lottie animations (Bodymovin `.json` by content, `.lottie` packages) and PAG files.
     Lottie,
     /// Flash movies (`.swf`), their first frame.
     Swf,

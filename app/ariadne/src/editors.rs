@@ -311,6 +311,7 @@ const CRAFTS: &[Craft] = &[
     craft(" pdn ", &["paintdotnet"]),
     craft(" pspimage ", &["paint shop pro"]),
     craft(" afphoto ", &["affinity", "photo"]),
+    craft(" afpub af ", &["affinity"]),
     craft(
         " psd psb ",
         &["photoshop", "affinity", "photo", "gimp", "krita"],
@@ -438,7 +439,7 @@ erf rwl x3f ",
     craft(" sas7bdat xpt ", &["jmp"]),
     craft(" pzfx prism pzf ", &["prism"]),
     craft(" rds rda rdata ", &["rstudio", "positron"]),
-    craft(" gpkg e00 wkb ", MAP),
+    craft(" gpkg e00 wkb citygml cityjson ", MAP),
     craft(" qgs qgz ", &["qgis"]),
     craft(" step stp iges igs brep brp sat sab smt smb ", PART),
     craft(" fcstd ", &["freecad"]),
@@ -572,7 +573,7 @@ x3dv x3dvz iv amf drc lwo ac3d vox vrm md2 md3 mdl smd md5mesh md5anim iqm psk p
     ),
     craft(" ttf otf ttc otc woff woff2 pfb pfa sfd glif ufoz ", FONT),
     craft(" sfd glyphs glif ttx ", CODE),
-    craft(" dcm nii nrrd mha mhd lif nd2 lsm ", SCAN),
+    craft(" dcm nii nrrd mha mhd lif nd2 lsm oif oib zvi ", SCAN),
     craft(" jdx dx jcamp xrdml xy xye chi s1p s2p s3p s4p ", CODE),
 ];
 
@@ -580,7 +581,7 @@ const fn craft(list: &'static str, tools: &'static [&'static str]) -> Craft {
     Craft { list, tools }
 }
 
-const NONE: &str = " iso udf ifo mpls xmi hmi hmp mus svga rmdoc note ttyrec ";
+const NONE: &str = " iso udf ifo mpls xmi hmi hmp mus svga pag rmdoc note ttyrec ";
 
 /// 编辑这种格式的软件，在前的优先。`ext` 要小写。
 fn tools(ext: &str) -> Vec<&'static str> {

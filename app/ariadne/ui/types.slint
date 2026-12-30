@@ -82,6 +82,16 @@ export struct Tick {
     text: string,
 }
 
+// 指着的像素自己的谱线，描在 1000 × 400 的方框里
+export struct Curve {
+    way: string,
+    name: string,
+    from: string,
+    to: string,
+    low: string,
+    high: string,
+}
+
 // 盖在图像上的线，一种颜色一条
 export struct Trail {
     way: string,
@@ -399,6 +409,7 @@ export global Side {
     // 量尺开着时，指着的地方的颜色
     in property <color> swatch;
     in property <string> swatch-text;
+    in property <Curve> curve;
     // 信息面板里的直方图
     in property <image> histogram;
     in property <bool> strip;

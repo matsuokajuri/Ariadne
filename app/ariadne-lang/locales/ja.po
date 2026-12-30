@@ -3126,6 +3126,50 @@ msgstr "トリム境界を適用せずに表示しているサーフェス: {n}"
 msgid "未显示的面内孔洞：{n}"
 msgstr "表示されていない面内の穴: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "部分特效未显示"
+msgstr "一部のエフェクトは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层样式未显示"
+msgstr "一部のレイヤースタイルは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分表达式未计算，动画可能与原文件不同"
+msgstr "一部のエクスプレッションは計算されないため、アニメーションが元のファイルと異なる場合があります"
+
+#: ariadne-read/src/partial.rs
+msgid "部分文字效果未显示"
+msgstr "一部の文字効果は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "声音未播放"
+msgstr "音声は再生されません"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用摄像机视角"
+msgstr "カメラの視点は適用されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他动画：{n}"
+msgstr "表示されていないその他のアニメーション：{n}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视频未显示"
+msgstr "一部の動画は表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层未显示"
+msgstr "一部のレイヤーは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分渐变未显示"
+msgstr "一部のグラデーションは表示されていません"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形的混合模式未应用"
+msgstr "一部の図形の描画モードは適用されていません"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "画像データが不完全です"
@@ -10087,3 +10131,103 @@ msgstr "{n} 個のオブジェクトは表示されていません"
 #: ariadne-read/src/office/records/words.rs
 msgid "{n} 条图形字幕未显示"
 msgstr "{n} 件の画像字幕は表示されていません"
+
+#: ariadne-read/src/city.rs
+msgid "细节层次"
+msgstr "詳細度"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型"
+msgstr "都市モデル"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型不包含可显示的面"
+msgstr "都市モデルに表示できる面がありません"
+
+#: ariadne-read/src/city.rs
+msgid "建筑物"
+msgstr "建築物"
+
+#: ariadne-read/src/city.rs
+msgid "道路"
+msgstr "道路"
+
+#: ariadne-read/src/city.rs
+msgid "小路"
+msgstr "小道"
+
+#: ariadne-read/src/city.rs
+msgid "铁路"
+msgstr "鉄道"
+
+#: ariadne-read/src/city.rs
+msgid "广场"
+msgstr "広場"
+
+#: ariadne-read/src/city.rs
+msgid "桥梁"
+msgstr "橋梁"
+
+#: ariadne-read/src/city.rs
+msgid "隧道"
+msgstr "トンネル"
+
+#: ariadne-read/src/city.rs
+msgid "树木"
+msgstr "樹木"
+
+#: ariadne-read/src/city.rs
+msgid "土地利用"
+msgstr "土地利用"
+
+#: ariadne-read/src/city.rs
+msgid "地形"
+msgstr "地形"
+
+#: ariadne-read/src/city.rs
+msgid "城市设施"
+msgstr "都市設備"
+
+#: ariadne-read/src/city.rs
+msgid "其他对象"
+msgstr "その他のオブジェクト"
+
+#: ariadne-read/src/city.rs
+msgid "对象组"
+msgstr "オブジェクトグループ"
+
+#: ariadne-read/src/city.rs
+msgid "{n} 个对象没有可显示的表面"
+msgstr "{n} 個のオブジェクトに表示できる面がありません"
+
+#: ariadne-read/src/optics.rs
+msgid "显微镜图像"
+msgstr "顕微鏡画像"
+
+#: ariadne-read/src/optics.rs
+msgid "物镜"
+msgstr "対物レンズ"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少文件夹 {name}"
+msgstr "フォルダー {name} がありません"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少 {n} 个图像平面，以空白显示"
+msgstr "{n} 枚の画像プレーンがないため、空白で表示しています"
+
+#: ariadne-read/src/optics.rs
+msgid "图像由 {n} 块拼接而成，仅显示第一块"
+msgstr "画像は {n} 枚のタイルで構成されています。最初の 1 枚のみ表示しています"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "文件不包含可显示的数值通道"
+msgstr "ファイルに表示できる数値チャンネルがありません"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个文字或二进制通道未显示"
+msgstr "{n} 個のテキストまたはバイナリのチャンネルは表示されていません"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个通道的换算方式不受支持，显示原始值"
+msgstr "{n} 個のチャンネルの変換方法に対応していないため、元の値を表示しています"

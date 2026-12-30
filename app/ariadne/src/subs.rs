@@ -10,7 +10,7 @@ use slint::{Color, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecMode
 use specular_anim::Waker;
 use specular_core::Source as File;
 use specular_subs::{Bitmap, Body, Cue, FileKind, Flow, Language, Span, TextCue, Track};
-use specular_video::extras::{Extras, iso639_2, lang_matches};
+use specular_video::extras::{Extras, SubStream, TrackInfo, iso639_2, lang_matches};
 
 use crate::faces::Faces;
 use crate::settings;
@@ -34,15 +34,53 @@ enum Origin {
 pub struct Found {
     path: PathBuf,
     inside: Vec<Language>,
+    /// 只装着字幕的 Matroska（`.mks`）里的每一条。
+    tracks: Vec<TrackInfo>,
 }
 
 impl Found {
     pub fn of(path: &Path) -> Found {
+        let tracks = if is_mks(path) {
+            tracks(path)
+        } else {
+            Vec::new()
+        };
         Found {
             inside: specular_subs::languages(path),
+            tracks: tracks.into_iter().map(|s| s.info).collect(),
             path: path.to_path_buf(),
         }
     }
+}
+
+fn is_mks(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("mks"))
+}
+
+/// `.mks` 里的字幕；读不了就是一条也没有。
+fn tracks(path: &Path) -> Vec<SubStream> {
+    let file = File::open(path);
+    file.map_or_else(
+        |_| Vec::new(),
+        |f| specular_video::extras::read(f.bytes()).subtitles,
+    )
+}
+
+/// 片子旁边的 `.mks`：同名，或者名字后面再加语言。
+fn mks_beside(movie: &Path) -> Vec<PathBuf> {
+    let (Some(dir), Some(stem)) = (movie.parent(), movie.file_stem()) else {
+        return Vec::new();
+    };
+    let stem = stem.to_string_lossy();
+    let own = |p: &PathBuf| {
+        let s = p.file_stem().unwrap_or_default().to_string_lossy();
+        is_mks(p) && (s.strip_prefix(&*stem)).is_some_and(|r| r.is_empty() || r.starts_with('.'))
+    };
+    let all = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    let mut all: Vec<PathBuf> = all.map(|e| e.path()).filter(own).collect();
+    all.sort();
+    all
 }
 
 /// 记住选了哪个文件里的第几种语言；文件名里不会有竖线。
@@ -90,6 +128,34 @@ pub struct Source {
 }
 
 impl Source {
+    /// 片子（或 `.mks`）里的第 `i` 条。
+    fn track(i: usize, info: &TrackInfo) -> Source {
+        let caption = [specular_subs::CEA_608, specular_subs::CEA_708].contains(&&*info.codec);
+        let (code, name) = (info.lang.as_deref(), info.name.as_deref());
+        let (chinese, foreign) = language(code, name);
+        let mut l = label(code, chinese, name).unwrap_or_else(|| tf!("字幕 {n}", n = i + 1));
+        if info.forced {
+            l = ariadne_lang::aside(l, t!("仅外语部分"));
+        }
+        if info.commentary && name.is_none() {
+            l = ariadne_lang::aside(l, t!("创作者评论"));
+        }
+        Source {
+            code: code.map(str::to_owned),
+            origin: Origin::Inside(i),
+            key: format!("track:{}", info.id),
+            label: l,
+            note: if caption { "CC" } else { t!("内嵌") }.into(),
+            chinese,
+            foreign,
+            default: info.default,
+            forced: info.forced,
+            sdh: info.hearing_impaired,
+            comments: info.commentary,
+            caption,
+        }
+    }
+
     fn file(movie: &Path, path: &Path) -> Source {
         let stem = movie.file_stem().unwrap_or_default().to_string_lossy();
         let own = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -128,6 +194,15 @@ impl Source {
     /// 一个文件里的各种语言，每种一条。
     fn files(movie: &Path, f: &Found) -> Vec<Source> {
         let whole = Source::file(movie, &f.path);
+        if !f.tracks.is_empty() {
+            let each = f.tracks.iter().enumerate().map(|(i, t)| Source {
+                origin: Origin::File(f.path.clone(), i),
+                key: file_key(&f.path, i),
+                note: whole.note.clone(),
+                ..Source::track(i, t)
+            });
+            return each.collect();
+        }
         if f.inside.is_empty() {
             return vec![whole];
         }
@@ -304,7 +379,7 @@ pub fn language_name(code: &str) -> String {
 
 /// 拖进来的是不是字幕文件。
 pub fn is_subtitle(p: &Path) -> bool {
-    FileKind::of_file(p).is_some()
+    is_mks(p) || FileKind::of_file(p).is_some()
 }
 
 /// 哪一条字幕，和读它的结果。
@@ -397,7 +472,8 @@ impl Subs {
         let chosen = self.chosen.as_deref();
         let chosen = chosen.and_then(key_file).map(PathBuf::from);
         move || {
-            let near = specular_subs::beside(&movie);
+            let mut near = specular_subs::beside(&movie);
+            near.extend(mks_beside(&movie));
             let near = near.iter().map(|f| Found::of(f)).collect();
             let chosen = chosen.filter(|f| f.is_file());
             (near, chosen.map(|f| Found::of(&f)))
@@ -416,34 +492,9 @@ impl Subs {
     fn list(&mut self) {
         self.sources.clear();
         if let Some(x) = &self.extras {
-            for (i, s) in x.subtitles.iter().enumerate() {
-                let caption = [specular_subs::CEA_608, specular_subs::CEA_708]
-                    .contains(&s.info.codec.as_str());
-                let (code, name) = (s.info.lang.as_deref(), s.info.name.as_deref());
-                let (chinese, foreign) = language(code, name);
-                let mut l =
-                    label(code, chinese, name).unwrap_or_else(|| tf!("字幕 {n}", n = i + 1));
-                if s.info.forced {
-                    l = ariadne_lang::aside(l, t!("仅外语部分"));
-                }
-                if s.info.commentary && name.is_none() {
-                    l = ariadne_lang::aside(l, t!("创作者评论"));
-                }
-                self.sources.push(Source {
-                    code: code.map(str::to_owned),
-                    origin: Origin::Inside(i),
-                    key: format!("track:{}", s.info.id),
-                    label: l,
-                    note: if caption { "CC" } else { t!("内嵌") }.into(),
-                    chinese,
-                    foreign,
-                    default: s.info.default,
-                    forced: s.info.forced,
-                    sdh: s.info.hearing_impaired,
-                    comments: s.info.commentary,
-                    caption,
-                });
-            }
+            let all = x.subtitles.iter().enumerate();
+            self.sources
+                .extend(all.map(|(i, s)| Source::track(i, &s.info)));
         }
         let found = self.beside.iter().filter(|f| !self.added.contains(f));
         for f in found.chain(&self.added) {
@@ -554,10 +605,27 @@ impl Subs {
         let extras = self.extras.clone();
         let (path, key) = (self.movie.clone(), s.key.clone());
         let job = move || {
-            let draw = |s: Script, beside: &Path| {
-                Arc::new(Ass::new(s, signs::fonts(movie.as_ref(), beside)))
-            };
+            let draw =
+                |s: Script, beside: &Path| Arc::new(Ass::new(s, signs::fonts(&movie, beside)));
             let r = match &s.origin {
+                Origin::File(p, which) if is_mks(p) => {
+                    let file = match File::open(p) {
+                        Ok(f) => Arc::new(f),
+                        Err(e) => {
+                            let e = specular_subs::Error::Io(e.to_string());
+                            return (key, Err(explain(e)));
+                        }
+                    };
+                    let all = specular_video::extras::read(file.bytes()).subtitles;
+                    let Some(s) = all.get(*which) else {
+                        return (key, Err(t!("未找到此字幕").into()));
+                    };
+                    // 它自己也可以带着字体。
+                    let from = [movie.as_ref(), Some(&file)];
+                    let own =
+                        |s| Arc::new(Ass::new(s, signs::fonts(from.into_iter().flatten(), p)));
+                    return (key, unpack(s, simple, own).map_err(explain));
+                }
                 Origin::File(p, which) => {
                     let hint = s.chinese.map(|c| match c {
                         Chinese::Traditional => "zh-TW",
@@ -580,36 +648,8 @@ impl Subs {
                     let Some(s) = extras.as_ref().and_then(|x| x.subtitles.get(*i)) else {
                         return (key, Err(t!("未找到此字幕").into()));
                     };
-                    // 正看着的地方还没读到。
-                    if s.packets.is_empty() {
-                        return (key, Ok(Words::Plain(Track::default())));
-                    }
-                    let styled =
-                        ["S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA"].contains(&&*s.info.codec);
-                    if styled && !simple {
-                        let lines = s.packets.iter().filter_map(|p| {
-                            let start = p.start_us / 1000;
-                            let end = start + p.dur_us? / 1000;
-                            Some((start, end, String::from_utf8_lossy(&p.data)))
-                        });
-                        let lines: Vec<_> = lines.collect();
-                        let head = String::from_utf8_lossy(&s.private);
-                        let lines = lines.iter().map(|(a, b, t)| (*a, *b, &**t));
-                        let script = Script::packets(&head, lines);
-                        return (key, Ok(Words::Drawn(draw(script, &path))));
-                    }
-                    // 日本电视的字幕：每个字都有自己的位置，照着画。
-                    if s.info.codec == specular_subs::ARIB {
-                        let packets = s.packets.iter().map(|p| (p.start_us, &*p.data));
-                        let a = specular_subs::arib::script(&s.private, packets, "BIZ UDGothic");
-                        let lines = a.events.iter();
-                        let lines = lines.map(|(a, b, t)| (a / 1000, b / 1000, &**t));
-                        let script = Script::packets(&a.header, lines);
-                        return (key, Ok(Words::Drawn(draw(script, &path))));
-                    }
-                    let packets = s.packets.iter().map(|p| (p.start_us, p.dur_us, &*p.data));
-                    let t = specular_subs::decode_stream(&s.info.codec, &s.private, packets);
-                    t.map(|t| if styled { bare(t) } else { t })
+                    let read = unpack(s, simple, |s| draw(s, &path));
+                    return (key, read.map_err(explain));
                 }
             };
             (key, r.map(Words::Plain).map_err(explain))
@@ -655,7 +695,7 @@ impl Subs {
     /// 这条读不了：退回原来那条；原来没有就另选一条。
     pub fn failed(&mut self, key: String) {
         self.added
-            .retain(|f| !f.inside.is_empty() || key != file_key(&f.path, 0));
+            .retain(|f| f.inside.len() + f.tracks.len() > 0 || key != file_key(&f.path, 0));
         self.broken.push(key);
         self.chosen = self.track.as_ref().map(|(k, _)| k.clone());
         self.list();
@@ -724,6 +764,41 @@ impl Subs {
     pub fn idle(&self) -> bool {
         self.painter.as_ref().is_none_or(Painter::idle)
     }
+}
+
+/// 读片子（或 `.mks`）里的一条。`simple` 是带特效的也当普通的字幕看。
+fn unpack(
+    s: &SubStream,
+    simple: bool,
+    draw: impl FnOnce(Script) -> Arc<Ass>,
+) -> specular_subs::Result<Words> {
+    // 正看着的地方还没读到。
+    if s.packets.is_empty() {
+        return Ok(Words::Plain(Track::default()));
+    }
+    let styled = ["S_TEXT/ASS", "S_TEXT/SSA", "S_ASS", "S_SSA"].contains(&&*s.info.codec);
+    if styled && !simple {
+        let lines = s.packets.iter().filter_map(|p| {
+            let start = p.start_us / 1000;
+            let end = start + p.dur_us? / 1000;
+            Some((start, end, String::from_utf8_lossy(&p.data)))
+        });
+        let lines: Vec<_> = lines.collect();
+        let head = String::from_utf8_lossy(&s.private);
+        let lines = lines.iter().map(|(a, b, t)| (*a, *b, &**t));
+        return Ok(Words::Drawn(draw(Script::packets(&head, lines))));
+    }
+    // 日本电视的字幕：每个字都有自己的位置，照着画。
+    if s.info.codec == specular_subs::ARIB {
+        let packets = s.packets.iter().map(|p| (p.start_us, &*p.data));
+        let a = specular_subs::arib::script(&s.private, packets, "BIZ UDGothic");
+        let lines = a.events.iter();
+        let lines = lines.map(|(a, b, t)| (a / 1000, b / 1000, &**t));
+        return Ok(Words::Drawn(draw(Script::packets(&a.header, lines))));
+    }
+    let packets = s.packets.iter().map(|p| (p.start_us, p.dur_us, &*p.data));
+    let t = specular_subs::decode_stream(&s.info.codec, &s.private, packets)?;
+    Ok(Words::Plain(if styled { bare(t) } else { t }))
 }
 
 /// 一张张图的字幕。
@@ -996,7 +1071,7 @@ fn keep_edges(s: &str) -> String {
 /// 选字幕文件的对话框里列出的类型。
 pub const TYPES: &[&str] = &[
     "srt", "ass", "ssa", "vtt", "sub", "idx", "sup", "ttml", "dfxp", "lrc", "smi", "sami", "sbv",
-    "mpl", "scc",
+    "mpl", "scc", "mks",
 ];
 
 #[cfg(test)]
@@ -1014,6 +1089,75 @@ mod tests {
             covered: 0.0,
             zoom: 1.0,
         }
+    }
+
+    #[test]
+    fn a_matroska_of_words_beside_the_film() {
+        // 一个 EBML 元素；长度一律写成八个字节。
+        fn el(id: &[u8], b: &[u8]) -> Vec<u8> {
+            [id, &(b.len() as u64 | 1 << 56).to_be_bytes(), b].concat()
+        }
+        let track = |n: u8, lang: &str, name: &str| {
+            let own = [
+                el(&[0xD7], &[n]),
+                el(&[0x73, 0xC5], &[n]),
+                el(&[0x83], &[0x11]),
+                el(&[0x86], b"S_TEXT/UTF8"),
+                el(&[0x22, 0xB5, 0x9C], lang.as_bytes()),
+                el(&[0x53, 0x6E], name.as_bytes()),
+            ];
+            el(&[0xAE], &own.concat())
+        };
+        let line = |n: u8, at: u8, text: &str| {
+            let block = [&[0x80 | n, 0, at, 0], text.as_bytes()].concat();
+            el(&[0xA0], &[el(&[0xA1], &block), el(&[0x9B], &[50])].concat())
+        };
+        let head = el(&[0x1A, 0x45, 0xDF, 0xA3], &el(&[0x42, 0x82], b"matroska"));
+        let body = [
+            el(
+                &[0x15, 0x49, 0xA9, 0x66],
+                &el(&[0x2A, 0xD7, 0xB1], &[0x0F, 0x42, 0x40]),
+            ),
+            el(
+                &[0x16, 0x54, 0xAE, 0x6B],
+                &[track(1, "eng", ""), track(2, "chi", "\u{7b80}")].concat(),
+            ),
+            el(
+                &[0x1F, 0x43, 0xB6, 0x75],
+                &[
+                    el(&[0xE7], &[0]),
+                    line(1, 10, "One"),
+                    line(2, 10, "\u{4e00}"),
+                ]
+                .concat(),
+            ),
+        ];
+        let made = [head, el(&[0x18, 0x53, 0x80, 0x67], &body.concat())].concat();
+        let dir = std::env::temp_dir().join(format!("ariadne-mks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let film = dir.join("a.mkv");
+        for name in ["a.mks", "a.en.mks", "ab.mks"] {
+            std::fs::write(dir.join(name), &made).unwrap();
+        }
+        let near = mks_beside(&film);
+        let names: Vec<_> = near.iter().map(|p| p.file_name().unwrap()).collect();
+        assert_eq!(names, ["a.en.mks", "a.mks"]);
+        let mut s = Subs::new(&film, None, 0, 1.0);
+        s.near(vec![Found::of(&near[1])], None);
+        assert_eq!(s.sources.len(), 2);
+        assert_eq!(s.sources[0].code.as_deref(), Some("eng"));
+        assert_eq!(s.sources[1].chinese, Some(Chinese::Simplified));
+        s.choose(1);
+        let (_, job) = s.job(None).unwrap();
+        let (key, read) = job();
+        assert_eq!(key, file_key(&near[1], 1));
+        let Ok(Words::Plain(t)) = read else {
+            panic!("words");
+        };
+        assert_eq!(t.cues.len(), 1);
+        assert_eq!((t.cues[0].start_us, t.cues[0].end_us), (10_000, 60_000));
+        assert_eq!(t.cues[0].text().unwrap().plain_text(), "\u{4e00}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -1084,6 +1228,7 @@ mod tests {
         };
         let path = PathBuf::from("D:/片/电影.idx");
         let f = Found {
+            tracks: Vec::new(),
             inside: vec![l(Some("en"), None), l(Some("zh"), None), l(None, None)],
             path: path.clone(),
         };
@@ -1099,6 +1244,7 @@ mod tests {
         assert_eq!(pick(&v, "en", "hans"), Some(0));
         // 只有一种的，照文件名说。
         let f = Found {
+            tracks: Vec::new(),
             inside: Vec::new(),
             path: "D:/片/电影.en.srt".into(),
         };

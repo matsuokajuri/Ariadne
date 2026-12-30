@@ -23,6 +23,7 @@ mod arena;
 mod blend;
 mod bones;
 mod builder;
+pub mod city;
 mod collada;
 mod curve;
 pub mod curved;

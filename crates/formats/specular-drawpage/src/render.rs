@@ -11,7 +11,7 @@ use vello_cpu::{
 };
 
 use crate::text::layout;
-use crate::{Blend, MAX_LAYERS, Mask, Op, Page, Paint, Rgba, Stop};
+use crate::{Blend, Filter, MAX_LAYERS, Mask, Op, Page, Paint, Rgba, Stop, filter};
 
 /// Thinnest line drawn, output pixels.
 const MIN_LINE_PX: f64 = 0.75;
@@ -77,6 +77,31 @@ fn set_paint(ctx: &mut RenderContext, paint: &Paint) -> bool {
                     ctx.set_paint(PaintType::Gradient(g));
                     ctx.set_paint_transform(*transform);
                 }
+            }
+        },
+        Paint::Focal {
+            transform,
+            focal,
+            stops: s,
+        } => match s.as_slice() {
+            [] => return false,
+            [one] => ctx.set_paint(colour(one.color)),
+            _ if !transform.determinant().is_finite() || transform.determinant() == 0.0 => {
+                ctx.set_paint(colour(s[s.len() - 1].color));
+            }
+            _ => {
+                // Within the circle: on it or outside, parts of the plane have no colour.
+                let far = focal.to_vec2().hypot();
+                let f = if far > 0.99 {
+                    (focal.to_vec2() * (0.99 / far)).to_point()
+                } else {
+                    *focal
+                };
+                let g = Gradient::new_two_point_radial(f, 0.0, kurbo::Point::ZERO, 1.0)
+                    .with_extend(Extend::Pad)
+                    .with_stops(stops(s).as_slice());
+                ctx.set_paint(PaintType::Gradient(g));
+                ctx.set_paint_transform(*transform);
             }
         },
         Paint::Image {
@@ -160,26 +185,12 @@ struct Sight {
 }
 
 /// Masks in masks drawn; deeper ones hide nothing.
-const MAX_MASKS: usize = 4;
+const MAX_MASKS: usize = 6;
 
 /// The mask as one byte a pixel of what is seen.
 fn mask(m: &Mask, s: &Sight, deep: usize, cancelled: &dyn Fn() -> bool) -> Option<VMask> {
     let (w, h) = s.size;
-    let mut ctx = RenderContext::new(w, h);
-    draw(&mut ctx, &m.ops, s, deep, cancelled)?;
-    ctx.flush();
-    let len = usize::from(w) * usize::from(h);
-    let mut buf = Vec::new();
-    buf.try_reserve_exact(len * 4).ok()?;
-    buf.resize(len * 4, 0);
-    ctx.render_with(
-        PixmapMut::new(w, h, &mut buf)?,
-        &mut Resources::default(),
-        RasterizerSettings {
-            target_init: TargetInit::Clear(vello_cpu::color::palette::css::TRANSPARENT),
-            ..Default::default()
-        },
-    );
+    let buf = picture(&m.ops, s, deep, cancelled)?;
     let own = buf.as_chunks::<4>().0.iter().map(|&[r, g, b, a]| {
         // Premultiplied: the brightness already counts the opacity.
         let v = if m.luminance {
@@ -231,9 +242,14 @@ fn draw(
     } = *sight;
     // Pushed layers: whether each was really pushed (past MAX_LAYERS they are not).
     let mut layers: Vec<bool> = Vec::new();
+    // Where what a filter took in ends.
+    let mut resume = 0;
     for (i, op) in ops.iter().enumerate() {
         if i % 256 == 0 && cancelled() {
             return None;
+        }
+        if i < resume {
+            continue;
         }
         ctx.set_transform(base);
         match op {
@@ -265,6 +281,13 @@ fn draw(
                     ctx.push_blend_layer(blend(*b));
                 }
                 layers.push(real);
+            }
+            Op::PushFilter(f) => {
+                // Drawn apart, changed, and put back as an image; its Pop then closes nothing.
+                let end = closing(ops, i);
+                resume = end;
+                layers.push(false);
+                filtered(ctx, f, &ops[i + 1..end], sight, deep, cancelled)?;
             }
             Op::Pop => {
                 if layers.pop() == Some(true) {
@@ -343,6 +366,114 @@ fn draw(
         }
     }
     Some(())
+}
+
+/// The place of the [`Op::Pop`] that closes the layer opened at `at`, or the end.
+fn closing(ops: &[Op], at: usize) -> usize {
+    let mut open = 0usize;
+    for (i, op) in ops.iter().enumerate().skip(at) {
+        match op {
+            Op::PushClip { .. }
+            | Op::PushOpacity(_)
+            | Op::PushMask(_)
+            | Op::PushBlend(_)
+            | Op::PushFilter(_) => open += 1,
+            Op::Pop => {
+                open -= 1;
+                if open == 0 {
+                    return i;
+                }
+            }
+            _ => {}
+        }
+    }
+    ops.len()
+}
+
+/// Filters in filters (and masks) drawn; deeper ones leave the drawing as it is.
+const MAX_FILTERS: usize = 6;
+
+/// Draws `ops` apart, puts the pixels through `f` and paints them.
+fn filtered(
+    ctx: &mut RenderContext,
+    f: &Filter,
+    ops: &[Op],
+    sight: &Sight,
+    deep: usize,
+    cancelled: &dyn Fn() -> bool,
+) -> Option<()> {
+    if deep >= MAX_FILTERS || !filter::matters(f, sight.px_per_pt) {
+        return draw(ctx, ops, sight, deep, cancelled);
+    }
+    let (w, h) = sight.size;
+    // What lies outside is seen too when it is moved or blurred inwards.
+    let room = filter::reach(f, sight.px_per_pt).min(u32::from(u16::MAX - w.max(h)) / 2) as u16;
+    let (ww, hh) = (w + 2 * room, h + 2 * room);
+    let shift = Affine::translate((f64::from(room), f64::from(room)));
+    let own = Sight {
+        base: shift * sight.base,
+        px_per_pt: sight.px_per_pt,
+        view: sight.view.inflate(
+            f64::from(room) / sight.px_per_pt,
+            f64::from(room) / sight.px_per_pt,
+        ),
+        size: (ww, hh),
+    };
+    let mut buf = picture(ops, &own, deep + 1, cancelled)?;
+    if cancelled() {
+        return None;
+    }
+    filter::apply(f, &mut buf, (ww, hh), sight.px_per_pt)?;
+    // The middle of it is what is seen.
+    let mut seen = Vec::new();
+    seen.try_reserve_exact(usize::from(w) * usize::from(h) * 4)
+        .ok()?;
+    let row = usize::from(ww) * 4;
+    for y in usize::from(room)..usize::from(room) + usize::from(h) {
+        let from = y * row + usize::from(room) * 4;
+        seen.extend_from_slice(&buf[from..from + usize::from(w) * 4]);
+    }
+    let pix = vello_cpu::Pixmap::from_parts(
+        seen,
+        w,
+        h,
+        vello_cpu::PixelMetadata::new(vello_cpu::peniko::ImageAlphaType::AlphaPremultiplied, true),
+    );
+    ctx.set_transform(Affine::IDENTITY);
+    ctx.reset_paint_transform();
+    ctx.set_paint(VImage {
+        image: ImageSource::Pixmap(std::sync::Arc::new(pix)),
+        sampler: ImageSampler {
+            x_extend: Extend::Pad,
+            y_extend: Extend::Pad,
+            quality: ImageQuality::Low,
+            alpha: 1.0,
+        },
+    });
+    ctx.set_fill_rule(Fill::NonZero);
+    ctx.fill_rect(&Rect::new(0.0, 0.0, f64::from(w), f64::from(h)));
+    Some(())
+}
+
+/// `ops` over nothing, premultiplied.
+fn picture(ops: &[Op], s: &Sight, deep: usize, cancelled: &dyn Fn() -> bool) -> Option<Vec<u8>> {
+    let (w, h) = s.size;
+    let mut ctx = RenderContext::new(w, h);
+    draw(&mut ctx, ops, s, deep, cancelled)?;
+    ctx.flush();
+    let len = usize::from(w) * usize::from(h);
+    let mut buf = Vec::new();
+    buf.try_reserve_exact(len * 4).ok()?;
+    buf.resize(len * 4, 0);
+    ctx.render_with(
+        PixmapMut::new(w, h, &mut buf)?,
+        &mut Resources::default(),
+        RasterizerSettings {
+            target_init: TargetInit::Clear(vello_cpu::color::palette::css::TRANSPARENT),
+            ..Default::default()
+        },
+    );
+    Some(buf)
 }
 
 fn rule(even_odd: bool) -> Fill {

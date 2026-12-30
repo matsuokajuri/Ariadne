@@ -3126,6 +3126,50 @@ msgstr "Kırpma sınırları olmadan gösterilen yüzeyler: {n}"
 msgid "未显示的面内孔洞：{n}"
 msgstr "Gösterilmeyen yüz içi delikler: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "部分特效未显示"
+msgstr "Bazı efektler gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层样式未显示"
+msgstr "Bazı katman stilleri gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分表达式未计算，动画可能与原文件不同"
+msgstr "Bazı ifadeler hesaplanmadı, animasyon özgün dosyadan farklı olabilir"
+
+#: ariadne-read/src/partial.rs
+msgid "部分文字效果未显示"
+msgstr "Bazı metin efektleri gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "声音未播放"
+msgstr "Ses çalınmıyor"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用摄像机视角"
+msgstr "Kamera görünümü uygulanmadı"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他动画：{n}"
+msgstr "Gösterilmeyen diğer animasyonlar: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视频未显示"
+msgstr "Bazı videolar gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层未显示"
+msgstr "Bazı katmanlar gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分渐变未显示"
+msgstr "Bazı gradyanlar gösterilmiyor"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形的混合模式未应用"
+msgstr "Bazı şekillerin karışım modları uygulanmadı"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Görüntü verileri eksik"
@@ -10087,3 +10131,103 @@ msgstr "{n} nesne gösterilmiyor"
 #: ariadne-read/src/office/records/words.rs
 msgid "{n} 条图形字幕未显示"
 msgstr "{n} grafik altyazı parçası gösterilmiyor"
+
+#: ariadne-read/src/city.rs
+msgid "细节层次"
+msgstr "Ayrıntı düzeyi"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型"
+msgstr "Şehir modeli"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型不包含可显示的面"
+msgstr "Şehir modeli gösterilebilecek yüzey içermiyor"
+
+#: ariadne-read/src/city.rs
+msgid "建筑物"
+msgstr "Binalar"
+
+#: ariadne-read/src/city.rs
+msgid "道路"
+msgstr "Yollar"
+
+#: ariadne-read/src/city.rs
+msgid "小路"
+msgstr "Patikalar"
+
+#: ariadne-read/src/city.rs
+msgid "铁路"
+msgstr "Demir yolları"
+
+#: ariadne-read/src/city.rs
+msgid "广场"
+msgstr "Meydanlar"
+
+#: ariadne-read/src/city.rs
+msgid "桥梁"
+msgstr "Köprüler"
+
+#: ariadne-read/src/city.rs
+msgid "隧道"
+msgstr "Tüneller"
+
+#: ariadne-read/src/city.rs
+msgid "树木"
+msgstr "Ağaçlar"
+
+#: ariadne-read/src/city.rs
+msgid "土地利用"
+msgstr "Arazi kullanımı"
+
+#: ariadne-read/src/city.rs
+msgid "地形"
+msgstr "Arazi"
+
+#: ariadne-read/src/city.rs
+msgid "城市设施"
+msgstr "Kent mobilyaları"
+
+#: ariadne-read/src/city.rs
+msgid "其他对象"
+msgstr "Diğer nesneler"
+
+#: ariadne-read/src/city.rs
+msgid "对象组"
+msgstr "Nesne grupları"
+
+#: ariadne-read/src/city.rs
+msgid "{n} 个对象没有可显示的表面"
+msgstr "{n} nesnenin gösterilebilecek yüzeyi yok"
+
+#: ariadne-read/src/optics.rs
+msgid "显微镜图像"
+msgstr "Mikroskop görüntüsü"
+
+#: ariadne-read/src/optics.rs
+msgid "物镜"
+msgstr "Objektif"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少文件夹 {name}"
+msgstr "{name} klasörü eksik"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少 {n} 个图像平面，以空白显示"
+msgstr "{n} görüntü düzlemi eksik, boş gösteriliyor"
+
+#: ariadne-read/src/optics.rs
+msgid "图像由 {n} 块拼接而成，仅显示第一块"
+msgstr "Görüntü {n} parçadan oluşuyor; yalnızca ilki gösteriliyor"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "文件不包含可显示的数值通道"
+msgstr "Dosya gösterilebilecek sayısal kanal içermiyor"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个文字或二进制通道未显示"
+msgstr "{n} metin veya ikili kanal gösterilmiyor"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个通道的换算方式不受支持，显示原始值"
+msgstr "{n} kanalın dönüştürme yöntemi desteklenmiyor; ham değerler gösteriliyor"

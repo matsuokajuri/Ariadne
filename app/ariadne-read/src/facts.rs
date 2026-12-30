@@ -172,7 +172,8 @@ fn report(path: &Path, s: &dyn Session) -> MetadataReport {
         ..FileFacts::default()
     };
     if !file.drawn {
-        file.format_name = Some(info.format.name().to_owned());
+        let own = crate::optics::name(path).unwrap_or(info.format.name());
+        file.format_name = Some(own.to_owned());
         (file.width, file.height) = (Some(info.width), Some(info.height));
         file.bit_depth = Some(info.bit_depth);
         file.progressive = info.progressive.then_some(true);

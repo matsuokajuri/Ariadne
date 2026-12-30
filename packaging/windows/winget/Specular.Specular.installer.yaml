@@ -383,6 +383,7 @@ FileExtensions:
   - dia
   - tldr
   - lottie
+  - pag
   - swf
   - dvi
   - ttf
@@ -522,7 +523,6 @@ FileExtensions:
   - mkv
   - mk3d
   - mka
-  - webm
 Commands:
   - specular
 Installers:

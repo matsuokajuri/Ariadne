@@ -573,6 +573,42 @@ export component Axes inherits Rectangle {
 export component RulerLine inherits Rectangle {
     // 坐标和颜色写在画面的左下角；图纸的写在底边上
     in property <bool> reads;
+    // 指着的像素自己的谱线，在坐标上面
+    if root.reads && Side.ruler && Side.curve.way != "" && root.height > 240px: Rectangle {
+        x: 12px;
+        y: root.height - self.height - 48px;
+        width: 272px;
+        height: 150px;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: P.line2;
+        background: P.raised;
+        Path {
+            x: 14px;
+            y: 26px;
+            width: 244px;
+            height: 97.6px;
+            viewbox-width: 1000;
+            viewbox-height: 400;
+            commands: Side.curve.way;
+            stroke: P.accent;
+            stroke-width: 1.5px;
+        }
+        Rectangle { x: 14px; y: 125px; width: 244px; height: 1px; background: P.line2; }
+        Label { x: 14px; y: 130px; text: Side.curve.from; font-size: 11px; color: P.ink2; }
+        Label {
+            x: 14px;
+            y: 130px;
+            width: 244px;
+            horizontal-alignment: center;
+            text: Side.curve.name;
+            font-size: 11px;
+            color: P.ink2;
+            overflow: elide;
+        }
+        Label { x: parent.width - self.width - 14px; y: 130px; text: Side.curve.to; font-size: 11px; color: P.ink2; }
+        Label { x: parent.width - self.width - 14px; y: 8px; text: Side.curve.low + " – " + Side.curve.high; font-size: 11px; color: P.ink2; }
+    }
     if root.reads && Side.ruler && Side.readout != "": Rectangle {
         x: 12px;
         y: root.height - self.height - 12px;

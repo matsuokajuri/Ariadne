@@ -43,9 +43,9 @@ pub fn moved(mut op: Op, m: Affine) -> Op {
             *start = m * *start;
             *end = m * *end;
         }
-        Paint::Radial { transform, .. } | Paint::Image { transform, .. } => {
-            *transform = m * *transform
-        }
+        Paint::Radial { transform, .. }
+        | Paint::Focal { transform, .. }
+        | Paint::Image { transform, .. } => *transform = m * *transform,
     };
     match &mut op {
         Op::Fill { path, paint: p, .. } => {
@@ -71,6 +71,7 @@ pub fn moved(mut op: Op, m: Affine) -> Op {
                 *o = moved(o.clone(), m);
             }
         }
+        Op::PushFilter(f) => *f = f.clone().scaled(m.determinant().abs().sqrt()),
         Op::Text(_) | Op::PushOpacity(_) | Op::PushBlend(_) | Op::Pop => {}
     }
     op

@@ -8,6 +8,49 @@ const NONE: Key = Key("");
 
 /// 编码说明里的一句，和给用户看的话：不知道有几个时怎么说，知道时怎么说。
 const IN_CODING: &[(&str, Key, Key)] = &[
+    ("; effects not drawn", key!("部分特效未显示"), NONE),
+    ("; layer styles not drawn", key!("部分图层样式未显示"), NONE),
+    (
+        "; expressions not drawn",
+        key!("部分表达式未计算，动画可能与原文件不同"),
+        NONE,
+    ),
+    (
+        "; random text ranges not drawn",
+        key!("部分文字效果未显示"),
+        NONE,
+    ),
+    (
+        "; text backgrounds not drawn",
+        key!("部分文字效果未显示"),
+        NONE,
+    ),
+    (
+        "; vertical text not drawn",
+        key!("部分文字效果未显示"),
+        NONE,
+    ),
+    ("; sounds not drawn", key!("声音未播放"), NONE),
+    ("; cameras not drawn", key!("未应用摄像机视角"), NONE),
+    ("; video not drawn", key!("部分视频未显示"), NONE),
+    ("; shape items not drawn", key!("部分图形未显示"), NONE),
+    ("; layers not drawn", key!("部分图层未显示"), NONE),
+    (
+        "; blend modes of shapes not drawn",
+        key!("部分图形的混合模式未应用"),
+        NONE,
+    ),
+    ("; some gradients not drawn", key!("部分渐变未显示"), NONE),
+    (
+        "pictures not drawn",
+        key!("部分图片未显示"),
+        key!("{n} 张图片未显示"),
+    ),
+    (
+        " more animations not drawn",
+        key!("部分动画未显示"),
+        key!("未显示的其他动画：{n}"),
+    ),
     (
         " elements not drawn",
         key!("部分图形未显示"),

@@ -109,6 +109,12 @@ enum Reply {
         Arc<dyn specular_decode::Session>,
         Option<ariadne_read::Values>,
     ),
+    /// 指着的那个像素自己的谱线。
+    Curve(
+        u64,
+        Arc<dyn specular_decode::Session>,
+        Option<ariadne_read::Curve>,
+    ),
     /// 文件里自己写着的标题和说明，念给用屏幕阅读器的人听。
     Told(u64, Vec<String>),
     /// 批注说的是原文里的哪些字。
@@ -968,6 +974,7 @@ impl App {
                 Reply::Parts(v, _)
                 | Reply::Facts(v, _)
                 | Reply::Values(v, ..)
+                | Reply::Curve(v, ..)
                 | Reply::Told(v, _)
                 | Reply::Trial(v, _)
                 | Reply::Quotes(v, _)
@@ -975,6 +982,7 @@ impl App {
                 Reply::Parts(_, names) => self.parts_named(names),
                 Reply::Facts(_, f) => self.show_facts(&f),
                 Reply::Values(_, of, v) => self.values_read(&of, v),
+                Reply::Curve(_, of, c) => self.curve_read(&of, c),
                 Reply::Told(_, t) => self.told(t),
                 Reply::Quotes(_, q) => {
                     if let Some(n) = &mut self.notes {

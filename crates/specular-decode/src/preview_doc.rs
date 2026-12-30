@@ -211,6 +211,8 @@ fn affinity_app(source: &Source) -> &'static str {
     match ext.as_deref() {
         Some("afdesign") => "Affinity Designer",
         Some("afpub") => "Affinity Publisher",
+        // The one program of all three, since 2025.
+        Some("af") => "Affinity",
         _ => "Affinity Photo",
     }
 }
@@ -243,7 +245,7 @@ impl Decoder for PreviewDocDecoder {
     fn extensions(&self) -> &'static [&'static str] {
         match self.0 {
             Kind::Procreate => &["procreate"],
-            Kind::Affinity => &["afphoto", "afdesign", "afpub"],
+            Kind::Affinity => &["afphoto", "afdesign", "afpub", "af"],
             Kind::Blend => &["blend"],
             Kind::Sketchup => &["skp"],
         }

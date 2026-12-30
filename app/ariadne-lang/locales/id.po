@@ -3126,6 +3126,50 @@ msgstr "Permukaan yang ditampilkan tanpa batas pemangkasan: {n}"
 msgid "未显示的面内孔洞：{n}"
 msgstr "Lubang di dalam muka yang tidak ditampilkan: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "部分特效未显示"
+msgstr "Beberapa efek tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层样式未显示"
+msgstr "Beberapa gaya lapisan tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分表达式未计算，动画可能与原文件不同"
+msgstr "Beberapa ekspresi tidak dihitung, animasi mungkin berbeda dari aslinya"
+
+#: ariadne-read/src/partial.rs
+msgid "部分文字效果未显示"
+msgstr "Beberapa efek teks tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "声音未播放"
+msgstr "Suara tidak diputar"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用摄像机视角"
+msgstr "Sudut pandang kamera tidak diterapkan"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他动画：{n}"
+msgstr "Animasi lain yang tidak ditampilkan: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视频未显示"
+msgstr "Beberapa video tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层未显示"
+msgstr "Beberapa lapisan tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分渐变未显示"
+msgstr "Beberapa gradasi tidak ditampilkan"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形的混合模式未应用"
+msgstr "Mode campuran beberapa bentuk tidak diterapkan"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "Data gambar tidak lengkap"
@@ -10087,3 +10131,103 @@ msgstr "{n} objek tidak ditampilkan"
 #: ariadne-read/src/office/records/words.rs
 msgid "{n} 条图形字幕未显示"
 msgstr "{n} trek subtitel grafis tidak ditampilkan"
+
+#: ariadne-read/src/city.rs
+msgid "细节层次"
+msgstr "Tingkat detail"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型"
+msgstr "Model kota"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型不包含可显示的面"
+msgstr "Model kota tidak memiliki permukaan yang dapat ditampilkan"
+
+#: ariadne-read/src/city.rs
+msgid "建筑物"
+msgstr "Bangunan"
+
+#: ariadne-read/src/city.rs
+msgid "道路"
+msgstr "Jalan"
+
+#: ariadne-read/src/city.rs
+msgid "小路"
+msgstr "Jalan setapak"
+
+#: ariadne-read/src/city.rs
+msgid "铁路"
+msgstr "Jalur kereta"
+
+#: ariadne-read/src/city.rs
+msgid "广场"
+msgstr "Alun-alun"
+
+#: ariadne-read/src/city.rs
+msgid "桥梁"
+msgstr "Jembatan"
+
+#: ariadne-read/src/city.rs
+msgid "隧道"
+msgstr "Terowongan"
+
+#: ariadne-read/src/city.rs
+msgid "树木"
+msgstr "Pohon"
+
+#: ariadne-read/src/city.rs
+msgid "土地利用"
+msgstr "Penggunaan lahan"
+
+#: ariadne-read/src/city.rs
+msgid "地形"
+msgstr "Medan"
+
+#: ariadne-read/src/city.rs
+msgid "城市设施"
+msgstr "Perabot kota"
+
+#: ariadne-read/src/city.rs
+msgid "其他对象"
+msgstr "Objek lain"
+
+#: ariadne-read/src/city.rs
+msgid "对象组"
+msgstr "Grup objek"
+
+#: ariadne-read/src/city.rs
+msgid "{n} 个对象没有可显示的表面"
+msgstr "{n} objek tidak memiliki permukaan yang dapat ditampilkan"
+
+#: ariadne-read/src/optics.rs
+msgid "显微镜图像"
+msgstr "Gambar mikroskop"
+
+#: ariadne-read/src/optics.rs
+msgid "物镜"
+msgstr "Lensa objektif"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少文件夹 {name}"
+msgstr "Folder {name} tidak ada"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少 {n} 个图像平面，以空白显示"
+msgstr "{n} bidang gambar tidak ada dan ditampilkan kosong"
+
+#: ariadne-read/src/optics.rs
+msgid "图像由 {n} 块拼接而成，仅显示第一块"
+msgstr "Gambar tersusun dari {n} petak; hanya yang pertama ditampilkan"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "文件不包含可显示的数值通道"
+msgstr "File tidak memiliki saluran numerik yang dapat ditampilkan"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个文字或二进制通道未显示"
+msgstr "{n} saluran teks atau biner tidak ditampilkan"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个通道的换算方式不受支持，显示原始值"
+msgstr "Konversi {n} saluran tidak didukung; nilai mentah ditampilkan"

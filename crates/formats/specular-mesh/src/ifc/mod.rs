@@ -18,13 +18,13 @@
 mod brep_step;
 mod clip;
 pub mod data;
-mod geom;
+pub(crate) mod geom;
 pub mod georef;
 mod profile;
 mod solid;
 pub(crate) mod step;
 mod style;
-mod tri2d;
+pub(crate) mod tri2d;
 
 pub(crate) use tri2d::triangulate;
 

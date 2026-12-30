@@ -99,32 +99,34 @@ Bunların yanı sıra video denetimleri görüntünün üzerinde gösterilir ve 
 
 ## Desteklenen biçimler
 
-Kod çözme, [Specular](https://github.com/amazynk/specular) kitaplıkları tarafından sağlanır. “Test edildi” sütunundaki her öğe tek tek doğrulanmıştır. “Tek tek test edilmedi” sütunundaki öğeler kitaplıklar tarafından desteklenir, ancak Ariadne'de henüz tek tek doğrulanmamıştır.
+Kod çözme, [Specular](https://github.com/amazynk/specular) kitaplıkları tarafından sağlanır. “Test edildi” sütunundaki her öğe tek tek doğrulanmıştır. “Tek tek test edilmedi” sütunundaki öğeler desteklenir, ancak henüz gerçek dosyalarla tek tek doğrulanmamıştır.
 
 | | Test edildi | Tek tek test edilmedi |
 |---|---|---|
-| **Resimler** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, eski sürüm AI dosyaları, kamera RAW |
-| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 ve G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson ve diğerleri (toplam altmıştan fazla)<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 ve HD (RMVB dosyalarının çoğu), TV kayıtlarındaki altyazılar |
-| **Ses** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
-| **MIDI** | MID, KAR, RMI | |
+| **Resimler** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, eski sürüm AI dosyaları, kamera RAW, CDR, CMX, MDP, LIVP, WPG, Lottie, PAG, SVGA, TGS, ANS, XBin, ABR, CSH, GRD, ACB, CUBE, ICC |
+| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 ve G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson ve diğerleri (toplam altmıştan fazla)<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 ve HD (RMVB dosyalarının çoğu), TV kayıtlarındaki altyazılar, Bink, Smacker, FLA, XFL, DVD, Blu-ray ve VCD kalıpları, video düzenleme projelerinin zaman çizelgeleri (Premiere Pro, After Effects, Final Cut Pro, Kdenlive, Shotcut, OpenTimelineIO, CapCut) |
+| **Ses** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless, Audacity (AUP3, AUP), Ableton Live, FL Studio, REAPER, LMMS |
+| **MIDI** | MID, KAR, RMI | MusicXML, ABC, Guitar Pro, MuseScore, VSQX, UST, SVP, XMI, HMI, HMP, MUS |
 | **Çalma listeleri** | M3U, M3U8, PLS, XSPF (yalnızca yerel dosyalar; ağ adresleri atlanır) | |
-| **Belgeler** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
-| **Ofis belgeleri** | Word, Excel, PowerPoint (XLSB ve 2003 XML biçimleri dâhil, Word 2.0, Excel 97 ve PowerPoint 95 sürümlerinden itibaren tüm biçimler), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, WPS Office'e özel biçimler |
-| **Veri tabloları** | SQLite, Access, DBF, Parquet, Arrow | |
-| **Web sayfaları ve kod** | HTML, MHTML, Jupyter, JSON, yaygın programlama dilleri | |
-| **3B** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splatting, DAE | |
-| **Çizimler ve haritalar** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
-| **Yazı tipleri** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **Tıp ve bilim** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
+| **Belgeler** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | OFD, LaTeX, LyX, WPD, WRI, ABW, HLP, FB3, UMD, SNB, AZW4, CAJ, IDML, Scribus, Scrivener, XMind, FreeMind, reMarkable, Supernote, Samsung Notes, Xournal++, ENEX, Fountain, BibTeX, RIS |
+| **Ofis belgeleri** | Word, Excel, PowerPoint (XLSB ve 2003 XML biçimleri dâhil, Word 2.0, Excel 97 ve PowerPoint 95 sürümlerinden itibaren tüm biçimler), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, WPS Office'e özel biçimler, HWP, HWPX, UOF, Works, Lotus 1-2-3, Quattro Pro, Gnumeric, SXW, SXC, SXI, EML, MSG, PST, OST, MBOX, ICS, VCF, Primavera P6 (XER), GanttProject |
+| **Veri tabloları** | SQLite, Access, DBF, Parquet, Arrow | SPSS, Stata, SAS, R (RDS, RDATA), Avro, ORC, Tableau, Anki, GraphPad Prism, LibreOffice Base, BSON, MessagePack, CBOR, PyTorch, ONNX, GGUF, safetensors, EVTX, PCAP, GEDCOM |
+| **Web sayfaları ve kod** | HTML, MHTML, Jupyter, JSON, yaygın programlama dilleri | R Markdown, Quarto, Mathematica (NB), MATLAB (MLX), WARC, WACZ, WEBARCHIVE, MAFF, PO, XLIFF, TMX, CER, P7B, TORRENT, asciinema, ttyrec |
+| **3B** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splatting, DAE | 3DS, 3DM, IFC, VRML, X3D, Alembic, Blender, Maya (MA), SAT, BREP, FCStd, AMF, PMX, PMD, MD2, MD3, MDL, VOX, GOX, Blockbench, Minecraft (SCHEM, LITEMATIC, NBT), CityGML, CityJSON, Gmsh, Abaqus, Nastran, ANSYS, LS-DYNA, G-code, CTB |
+| **Çizimler ve haritalar** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD), Altium, Eagle, EasyEDA, LTspice, DWF, DGN, ChemDraw, BPMN, GraphML, GEXF, Dia, tldraw, DST, PES, JEF, LightBurn, QGIS, WKT, WKB, E00, CZML, Tiled, LDtk, Surfer |
+| **Yazı tipleri** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | SFD, GLYPHS, UFO, TTX |
+| **Tıp ve bilim** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | JCAMP-DX, OMNIC, OPUS, XRDML, BRML, MiniSEED, SAC, WFDB, EDF, BrainVision, PDB, mmCIF, MMTF, CML, FASTA, FASTQ, BAM, VCF, AB1, SPICE RAW, Touchstone, OIF, OIB, ZVI, MF4 |
 
 - Word, PowerPoint, RTF, ODT ve ODP belgeleri ile web sayfalarının düzeni, Windows ile birlikte gelen Edge tarafından arka planda oluşturulur. Bu sırada ağa erişilmez; bu nedenle web sayfalarındaki dış resimler gösterilmez. Markdown ve Jupyter dosyalarındaki formüllerin düzeni de Edge tarafından oluşturulur; desteklenmeyen komut içeren formüller kaynak metin olarak gösterilir.
-- Flash animasyonları, Mermaid diyagramları ve dinamik PDF formları (XFA), programla birlikte gelen Ruffle, Mermaid ve PDF.js ile arka planda Edge içinde gösterilir; bu sırada da ağa erişilmez. Dinamik formlar kaydedilmiş verileriyle gösterilir, içerdikleri betikler çalıştırılmaz.
+- Flash animasyonları, Mermaid diyagramları ve dinamik PDF formları (XFA), programla birlikte gelen Ruffle, Mermaid ve PDF.js ile arka planda Edge içinde gösterilir; bu sırada da ağa erişilmez. Dinamik formlardaki hesaplama betikleri çalıştırılır, ancak dosyayı hiçbir zaman değiştirmez.
+- Video düzenleme projeleri zaman çizelgesi ve klip listesi olarak gösterilir, medya oynatılmaz. Belgelerdeki, not defterlerindeki ve model dosyalarındaki makrolar ve kodlar çalıştırılmaz.
 - WMV ve WMA için Windows ile birlikte gelen kod çözücüler kullanılır. Windows N sürümlerinde önce Microsoft'un Media Feature Pack paketi yüklenmelidir.
 - PDF veya EPS dosyasına katıştırılmamış yazı tiplerinin yerine sistemde yüklü yazı tipleri kullanılır: varsa aynı adlı yazı tipi, yoksa yazı sistemine ve görünüme göre seçilen benzer bir yazı tipi. Bu, dikey metinler için de geçerlidir.
 - PDF, EPUB, MOBI, AZW3, WebP veya Office dosyası tam değilse (örneğin indirme yarıda kaldıysa) içerdiği bölümler, eksik içerik belirtilerek gösterilir. Mevcut bölüm görüntülemeye yetmiyorsa dosya açılamaz.
 - Sertifikayla şifrelenmiş bir PDF'yi açmak için ilgili sertifikanın Windows sertifika deposunda bulunması ve özel anahtarının PIN girilmeden kullanılabilmesi gerekir.
 - EPS, PS ve eski sürüm AI dosyaları, diğer dosyalarınıza erişimi olmayan [Ghostscript](https://www.ghostscript.com) tarafından arka planda işlenir. Bu programın [ayrıca derlenmesi gerekir](#derleme).
 - DWG dosyalarındaki 3B katılar tel kafes olarak gösterilir. Excel formüllerinde dosyaya kaydedilmiş sonuçlar gösterilir.
+- SolidWorks, Inventor, CATIA, Revit, 3ds Max, InDesign ve Adobe XD dosyalarının yalnızca içlerindeki önizleme gösterilir.
 
 Çoğu RMVB dosyasında kullanılan RealVideo 8–10 ve HD biçimlerinde, test için herkese açık gerçek film bulunmamaktadır. Şimdiye kadar yalnızca yapay verilerle FFmpeg ile kare kare karşılaştırma yapılmış ve sonuçlar birebir aynı çıkmıştır. Dolby Vision Profile 5 için de herkese açık gerçek film bulunmamaktadır. Oynatılamayan bir dosyayla karşılaşırsanız lütfen [sorun bildirin](https://github.com/matsuokajuri/Ariadne/issues).
 

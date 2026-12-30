@@ -99,32 +99,34 @@
 
 ## รูปแบบที่รองรับ
 
-การถอดรหัสใช้ไลบรารีของ [Specular](https://github.com/amazynk/specular) ทุกรายการในคอลัมน์ “ทดสอบแล้ว” ผ่านการตรวจสอบทีละรายการ ส่วนรายการในคอลัมน์ “ยังไม่ได้ทดสอบทีละรายการ” เป็นรายการที่ไลบรารีรองรับ แต่ยังไม่ได้ตรวจสอบทีละรายการใน Ariadne
+การถอดรหัสใช้ไลบรารีของ [Specular](https://github.com/amazynk/specular) ทุกรายการในคอลัมน์ “ทดสอบแล้ว” ผ่านการตรวจสอบทีละรายการ ส่วนรายการในคอลัมน์ “ยังไม่ได้ทดสอบทีละรายการ” รองรับแล้ว แต่ยังไม่ได้ตรวจสอบทีละรายการด้วยไฟล์จริง
 
 | | ทดสอบแล้ว | ยังไม่ได้ทดสอบทีละรายการ |
 |---|---|---|
-| **รูปภาพ** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, ไฟล์ AI รุ่นเก่า, ไฟล์ RAW ของกล้อง |
-| **วิดีโอ** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 และ G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson และอื่นๆ รวมกว่าหกสิบชนิด<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 และ HD (ไฟล์ RMVB ส่วนใหญ่), คำบรรยายในไฟล์บันทึกรายการโทรทัศน์ |
-| **เสียง** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
-| **MIDI** | MID, KAR, RMI | |
+| **รูปภาพ** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, ไฟล์ AI รุ่นเก่า, ไฟล์ RAW ของกล้อง, CDR, CMX, MDP, LIVP, WPG, Lottie, PAG, SVGA, TGS, ANS, XBin, ABR, CSH, GRD, ACB, CUBE, ICC |
+| **วิดีโอ** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 และ G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson และอื่นๆ รวมกว่าหกสิบชนิด<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 และ HD (ไฟล์ RMVB ส่วนใหญ่), คำบรรยายในไฟล์บันทึกรายการโทรทัศน์, Bink, Smacker, FLA, XFL, อิมเมจดิสก์ DVD, Blu-ray และ VCD, ไทม์ไลน์ของโปรเจกต์ตัดต่อวิดีโอ (Premiere Pro, After Effects, Final Cut Pro, Kdenlive, Shotcut, OpenTimelineIO, CapCut) |
+| **เสียง** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless, Audacity (AUP3, AUP), Ableton Live, FL Studio, REAPER, LMMS |
+| **MIDI** | MID, KAR, RMI | MusicXML, ABC, Guitar Pro, MuseScore, VSQX, UST, SVP, XMI, HMI, HMP, MUS |
 | **เพลย์ลิสต์** | M3U, M3U8, PLS, XSPF (รองรับเฉพาะไฟล์ในเครื่อง และจะข้ามที่อยู่เครือข่าย) | |
-| **เอกสาร** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
-| **เอกสารสำนักงาน** | Word, Excel, PowerPoint (ทุกรูปแบบตั้งแต่ Word 2.0, Excel 97 และ PowerPoint 95 เป็นต้นมา รวมถึง XLSB และรูปแบบ XML ของเวอร์ชัน 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, รูปแบบเฉพาะของ WPS Office |
-| **ตารางข้อมูล** | SQLite, Access, DBF, Parquet, Arrow | |
-| **เว็บเพจและโค้ด** | HTML, MHTML, Jupyter, JSON, ภาษาโปรแกรมที่ใช้กันทั่วไป | |
-| **3 มิติ** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat, DAE | |
-| **แบบแปลนและแผนที่** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
-| **แบบอักษร** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **การแพทย์และวิทยาศาสตร์** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
+| **เอกสาร** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | OFD, LaTeX, LyX, WPD, WRI, ABW, HLP, FB3, UMD, SNB, AZW4, CAJ, IDML, Scribus, Scrivener, XMind, FreeMind, reMarkable, Supernote, Samsung Notes, Xournal++, ENEX, Fountain, BibTeX, RIS |
+| **เอกสารสำนักงาน** | Word, Excel, PowerPoint (ทุกรูปแบบตั้งแต่ Word 2.0, Excel 97 และ PowerPoint 95 เป็นต้นมา รวมถึง XLSB และรูปแบบ XML ของเวอร์ชัน 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, รูปแบบเฉพาะของ WPS Office, HWP, HWPX, UOF, Works, Lotus 1-2-3, Quattro Pro, Gnumeric, SXW, SXC, SXI, EML, MSG, PST, OST, MBOX, ICS, VCF, Primavera P6 (XER), GanttProject |
+| **ตารางข้อมูล** | SQLite, Access, DBF, Parquet, Arrow | SPSS, Stata, SAS, R (RDS, RDATA), Avro, ORC, Tableau, Anki, GraphPad Prism, LibreOffice Base, BSON, MessagePack, CBOR, PyTorch, ONNX, GGUF, safetensors, EVTX, PCAP, GEDCOM |
+| **เว็บเพจและโค้ด** | HTML, MHTML, Jupyter, JSON, ภาษาโปรแกรมที่ใช้กันทั่วไป | R Markdown, Quarto, Mathematica (NB), MATLAB (MLX), WARC, WACZ, WEBARCHIVE, MAFF, PO, XLIFF, TMX, CER, P7B, TORRENT, asciinema, ttyrec |
+| **3 มิติ** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat, DAE | 3DS, 3DM, IFC, VRML, X3D, Alembic, Blender, Maya (MA), SAT, BREP, FCStd, AMF, PMX, PMD, MD2, MD3, MDL, VOX, GOX, Blockbench, Minecraft (SCHEM, LITEMATIC, NBT), CityGML, CityJSON, Gmsh, Abaqus, Nastran, ANSYS, LS-DYNA, G-code, CTB |
+| **แบบแปลนและแผนที่** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD), Altium, Eagle, EasyEDA, LTspice, DWF, DGN, ChemDraw, BPMN, GraphML, GEXF, Dia, tldraw, DST, PES, JEF, LightBurn, QGIS, WKT, WKB, E00, CZML, Tiled, LDtk, Surfer |
+| **แบบอักษร** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | SFD, GLYPHS, UFO, TTX |
+| **การแพทย์และวิทยาศาสตร์** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | JCAMP-DX, OMNIC, OPUS, XRDML, BRML, MiniSEED, SAC, WFDB, EDF, BrainVision, PDB, mmCIF, MMTF, CML, FASTA, FASTQ, BAM, VCF, AB1, SPICE RAW, Touchstone, OIF, OIB, ZVI, MF4 |
 
 - Word, PowerPoint, RTF, ODT, ODP และเว็บเพจจะจัดหน้าในเบื้องหลังด้วยเบราว์เซอร์ Edge ที่มาพร้อมกับ Windows ระหว่างการจัดหน้าจะไม่มีการเข้าถึงเครือข่าย จึงไม่แสดงรูปภาพภายนอกในเว็บเพจ สูตรในไฟล์ Markdown และ Jupyter จัดหน้าด้วย Edge เช่นกัน สูตรที่มีคำสั่งที่ไม่รองรับจะแสดงเป็นข้อความต้นฉบับ
-- ภาพเคลื่อนไหว Flash แผนภาพ Mermaid และแบบฟอร์ม PDF แบบไดนามิก (XFA) แสดงผลด้วย Ruffle, Mermaid และ PDF.js ที่ให้มาพร้อมโปรแกรม ซึ่งทำงานใน Edge ในเบื้องหลังโดยไม่เข้าถึงเครือข่ายเช่นกัน แบบฟอร์มแบบไดนามิกจะแสดงตามข้อมูลที่บันทึกไว้ และไม่เรียกใช้สคริปต์ในแบบฟอร์ม
+- ภาพเคลื่อนไหว Flash แผนภาพ Mermaid และแบบฟอร์ม PDF แบบไดนามิก (XFA) แสดงผลด้วย Ruffle, Mermaid และ PDF.js ที่ให้มาพร้อมโปรแกรม ซึ่งทำงานใน Edge ในเบื้องหลังโดยไม่เข้าถึงเครือข่ายเช่นกัน สคริปต์คำนวณในแบบฟอร์มแบบไดนามิกจะทำงาน แต่ไม่แก้ไขไฟล์
+- โปรเจกต์ตัดต่อวิดีโอแสดงเป็นไทม์ไลน์และรายการคลิปโดยไม่เล่นสื่อ และไม่เรียกใช้มาโครหรือโค้ดในเอกสาร โน้ตบุ๊ก และไฟล์โมเดล
 - WMV และ WMA ใช้ตัวถอดรหัสที่มาพร้อมกับ Windows สำหรับ Windows รุ่น N ต้องติดตั้ง Media Feature Pack ของ Microsoft ก่อน
 - แบบอักษรที่ไม่ได้ฝังไว้ในไฟล์ PDF หรือ EPS จะใช้แบบอักษรที่ติดตั้งในระบบแทน โดยเลือกแบบอักษรชื่อเดียวกันก่อน หากไม่มี จะเลือกแบบอักษรที่ใกล้เคียงตามระบบการเขียนและรูปลักษณ์ของตัวอักษร ทั้งนี้รวมถึงข้อความแนวตั้งด้วย
 - หากไฟล์ PDF, EPUB, MOBI, AZW3, WebP หรือ Office ไม่สมบูรณ์ เช่น การดาวน์โหลดหยุดกลางคัน จะแสดงเนื้อหาที่มีอยู่พร้อมระบุส่วนที่ขาดหาย หากส่วนที่มีอยู่ไม่เพียงพอสำหรับการแสดงผล จะไม่สามารถเปิดไฟล์ได้
 - การเปิดไฟล์ PDF ที่เข้ารหัสลับด้วยใบรับรอง ต้องมีใบรับรองที่ตรงกันในที่เก็บใบรับรองของ Windows และต้องใช้คีย์ส่วนตัวได้โดยไม่ต้องป้อน PIN
 - ไฟล์ EPS, PS และ AI รุ่นเก่าจะเรนเดอร์ในเบื้องหลังด้วย [Ghostscript](https://www.ghostscript.com) ซึ่งไม่สามารถเข้าถึงไฟล์อื่นของคุณได้ และ[ต้องคอมไพล์แยกต่างหาก](#การคอมไพล์)
 - โซลิด 3 มิติในไฟล์ DWG จะแสดงเป็นโครงลวด ส่วนสูตรของ Excel จะแสดงผลลัพธ์ที่บันทึกไว้ในไฟล์
+- ไฟล์ SolidWorks, Inventor, CATIA, Revit, 3ds Max, InDesign และ Adobe XD แสดงเฉพาะภาพตัวอย่างที่ฝังอยู่ในไฟล์
 
 ไฟล์ RMVB ส่วนใหญ่ใช้การเข้ารหัส RealVideo 8–10 และ HD แต่ไม่มีภาพยนตร์จริงที่เผยแพร่ต่อสาธารณะให้ใช้ทดสอบ ขณะนี้จึงทำได้เพียงเปรียบเทียบกับ FFmpeg ทีละเฟรมโดยใช้ข้อมูลสังเคราะห์ ซึ่งได้ผลลัพธ์ตรงกันทุกประการ Dolby Vision Profile 5 ก็ไม่มีภาพยนตร์จริงที่เผยแพร่ต่อสาธารณะเช่นกัน หากพบไฟล์ที่เล่นไม่ได้ โปรด[แจ้งปัญหา](https://github.com/matsuokajuri/Ariadne/issues)
 

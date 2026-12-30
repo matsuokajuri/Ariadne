@@ -514,6 +514,8 @@
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".tldr" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.lottie\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".lottie" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.pag\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
+  <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".pag" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.swf\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications\specular.exe\SupportedTypes" Name=".swf" Value="" Type="string" />
   <RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.dvi\OpenWithProgids" Name="Specular.Image" Value="" Type="string" />

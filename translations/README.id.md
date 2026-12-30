@@ -99,32 +99,34 @@ Selain itu, kontrol video ditampilkan di atas gambar dan disembunyikan saat mous
 
 ## Format yang didukung
 
-Pendekodean disediakan oleh pustaka [Specular](https://github.com/amazynk/specular). Semua item di kolom “Telah diuji” sudah diverifikasi satu per satu; item di kolom “Belum diuji satu per satu” didukung oleh pustaka tersebut, tetapi belum diverifikasi satu per satu di Ariadne.
+Pendekodean disediakan oleh pustaka [Specular](https://github.com/amazynk/specular). Semua item di kolom “Telah diuji” sudah diverifikasi satu per satu; item di kolom “Belum diuji satu per satu” sudah didukung, tetapi belum diverifikasi satu per satu dengan file nyata.
 
 | | Telah diuji | Belum diuji satu per satu |
 |---|---|---|
-| **Gambar** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, file AI versi lama, file RAW kamera |
-| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 dan G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson, dan lain-lain, seluruhnya lebih dari enam puluh<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 dan HD (sebagian besar file RMVB), subtitel dalam rekaman TV |
-| **Audio** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless |
-| **MIDI** | MID, KAR, RMI | |
+| **Gambar** | JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, JPEG 2000, BMP, TIFF, TGA, QOI, PPM, EXR, HDR, SVG, EPS, PS, ICO, ICNS, PCX, PSD, DDS, JPEG XR, WMF, EMF | XCF, KRA, file AI versi lama, file RAW kamera, CDR, CMX, MDP, LIVP, WPG, Lottie, PAG, SVGA, TGS, ANS, XBin, ABR, CSH, GRD, ACB, CUBE, ICC |
+| **Video** | H.264, HEVC, AV1, VP9, VP8, MPEG-2, MPEG-4, WMV 7–9, VC-1, DivX 3, ProRes, DNxHD, DNxHR, RealVideo 1 dan G2, Theora, VVC, EVC, AVS2, AVS3, H.261, H.263, Dirac, HuffYUV, UT Video, MagicYUV, FFV1, Cinepak, Sorenson, dan lain-lain, seluruhnya lebih dari enam puluh<br>MP4, MKV, WebM, MOV, AVI, WMV, RM, TS, M2TS, MPG, VOB, MXF, FLV, OGV, 3GP, NUT, GXF, WTV, IVF, SWF (Flash) | RealVideo 8–10 dan HD (sebagian besar file RMVB), subtitel dalam rekaman TV, Bink, Smacker, FLA, XFL, image DVD, Blu-ray, dan VCD, lini masa proyek penyuntingan video (Premiere Pro, After Effects, Final Cut Pro, Kdenlive, Shotcut, OpenTimelineIO, CapCut) |
+| **Audio** | MP3, FLAC, WAV, AAC, ALAC, WMA, Vorbis, Opus, APE, WavPack, TTA, AIFF, AC-3, DTS, Dolby TrueHD, DSD, AMR, RealAudio, ADX, aptX, SBC, G.72x, iLBC, SMPTE 302M, MOD, XM, S3M, IT | RealAudio Lossless, Audacity (AUP3, AUP), Ableton Live, FL Studio, REAPER, LMMS |
+| **MIDI** | MID, KAR, RMI | MusicXML, ABC, Guitar Pro, MuseScore, VSQX, UST, SVP, XMI, HMI, HMP, MUS |
 | **Daftar putar** | M3U, M3U8, PLS, XSPF (hanya file lokal; alamat jaringan dilewati) | |
-| **Dokumen** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | |
-| **Dokumen perkantoran** | Word, Excel, PowerPoint (semua format sejak Word 2.0, Excel 97, dan PowerPoint 95, termasuk XLSB dan format XML versi 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Format khusus WPS Office |
-| **Tabel data** | SQLite, Access, DBF, Parquet, Arrow | |
-| **Halaman web dan kode** | HTML, MHTML, Jupyter, JSON, bahasa pemrograman yang umum | |
-| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat, DAE | |
-| **Gambar teknik dan peta** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD) |
-| **Font** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | |
-| **Medis dan ilmiah** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | |
+| **Dokumen** | PDF, EPUB, MOBI, AZW3, KFX, FB2, CHM, DjVu, XPS, TXT, Markdown, Mermaid | OFD, LaTeX, LyX, WPD, WRI, ABW, HLP, FB3, UMD, SNB, AZW4, CAJ, IDML, Scribus, Scrivener, XMind, FreeMind, reMarkable, Supernote, Samsung Notes, Xournal++, ENEX, Fountain, BibTeX, RIS |
+| **Dokumen perkantoran** | Word, Excel, PowerPoint (semua format sejak Word 2.0, Excel 97, dan PowerPoint 95, termasuk XLSB dan format XML versi 2003), OneNote, Publisher, Project, RTF, CSV, ODT, ODS, ODP | PowerPoint 4.0, Format khusus WPS Office, HWP, HWPX, UOF, Works, Lotus 1-2-3, Quattro Pro, Gnumeric, SXW, SXC, SXI, EML, MSG, PST, OST, MBOX, ICS, VCF, Primavera P6 (XER), GanttProject |
+| **Tabel data** | SQLite, Access, DBF, Parquet, Arrow | SPSS, Stata, SAS, R (RDS, RDATA), Avro, ORC, Tableau, Anki, GraphPad Prism, LibreOffice Base, BSON, MessagePack, CBOR, PyTorch, ONNX, GGUF, safetensors, EVTX, PCAP, GEDCOM |
+| **Halaman web dan kode** | HTML, MHTML, Jupyter, JSON, bahasa pemrograman yang umum | R Markdown, Quarto, Mathematica (NB), MATLAB (MLX), WARC, WACZ, WEBARCHIVE, MAFF, PO, XLIFF, TMX, CER, P7B, TORRENT, asciinema, ttyrec |
+| **3D** | STL, OBJ, PLY, OFF, 3MF, glTF, GLB, STEP, IGES, FBX, USD, Gaussian splat, DAE | 3DS, 3DM, IFC, VRML, X3D, Alembic, Blender, Maya (MA), SAT, BREP, FCStd, AMF, PMX, PMD, MD2, MD3, MDL, VOX, GOX, Blockbench, Minecraft (SCHEM, LITEMATIC, NBT), CityGML, CityJSON, Gmsh, Abaqus, Nastran, ANSYS, LS-DYNA, G-code, CTB |
+| **Gambar teknik dan peta** | DWG, DXF, Gerber, GDSII, KiCad, draw.io, Excalidraw, GeoJSON, KML, GPX, Shapefile, GeoPackage, MBTiles, Visio (VSDX, VDX), ODG | Visio (VSD), Altium, Eagle, EasyEDA, LTspice, DWF, DGN, ChemDraw, BPMN, GraphML, GEXF, Dia, tldraw, DST, PES, JEF, LightBurn, QGIS, WKT, WKB, E00, CZML, Tiled, LDtk, Surfer |
+| **Font** | TTF, OTF, TTC, WOFF, WOFF2, EOT, PFB | SFD, GLYPHS, UFO, TTX |
+| **Medis dan ilmiah** | DICOM, NIfTI, NRRD, MRC, FITS, VTK, HDF5, CZI | JCAMP-DX, OMNIC, OPUS, XRDML, BRML, MiniSEED, SAC, WFDB, EDF, BrainVision, PDB, mmCIF, MMTF, CML, FASTA, FASTQ, BAM, VCF, AB1, SPICE RAW, Touchstone, OIF, OIB, ZVI, MF4 |
 
 - Tata letak dokumen Word, PowerPoint, RTF, ODT, ODP, dan halaman web diproses di latar belakang oleh browser Edge bawaan Windows. Jaringan tidak diakses selama proses ini sehingga gambar eksternal di halaman web tidak ditampilkan. Rumus dalam file Markdown dan Jupyter juga ditata oleh Edge; rumus dengan perintah yang tidak didukung ditampilkan sebagai teks sumber.
-- Animasi Flash, diagram Mermaid, dan formulir PDF dinamis (XFA) ditampilkan oleh Ruffle, Mermaid, dan PDF.js yang disertakan, yang berjalan di Edge di latar belakang, juga tanpa mengakses jaringan. Formulir dinamis ditampilkan dengan data yang tersimpan; skripnya tidak dijalankan.
+- Animasi Flash, diagram Mermaid, dan formulir PDF dinamis (XFA) ditampilkan oleh Ruffle, Mermaid, dan PDF.js yang disertakan, yang berjalan di Edge di latar belakang, juga tanpa mengakses jaringan. Skrip perhitungan dalam formulir dinamis dijalankan, tetapi tidak pernah mengubah file.
+- Proyek penyuntingan video ditampilkan sebagai lini masa dan daftar klip; medianya tidak diputar. Makro dan kode dalam dokumen, notebook, dan file model tidak dijalankan.
 - WMV dan WMA menggunakan dekoder bawaan Windows. Pada edisi Windows N, Paket Fitur Media (Media Feature Pack) dari Microsoft harus diinstal terlebih dahulu.
 - Font yang tidak disematkan dalam file PDF atau EPS diganti dengan font yang terinstal di sistem: font dengan nama yang sama jika tersedia, atau font serupa yang dipilih berdasarkan jenis aksara dan bentuk hurufnya. Hal ini juga berlaku untuk teks vertikal.
 - Jika file PDF, EPUB, MOBI, AZW3, WebP, atau Office tidak lengkap, misalnya karena unduhan terputus, isi yang ada ditampilkan beserta keterangan tentang bagian yang tidak ada. Jika bagian yang tersedia tidak cukup untuk ditampilkan, file tidak dapat dibuka.
 - Untuk membuka PDF yang dienkripsi dengan sertifikat, sertifikat yang sesuai harus ada di penyimpanan sertifikat Windows dan kunci pribadinya harus dapat digunakan tanpa memasukkan PIN.
 - File EPS, PS, dan AI versi lama dirender di latar belakang oleh [Ghostscript](https://www.ghostscript.com), yang tidak memiliki akses ke file Anda yang lain dan [harus dikompilasi secara terpisah](#kompilasi).
 - Objek padat 3D dalam file DWG ditampilkan sebagai rangka kawat. Rumus Excel menampilkan hasil perhitungan yang tersimpan dalam file.
+- Untuk file SolidWorks, Inventor, CATIA, Revit, 3ds Max, InDesign, dan Adobe XD, hanya pratinjau yang tertanam yang ditampilkan.
 
 Sebagian besar file RMVB menggunakan RealVideo 8–10 dan HD, tetapi tidak ada film nyata dengan pengodean tersebut yang tersedia secara publik untuk pengujian. Sejauh ini, hasil pendekodeannya hanya dibandingkan dengan FFmpeg bingkai demi bingkai menggunakan data sintetis, dan hasilnya sama persis. Film nyata dengan Dolby Vision Profile 5 juga tidak tersedia secara publik. Jika ada file yang tidak dapat diputar, silakan [laporkan masalahnya](https://github.com/matsuokajuri/Ariadne/issues).
 

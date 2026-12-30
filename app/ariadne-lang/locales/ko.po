@@ -3126,6 +3126,50 @@ msgstr "트림 경계 없이 표시된 곡면: {n}"
 msgid "未显示的面内孔洞：{n}"
 msgstr "표시되지 않은 면 안의 구멍: {n}"
 
+#: ariadne-read/src/partial.rs
+msgid "部分特效未显示"
+msgstr "일부 효과가 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层样式未显示"
+msgstr "일부 레이어 스타일이 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "部分表达式未计算，动画可能与原文件不同"
+msgstr "일부 표현식이 계산되지 않아 애니메이션이 원본과 다를 수 있음"
+
+#: ariadne-read/src/partial.rs
+msgid "部分文字效果未显示"
+msgstr "일부 텍스트 효과가 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "声音未播放"
+msgstr "소리가 재생되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "未应用摄像机视角"
+msgstr "카메라 시점이 적용되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "未显示的其他动画：{n}"
+msgstr "표시되지 않은 다른 애니메이션: {n}"
+
+#: ariadne-read/src/partial.rs
+msgid "部分视频未显示"
+msgstr "일부 동영상이 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图层未显示"
+msgstr "일부 레이어가 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "部分渐变未显示"
+msgstr "일부 그라데이션이 표시되지 않음"
+
+#: ariadne-read/src/partial.rs
+msgid "部分图形的混合模式未应用"
+msgstr "일부 도형의 혼합 모드가 적용되지 않음"
+
 #: ariadne-read/src/pixels.rs
 msgid "画面数据不完整"
 msgstr "이미지 데이터가 완전하지 않습니다"
@@ -10087,3 +10131,103 @@ msgstr "개체 {n}개가 표시되지 않습니다"
 #: ariadne-read/src/office/records/words.rs
 msgid "{n} 条图形字幕未显示"
 msgstr "그래픽 자막 {n}개가 표시되지 않음"
+
+#: ariadne-read/src/city.rs
+msgid "细节层次"
+msgstr "세부 수준"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型"
+msgstr "도시 모델"
+
+#: ariadne-read/src/city.rs
+msgid "城市模型不包含可显示的面"
+msgstr "도시 모델에 표시할 면이 없음"
+
+#: ariadne-read/src/city.rs
+msgid "建筑物"
+msgstr "건물"
+
+#: ariadne-read/src/city.rs
+msgid "道路"
+msgstr "도로"
+
+#: ariadne-read/src/city.rs
+msgid "小路"
+msgstr "소로"
+
+#: ariadne-read/src/city.rs
+msgid "铁路"
+msgstr "철도"
+
+#: ariadne-read/src/city.rs
+msgid "广场"
+msgstr "광장"
+
+#: ariadne-read/src/city.rs
+msgid "桥梁"
+msgstr "교량"
+
+#: ariadne-read/src/city.rs
+msgid "隧道"
+msgstr "터널"
+
+#: ariadne-read/src/city.rs
+msgid "树木"
+msgstr "나무"
+
+#: ariadne-read/src/city.rs
+msgid "土地利用"
+msgstr "토지 이용"
+
+#: ariadne-read/src/city.rs
+msgid "地形"
+msgstr "지형"
+
+#: ariadne-read/src/city.rs
+msgid "城市设施"
+msgstr "도시 시설물"
+
+#: ariadne-read/src/city.rs
+msgid "其他对象"
+msgstr "기타 개체"
+
+#: ariadne-read/src/city.rs
+msgid "对象组"
+msgstr "개체 그룹"
+
+#: ariadne-read/src/city.rs
+msgid "{n} 个对象没有可显示的表面"
+msgstr "개체 {n}개에 표시할 면이 없음"
+
+#: ariadne-read/src/optics.rs
+msgid "显微镜图像"
+msgstr "현미경 이미지"
+
+#: ariadne-read/src/optics.rs
+msgid "物镜"
+msgstr "대물렌즈"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少文件夹 {name}"
+msgstr "{name} 폴더가 없음"
+
+#: ariadne-read/src/optics.rs
+msgid "缺少 {n} 个图像平面，以空白显示"
+msgstr "이미지 평면 {n}개가 없어 비워 표시함"
+
+#: ariadne-read/src/optics.rs
+msgid "图像由 {n} 块拼接而成，仅显示第一块"
+msgstr "이미지가 타일 {n}개로 이루어져 있으며 첫 번째만 표시함"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "文件不包含可显示的数值通道"
+msgstr "파일에 표시할 숫자 채널이 없음"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个文字或二进制通道未显示"
+msgstr "텍스트 또는 이진 채널 {n}개가 표시되지 않음"
+
+#: ariadne-read/src/waves/mdf.rs
+msgid "{n} 个通道的换算方式不受支持，显示原始值"
+msgstr "채널 {n}개의 변환 방식이 지원되지 않아 원래 값을 표시함"

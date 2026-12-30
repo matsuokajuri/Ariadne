@@ -86,6 +86,16 @@ fn unescape(s: &str) -> String {
 
 /// Parses `bytes` into its root element. At most `max_nodes` elements.
 pub(crate) fn parse(bytes: &[u8], max_nodes: usize) -> Result<Node> {
+    parse_with(bytes, max_nodes, &mut |n, _, _| Some(n))
+}
+
+/// Like [`parse`], each element shown to `take` once it is complete, with its depth (the
+/// root's is 1) and the name of the one around it: what `take` keeps is not in the tree.
+pub(crate) fn parse_with(
+    bytes: &[u8],
+    max_nodes: usize,
+    take: &mut dyn FnMut(Node, usize, &str) -> Option<Node>,
+) -> Result<Node> {
     let data = utf8(bytes);
     let mut r = quick_xml::Reader::from_reader(&data[..]);
     let mut stack: Vec<Node> = vec![Node::default()];
@@ -131,14 +141,18 @@ pub(crate) fn parse(bytes: &[u8], max_nodes: usize) -> Result<Node> {
                     attrs: attrs_of(&e),
                     ..Node::default()
                 };
-                stack.last_mut().expect("root").children.push(n);
+                let depth = stack.len();
+                let around = stack.last_mut().expect("root");
+                around.children.extend(take(n, depth, &around.name));
             }
             Event::End(_) => {
                 if stack.len() < 2 {
                     return Err(Error::Malformed("XML: unbalanced end tag".into()));
                 }
                 let n = stack.pop().expect("checked");
-                stack.last_mut().expect("root").children.push(n);
+                let depth = stack.len();
+                let around = stack.last_mut().expect("root");
+                around.children.extend(take(n, depth, &around.name));
             }
             Event::Text(t) => {
                 let s = t.decode().unwrap_or_default();

@@ -117,7 +117,7 @@ erf rwl x3f ",
     part(
         key!("绘图和设计软件"),
         key!("设计文件"),
-        " psd psb psp pspimage xcf kra ora pdn mdp procreate ase aseprite afphoto afdesign xd ",
+        " psd psb psp pspimage xcf kra ora pdn mdp procreate ase aseprite afphoto afdesign afpub af xd ",
     ),
     part(
         key!("矢量图"),
@@ -193,7 +193,7 @@ pub const SPECIAL: &[Part] = &[
         " stl obj ply gltf glb 3mf off dae zae fbx abc bvh usd usda usdc usdz step stp iges igs brep brp fcstd sat sab smt smb splat spz \
 3ds 3dm ifc ifczip wrl wrz vrml x3d x3dz x3dv x3dvz iv amf drc lwo ac3d blend ma vox gox qb binvox vrm pmx pmd md2 md3 mdl smd md5mesh md5anim iqm psk pskx psa b3d mdx ms3d \
 sldprt sldasm ipt iam psm f3d catpart catproduct max rvt rfa schem schematic litematic mcstructure nbt bbmodel \
-msh inp nas unv su2 cdb k ",
+msh inp nas unv su2 cdb k citygml cityjson ",
     ),
     part(key!("Flash 动画"), key!("Flash 动画"), " swf fla xfl "),
     part(key!("点云"), key!("点云"), " las laz pcd xyz e57 "),
@@ -221,7 +221,7 @@ mmd mermaid eddx plt hpgl ",
     part(
         key!("医学、天文和显微镜"),
         key!("科学数据"),
-        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm czi h5 hdf5 edf bdf hea vhdr mseed miniseed ms3 seed sac ab1 scf jdx dx jcamp spc spa spg xrdml brml xy xye chi mzml mzxml s1p s2p s3p s4p ",
+        " dcm nii nrrd mha mhd mgz fits fit fts xisf mrc lif nd2 lsm czi oif oib zvi h5 hdf5 edf bdf hea vhdr mseed miniseed ms3 seed sac ab1 scf jdx dx jcamp spc spa spg xrdml brml xy xye chi mzml mzxml s1p s2p s3p s4p mf4 ",
     ),
     part(
         key!("打印和加工路径"),
@@ -233,7 +233,7 @@ mmd mermaid eddx plt hpgl ",
         key!("绣花图案"),
         " dst dsb dsz pes pec jef sew vp3 hus shv xxx exp pcs pcq u01 emd ",
     ),
-    part(key!("矢量动画"), key!("矢量动画"), " lottie tgs svga "),
+    part(key!("矢量动画"), key!("矢量动画"), " lottie tgs svga pag "),
     part(
         key!("查找表和色彩配置"),
         key!("色彩配置文件"),

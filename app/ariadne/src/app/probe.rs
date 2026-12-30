@@ -21,6 +21,11 @@ pub(super) struct Probe {
     fresh: bool,
     /// 指针最后停在画面的哪儿（几分之几）。
     last: Option<(f64, f64)>,
+    /// 正在读谱线的像素；读完以前不读别的。
+    reading: Option<(u32, u32)>,
+    /// 指着的像素，和它的谱线已经画上的那个。
+    aimed: Option<(u32, u32)>,
+    curved: Option<(u32, u32)>,
 }
 
 /// 盖在图像上面的东西：标注、坐标网格、坐标轴、比例尺。
@@ -90,8 +95,60 @@ impl App {
         }
     }
 
+    /// 每个像素都带着一条谱线的，在后台读指着的那一条；指针动得快，中间的就跳过。
+    fn ask_curve(&mut self) {
+        let (Some(at), None) = (self.probe.aimed, self.probe.reading) else {
+            return;
+        };
+        let own = self.item.as_ref().filter(|_| self.playing.is_none());
+        let own = own.filter(|i| ariadne_read::has_curves(&*i.session));
+        let Some(s) = own.map(|i| Arc::clone(&i.session)) else {
+            return self.show_curve(None);
+        };
+        if self.probe.curved == Some(at) {
+            return;
+        }
+        self.probe.reading = Some(at);
+        let visit = self.visit;
+        self.work("ariadne-curve", move || {
+            let c = ariadne_read::curve(&*s, at.0, at.1);
+            Some(Reply::Curve(visit, s, c))
+        });
+    }
+
+    pub(super) fn curve_read(&mut self, of: &Arc<dyn Session>, c: Option<ariadne_read::Curve>) {
+        let own = self
+            .item
+            .as_ref()
+            .is_some_and(|i| Arc::ptr_eq(&i.session, of));
+        let Some(at) = self.probe.reading.take() else {
+            return;
+        };
+        if own && self.probe.aimed.is_some() {
+            self.probe.curved = Some(at);
+            self.show_curve(c);
+        }
+        self.ask_curve();
+    }
+
+    fn show_curve(&mut self, c: Option<ariadne_read::Curve>) {
+        if c.is_none() && self.probe.aimed.is_none() {
+            self.probe.curved = None;
+        }
+        let c = c.map(|c| crate::Curve {
+            way: c.way.into(),
+            name: c.name.into(),
+            from: c.ends[0].as_str().into(),
+            to: c.ends[1].as_str().into(),
+            low: c.range[0].as_str().into(),
+            high: c.range[1].as_str().into(),
+        });
+        self.ui().global::<Side>().set_curve(c.unwrap_or_default());
+    }
+
     pub(super) fn drop_probe(&mut self) {
         self.probe = Probe::default();
+        self.show_curve(None);
         self.probe_text("", None);
     }
 
@@ -110,8 +167,12 @@ impl App {
         self.ask_values();
         let inside = (0.0..1.0).contains(&at.0) && (0.0..1.0).contains(&at.1);
         let Some(((x, y), (w, h))) = self.pixel(at).filter(|_| inside) else {
+            self.probe.aimed = None;
+            self.show_curve(None);
             return self.probe_text("", None);
         };
+        self.probe.aimed = Some((x as u32, y as u32));
+        self.ask_curve();
         let place = format!("{}, {}", x.floor(), y.floor());
         // 正动着的，画面不在这里。
         let still = self.item.as_ref().filter(|_| self.playing.is_none());
