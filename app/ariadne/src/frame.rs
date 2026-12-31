@@ -249,6 +249,7 @@ pub use snap::install as snap_layouts;
 mod snap {
     use super::Window;
     use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use std::cell::Cell;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
     use windows::Win32::Graphics::Gdi::ScreenToClient;
     use windows::Win32::UI::Controls::WM_MOUSELEAVE;
@@ -258,10 +259,10 @@ mod snap {
     };
     use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_STYLE, GetClientRect, GetCursorPos, GetWindowLongW, HTMAXBUTTON, IsZoomed,
-        WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST,
-        WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE,
-        WS_MAXIMIZEBOX, WindowFromPoint,
+        GWL_STYLE, GetClientRect, GetCursorPos, GetWindowLongW, HTBOTTOMRIGHT, HTCAPTION, HTLEFT,
+        HTMAXBUTTON, IsZoomed, WM_EXITSIZEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+        WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN,
+        WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WS_MAXIMIZEBOX, WindowFromPoint,
     };
 
     /// 界面里按钮的位置（见 `parts.slint` 的 `CaptionButton` 和 `app.slint` 的标题栏）：
@@ -333,6 +334,11 @@ mod snap {
             .then_some(p)
     }
 
+    thread_local! {
+        /// 请系统移动窗口或调整大小了，还没有听到结束。
+        static MOVING: Cell<bool> = const { Cell::new(false) };
+    }
+
     #[allow(unsafe_code)]
     unsafe extern "system" fn watch(
         hwnd: HWND,
@@ -370,6 +376,21 @@ mod snap {
             }
             WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK if maximize => button(WM_LBUTTONDOWN, 1),
             WM_NCLBUTTONUP if maximize => button(WM_LBUTTONUP, 0),
+            // winit 请系统移动窗口时记下“正在拖动”，听到结束才划掉，没划掉就不再理会下一次。
+            // 甩一下就松手的话，系统见键已经松开，根本不开始，也就没有结束：窗口从此拖不动，
+            // 也改不了大小。系统要等拖完才从这里回来，那时还没听到结束，就替它说一声。
+            WM_NCLBUTTONDOWN if matches!(w.0 as u32, HTCAPTION | HTLEFT..=HTBOTTOMRIGHT) => {
+                MOVING.set(true);
+                let r = pass(msg, w, l);
+                if MOVING.replace(false) {
+                    pass(WM_EXITSIZEMOVE, WPARAM(0), LPARAM(0));
+                }
+                Some(r)
+            }
+            WM_EXITSIZEMOVE => {
+                MOVING.set(false);
+                None
+            }
             // 对系统来说鼠标离开了内容，其实只是到了按钮上。
             WM_MOUSELEAVE => on_button(hwnd, cursor()).map(|_| LRESULT(0)),
             // 从按钮直接离开了窗口（回到窗口里的话，普通的移动消息会说）。
@@ -408,6 +429,71 @@ mod snap {
         fn points_left_of_and_above_the_main_screen_are_negative() {
             let p = point(LPARAM((0xfff6_u32 << 16 | 0xff9c) as i32 as isize));
             assert_eq!((p.x, p.y), (-100, -10));
+        }
+
+        /// 收到的消息；`true` 时按下就当真的拖了一次，自己说结束。
+        type Heard = (Cell<bool>, std::cell::RefCell<Vec<u32>>);
+        thread_local! {
+            static HEARD: Heard = Heard::default();
+        }
+
+        /// 代替 winit 的窗口过程。
+        #[allow(unsafe_code)]
+        unsafe extern "system" fn listen(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+            use windows::Win32::UI::WindowsAndMessaging::{DefWindowProcW, SendMessageW};
+            match msg {
+                WM_NCLBUTTONDOWN | WM_EXITSIZEMOVE => {
+                    HEARD.with(|x| x.1.borrow_mut().push(msg));
+                    if msg == WM_NCLBUTTONDOWN && HEARD.with(|x| x.0.get()) {
+                        // SAFETY: 发给自己，窗口正在收消息，一定还在。
+                        unsafe { SendMessageW(h, WM_EXITSIZEMOVE, None, None) };
+                    }
+                    LRESULT(0)
+                }
+                // SAFETY: 原样交给系统的默认处理。
+                _ => unsafe { DefWindowProcW(h, msg, w, l) },
+            }
+        }
+
+        /// 系统没有开始移动，也要说一次结束；真的移动过，不多说。
+        #[test]
+        #[allow(unsafe_code)]
+        fn a_move_that_never_began_still_ends() {
+            use windows::Win32::UI::WindowsAndMessaging::{
+                CreateWindowExW, DestroyWindow, HWND_MESSAGE, RegisterClassW, SendMessageW,
+                WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW,
+            };
+            use windows::core::w;
+            let name = w!("AriadneMoveTest");
+            let class = WNDCLASSW {
+                lpfnWndProc: Some(listen),
+                lpszClassName: name,
+                ..Default::default()
+            };
+            // SAFETY: 名字以零结尾，一直都在；窗口过程是上面的函数。
+            assert_ne!(unsafe { RegisterClassW(&class) }, 0);
+            let (ex, style) = (WINDOW_EX_STYLE(0), WINDOW_STYLE(0));
+            // SAFETY: 类刚登记好；只收消息的窗口，不会显示出来。
+            let h = unsafe {
+                let up = Some(HWND_MESSAGE);
+                CreateWindowExW(ex, name, name, style, 0, 0, 0, 0, up, None, None, None)
+            }
+            .unwrap();
+            // SAFETY: 窗口是这个线程刚建的，还在。
+            assert!(unsafe { SetWindowSubclass(h, Some(watch), ID, 0) }.as_bool());
+            let press = |at: u32, moves: bool| {
+                HEARD.with(|x| x.0.set(moves));
+                // SAFETY: 同上；这条消息只带数字。
+                unsafe { SendMessageW(h, WM_NCLBUTTONDOWN, Some(WPARAM(at as usize)), None) };
+                HEARD.with(|x| std::mem::take(&mut *x.1.borrow_mut()))
+            };
+            for at in [HTCAPTION, HTLEFT, HTBOTTOMRIGHT] {
+                for moves in [false, true] {
+                    assert_eq!(press(at, moves), [WM_NCLBUTTONDOWN, WM_EXITSIZEMOVE]);
+                }
+            }
+            // SAFETY: 同上，只关一次。
+            unsafe { DestroyWindow(h) }.unwrap();
         }
     }
 }
