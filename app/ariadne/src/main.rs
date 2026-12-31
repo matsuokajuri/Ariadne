@@ -282,6 +282,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     ui.global::<P>().set_glass(glass);
+    ui.global::<P>()
+        .on_flow(|start, x, y, w, h, wide, tall, from, going, age| {
+            glass::flow::flow(&start, [x, y, w, h], [wide, tall], from, going, age)
+        });
     if let Some((w, h, _)) = kept {
         ui.window().set_size(slint::LogicalSize::new(w, h));
     }

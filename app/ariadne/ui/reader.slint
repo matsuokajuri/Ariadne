@@ -220,7 +220,7 @@ component ThumbCell inherits Rectangle {
             height: frame.height + 2 * self.out;
             border-radius: self.out;
             border-width: 2px;
-            border-color: root.current ? P.accent : ta.has-hover ? P.ink3.with-alpha(60%) : transparent;
+            border-color: root.current ? P.accent : ta.has-hover ? P.ink3.transparentize(30%) : transparent;
             animate border-color { duration: P.quick; easing: ease-out; }
         }
     }

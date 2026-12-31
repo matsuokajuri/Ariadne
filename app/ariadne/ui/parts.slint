@@ -1,19 +1,23 @@
 // 颜色、图标和小控件。整个界面只从这里取，改一处全都跟着变。
 //
-// 规矩：间距是 4 的倍数；按钮和工具是胶囊形；大块的圆角 16（菜单、面板）、24（设置），里面的行
-// 小 4，和外面的同心；文字分三级深浅；强调色只给进度、选中和唯一的主按钮，用系统设置里的那个颜色。
+// 规矩：间距是 4 的倍数；按钮和工具是胶囊形；圆角只有 `P` 里的五档，里面的和外面的同心；文字分三级
+// 深浅；强调色只给进度、选中和唯一的主按钮，用系统设置里的那个颜色。
 //
 // 层次：内容铺到窗口边；工具、面板、菜单是浮在上面的玻璃（`Glass`），磨砂、折射后面的内容，边上有
 // 一道光。玻璃只给控件和悬浮的板子，内容本身不用。设置里关了，或者系统关了透明效果，换成实心的。
 //
-// 动画：会动的玻璃用弹簧（`Spring`），像一滴水：指着涨一点，按下去从那里亮起来，拖着跟着拉长；
-// 选中的标记滑过去时鼓成一片镜子；菜单从按钮里长出来，关上再缩回去。弹簧的快慢和弹多少照
-// Liquid Glass UI（https://github.com/bilalgursen/liquid-glass，MIT）的数。颜色、大小的小变化用
-// `P` 里的几个时长。系统关了动画效果就都没有；翻页、缩放、滚动、换文件和打字不加动画，不让人等；
+// 动画：会动的玻璃用弹簧（`Spring`），像一滴水：按下去涨一点，从那里亮起来，拖着跟着拉长；选中的
+// 标记和滑块动的时候提起来，变成一片透明的镜子，跑起来拉长，停下来压扁；菜单从按钮里挤出一滴，胖
+// 起来再拉成菜单，关上又流回去。怎么动、弹簧的快慢都取自 rust-glass 0.5.1
+// （https://github.com/MasterKPG/rust-glass，MIT，见 `licenses/rust-glass.txt`）。颜色、大小的小变化
+// 用 `P` 里的几个时长。系统关了动画效果就都没有；翻页、缩放、滚动、换文件和打字不加动画，不让人等；
 // 放完就停，不留一直动着的。
 
 import { T } from "words.slint";
 import { Palette } from "std-widgets.slint";
+
+// 菜单正长到哪儿：左上角、大小，各变得多快，和长成了几分；`round` 是多圆，`home` 是离按钮还有多远
+export struct Blob { x: float, y: float, w: float, h: float, vx: float, vy: float, vw: float, vh: float, grown: float, rate: float, round: float, home: float }
 
 export global P {
     in-out property <length> window-width;
@@ -42,16 +46,17 @@ export global P {
     out property <color> sheet-card: root.liquid ? (root.dark ? #ffffff12 : #ffffffa8) : root.dark ? #2c2c31 : #ffffff;
     out property <color> scrim: root.liquid ? (root.dark ? #00000059 : #1c1b1f40) : root.dark ? #0000008c : #1c1b1f66;
     out property <color> ink: root.dark ? #ebe9ea : #1c1b1f;
-    out property <color> ink2: root.dark ? #abaab1 : #5c5962;
-    out property <color> ink3: root.dark ? #7b7a83 : #8b8892;
+    // 次要的字是半透明的黑白，叠在什么颜色的玻璃上都看得清
+    out property <color> ink2: root.dark ? #ffffffb8 : #000000b0;
+    out property <color> ink3: root.dark ? #ffffff9e : #0000009e;
     out property <color> line: root.dark ? #ffffff12 : #1c1b1f14;
     out property <color> line2: root.dark ? #ffffff24 : #1c1b1f26;
     out property <color> hover: root.dark ? #ffffff14 : #1c1b1f0f;
     out property <color> press: root.dark ? #ffffff22 : #1c1b1f1a;
     out property <color> track: root.dark ? #ffffff2c : #1c1b1f26;
-    // 几选一里选中的那一块
-    out property <color> slot: root.dark ? #0000006b : #1c1b1f1c;
-    out property <color> slots: root.dark ? #ffffff14 : #ffffffc0;
+    // 几选一：选中的那一块，和底下的一条
+    out property <color> slot: root.dark ? #ffffff2b : #ffffffe6;
+    out property <color> slots: root.dark ? #ffffff15 : #7676801f;
     // 浮着的东西：影子，和深色里才看得出的一道边
     out property <color> shade: root.dark ? #00000085 : #2b211938;
     out property <color> edge: root.dark ? #ffffff1f : #1c1b1f12;
@@ -77,6 +82,14 @@ export global P {
     out property <duration> slow: root.still ? 0ms : 420ms;
     // 停在按钮上时说它做什么
     in property <bool> hints: true;
+    // 菜单从按钮里长出来的样子，`src/glass/flow.rs` 算：从哪儿出发；按钮的中点和大小；菜单多大；
+    // 从什么长出来，0 按钮，1 右键点的地方，2 上一层菜单；是不是正关上；走了几秒
+    pure callback flow(Blob, float, float, float, float, float, float, int, bool, float) -> Blob;
+    // 从 0 慢慢到 1：在 `from` 以前是 0，过了 `to` 是 1
+    public pure function smooth(from: float, to: float, x: float) -> float {
+        let t = max(0, min(1, (x - from) / (to - from)));
+        t * t * (3 - 2 * t)
+    }
 }
 
 // 界面里写着的都是平时的键；自己换过的，由程序说现在是哪个
@@ -372,24 +385,21 @@ export component Tap inherits TouchArea {
 export enum GlassKind { control, sheet, lens, tinted, dialog, veil }
 
 // 一块玻璃。影子和边上的光都由画它的程序画（`src/glass.rs`），`backdrop-blur` 里写的不是模糊
-// 多少，是哪一种玻璃、亮多少、从哪儿亮起；四个圆角只有左上那个是真的，另外三个写的是光多亮、
-// 多远和各种玻璃自己的一个数。没有开玻璃就是一块实心的。
+// 多少，是哪一种玻璃、按着多少、按在哪儿；四个圆角只有左上那个是真的，另外三个写的是按下的光多亮、
+// 边上的光转过去多少，和各种玻璃自己的一个数。没有开玻璃就是一块实心的。
 // 自己变淡用自己的 `opacity`；写在外面一层上，就看不到底下的内容了
 export component Glass inherits Rectangle {
     in property <GlassKind> kind;
     // 压在画面上，一律深色
     in property <bool> over;
-    // 按在上面，从那里亮起来
+    // 按在上面，从那里亮起来。只有按钮和工具是这样，菜单和面板不亮
     in property <bool> lights: true;
     // 在哪一层，见 `Press.deep`
     in property <int> deep;
-    // 不靠按，直接说按着多少，0 到 1；镜片是鼓起来多少
+    // 不靠按，直接说按着多少，0 到 1；镜片是提起来多少
     in property <float> glow;
-    // 不靠按，直接说亮起来多少（按一下是 1）、多远、从哪儿（占宽高的几分之几）
-    in property <float> beam;
-    in property <length> beam-reach;
-    in property <float> beam-x: 0.5;
-    in property <float> beam-y: 0.5;
+    // 边上的光转过去多少，弧度
+    in property <float> bend;
     // 各种玻璃自己的一个数，见 `src/glass.rs` 的 `Told`
     in property <float> own;
     // 实心的时候影子多大
@@ -400,42 +410,31 @@ export component Glass inherits Rectangle {
     property <float> spot-y: 0.5;
     property <int> turn: Press.turn;
     property <bool> down: Press.down;
+    property <bool> felt: root.lights && (root.kind == GlassKind.control || root.kind == GlassKind.tinted);
     changed turn => {
-        if (root.lights && root.visible && Press.deep == root.deep && root.width > 0px && root.height > 0px) {
+        if (root.felt && root.visible && Press.deep == root.deep && root.width > 0px && root.height > 0px) {
             let x = (Press.x - root.absolute-position.x) / root.width;
             let y = (Press.y - root.absolute-position.y) / root.height;
             if (x >= 0 && x <= 1 && y >= 0 && y <= 1) {
                 root.spot-x = x;
                 root.spot-y = y;
                 root.held = true;
-                // 还没暗下去又按，光叠上去
-                root.level = min(3, max(0, flare.now) + 1);
-                if (flare.now < 0.08) { spread.enter(0); }
                 least.running = true;
                 least.restart();
             }
         }
     }
     changed down => { if (!root.down) { root.held = false; } }
-    shine := Spring { to: root.held ? 1 : 0; speed: root.held ? 26 : 15; damp: root.held ? 0.8 : 1; }
-    // 光照进来：从按的地方亮起，点得再快也亮一会儿，松开后一边铺开一边暗下去
-    property <float> level: 1;
-    least := Timer { interval: 200ms; running: false; triggered => { self.running = false; } }
-    property <bool> bright: root.held || least.running;
-    // 是上面有好多项的一块，还是自己就是一颗按钮；按钮小不小
-    property <bool> broad: root.kind == GlassKind.sheet || root.kind == GlassKind.dialog;
-    property <float> small: root.broad ? 0 : max(0, min(1, (2.4 - root.width / max(1px, root.height)) / 0.4));
-    flare := Spring { to: root.bright ? root.level * (root.broad ? 0.45 : 1) : 0; speed: !root.bright ? 5.5 : 60 - 36 * root.small; damp: 1; }
-    spread := Spring { to: 1; speed: 5; damp: 1; }
-    property <length> flare-reach: root.broad ? 32px * (1.6 + 1.2 * spread.now)
-        : min(root.width, root.height) * ((1.65 + 3 * spread.now) * (1 - root.small) + (0.7 + 0.7 * spread.now) * root.small);
-    property <float> bloom: P.still ? 0 : max(root.beam, flare.now);
-    property <bool> beamed: root.beam > flare.now;
-    property <float> lit: max(0, min(1, root.kind == GlassKind.lens ? root.glow / 1.25 : max(root.glow, shine.now)));
+    // 点得再快也亮一下
+    least := Timer { interval: 90ms; running: false; triggered => { self.running = false; } }
+    out property <bool> pressed: root.held || least.running;
+    push := Spring { to: root.pressed ? 1 : 0; speed: root.pressed ? 26.18 : 15.71; damp: root.pressed ? 0.78 : 0.8; }
+    flare := Spring { to: root.pressed ? 1 : 0; speed: root.pressed ? 39.27 : 18.48; damp: root.pressed ? 1 : 0.9; }
+    property <float> lit: max(0, min(1, (root.kind == GlassKind.lens ? root.glow : max(root.glow, push.now)) / 1.25));
     property <int> number: (root.kind == GlassKind.sheet ? 2 : root.kind == GlassKind.lens ? 3 : root.kind == GlassKind.tinted ? 4 : root.kind == GlassKind.dialog ? 5 : root.kind == GlassKind.veil ? 6 : 1) * 2 + (root.over ? 1 : 0);
     property <bool> solid: !P.liquid && root.kind != GlassKind.lens && root.kind != GlassKind.veil;
-    border-top-right-radius: root.solid ? self.border-top-left-radius : root.bloom < 0.004 ? 0px : root.bloom * 3.55px;
-    border-bottom-right-radius: root.solid ? self.border-top-left-radius : root.bloom < 0.004 ? 1px : root.beamed ? root.beam-reach : root.flare-reach;
+    border-top-right-radius: root.solid ? self.border-top-left-radius : max(0, flare.now) * 1px;
+    border-bottom-right-radius: root.solid ? self.border-top-left-radius : (1 + max(-0.5, min(0.5, root.bend))) * 1px;
     border-bottom-left-radius: root.solid ? self.border-top-left-radius : max(0, root.own) * 1px;
     border-radius: min(self.width, self.height) / 2;
     border-width: root.solid && root.kind != GlassKind.tinted ? 1px : 0px;
@@ -444,26 +443,39 @@ export component Glass inherits Rectangle {
         : root.kind == GlassKind.tinted ? P.accent.brighter(root.lit * 0.2)
         : root.kind == GlassKind.dialog ? P.sheet
         : root.over ? #1d1d21e6 : P.raised;
-    backdrop-blur: P.liquid ? (((root.number * 64 + round(root.lit * 63)) * 64 + round((root.beamed ? root.beam-x : root.spot-x) * 63)) * 64 + round((root.beamed ? root.beam-y : root.spot-y) * 63)) * 1px : 0px;
+    backdrop-blur: P.liquid ? (((root.number * 64 + round(root.lit * 63)) * 64 + round(root.spot-x * 63)) * 64 + round(root.spot-y * 63)) * 1px : 0px;
     drop-shadow-blur: root.solid ? root.lift : 0px;
     drop-shadow-offset-y: root.lift * 0.3;
     drop-shadow-color: !root.solid ? transparent : root.kind == GlassKind.tinted ? P.accent.with-alpha(25%) : P.shade;
 }
 
-// 透明的镜片：选中的标记滑着的时候、滑块按着的时候鼓起来的那一片
+// 透明的镜片：选中的标记滑着的时候、滑块按着的时候提起来的那一片
 export component Lens inherits Glass {
-    // 鼓起来多少；0 就没有。会冲过 1 一点再回来
+    // 提起来多少；0 就没有。会冲过 1 一点再回来
     in property <float> swell;
     // 本来是什么：0 选中的标记，1 滑块，2 开关的圆点
     in property <int> was;
-    // 还盖着几分本来的白色
-    in property <float> cover;
     kind: lens;
     lights: false;
     glow: max(0, root.swell);
-    own: root.was * 2 + max(0, min(1, root.cover));
-    opacity: root.was == 0 ? max(0, min(1, root.swell * 2)) : 1;
+    own: root.was;
+    opacity: root.was == 0 ? max(0, min(1, root.swell * 4)) : 1;
     visible: P.liquid && P.bends && root.swell > 0.01;
+}
+
+// 一滴跑起来拉长，停下来压扁：看的是快慢怎样变，不是多快
+export component Flex inherits Rectangle {
+    // 正走得多快，每秒多少；提起来多少
+    in property <float> rate;
+    in property <float> lift;
+    width: 0px;
+    height: 0px;
+    chase := Spring { to: abs(root.rate); speed: 10; damp: 0.5; }
+    property <float> e: exp(max(-4, min(4, chase.rate / 1200)));
+    // 顺着走的方向是几倍，横着的除以它
+    out property <float> long: 1 + 0.159 * (root.e - 1) / (root.e + 1) * (0.2 + 0.8 * max(0, min(1, root.lift)));
+    // 边上的光歪过去多少
+    out property <float> bend: max(-0.35, min(0.35, root.rate / 1800));
 }
 
 // 浮在上面的一块：菜单、提示、查找框
@@ -473,67 +485,49 @@ export component Float inherits Glass {
     border-radius: min(P.r-board, self.height / 2);
 }
 
-// 一滴玻璃，当按钮用：指着涨一点，横竖不同时停，晃一下；按下去再涨一点，光从那里照进来；按住
-// 往外拖，跟着走一点、拉长、变细，放手弹回去。外框不动，动的是里面
+// 一滴玻璃，当按钮用：按下去涨一点，光从那里照进来；按住往外拖，跟着走一点、拉长、变细，放手弹
+// 回去。外框不动，动的是里面。指着不动
 export component Drop inherits Rectangle {
     in property <GlassKind> kind;
     in property <bool> over;
     in property <length> lift: 10px;
     in property <int> deep;
-    // 正指着
-    in property <bool> hover;
     in property <bool> lights: true;
     in property <length> radius: min(self.width, self.height) / 2;
     // 出来多少，0 是没有；写成外面一层的 `opacity`，玻璃就看不到底下了
     in property <float> shown: 1;
-    property <length> long: max(1px, max(root.width, root.height));
-    property <float> most: min(0.08, 12px / root.long);
-    // 玻璃四面涨出去多少，里面的字不跟着
-    property <length> puff: 0.16 * min(root.width, root.height);
-    in-x := Spring { to: root.hover || pane.held ? 1 : 0; speed: 17; damp: 0.42; }
-    in-y := Spring { to: root.hover || pane.held ? 1 : 0; speed: 12; damp: 0.34; }
-    down := Spring { to: pane.held ? 1 : root.hover ? 0.5 : 0; }
-    // 小的从按下的地方算起，大的拖出了边才算
-    property <bool> small: root.long <= 72px;
-    property <length> reach: root.small ? 4px + root.long * 0.15 : min(10px, 3px + root.long * 0.04);
-    pure function band(by: length) -> float { sign(by / 1px) * root.reach / 1px * (1 - 1 / (abs(by / root.reach) * 0.55 + 1)) }
-    pure function beyond(at: length, from: length, size: length) -> length { at - max(from, min(from + size, at)) }
-    pull-x := Spring {
-        to: !pane.held ? 0 : root.band(root.small ? Press.now-x - Press.x : root.beyond(Press.now-x, root.absolute-position.x, root.width));
-        speed: pane.held ? 6.283 / (0.18 + root.long / 2000px) : 12.57;
-        damp: pane.held ? 1 : 0.58;
+    // 拖得再远也只跟这么多
+    property <float> most: max(8, min(18, root.height / 1px * 0.42));
+    pure function band(by: length) -> float { sign(by / 1px) * root.most * (1 - 1 / (abs(by / 1px) * 0.55 / root.most + 1)) }
+    property <bool> inside: Press.now-x >= root.absolute-position.x && Press.now-x <= root.absolute-position.x + root.width
+        && Press.now-y >= root.absolute-position.y && Press.now-y <= root.absolute-position.y + root.height;
+    push := Spring { to: !pane.pressed ? 0 : root.inside ? 1 : 0.55; speed: pane.pressed ? 26.18 : 15.71; damp: pane.pressed ? 0.78 : 0.8; }
+    pull-x := Spring { to: pane.held ? root.band(Press.now-x - Press.x) : 0; speed: pane.held ? 39.27 : 14.96; damp: 0.62; }
+    pull-y := Spring { to: pane.held ? root.band(Press.now-y - Press.y) : 0; speed: pane.held ? 39.27 : 14.96; damp: 0.62; }
+    // 四面一共涨这么多，和多宽没有关系，宽的才不会鼓得太大
+    property <length> grow: min(root.height * 0.16, 7px) * push.now;
+    pane := Glass {
+        width: max(4px, root.width + root.grow + (abs(pull-x.now) * 0.55 - abs(pull-y.now) * 0.22) * 1px);
+        height: max(4px, root.height + root.grow + (abs(pull-y.now) * 0.55 - abs(pull-x.now) * 0.22) * 1px);
+        x: (root.width - self.width) / 2 + pull-x.now * 0.5px;
+        y: (root.height - self.height) / 2 + pull-y.now * 0.5px;
+        kind: root.kind;
+        over: root.over;
+        lift: root.lift;
+        deep: root.deep;
+        lights: root.lights;
+        bend: pull-x.now * 0.018;
+        border-radius: max(0px, root.radius + (self.height - root.height) / 2);
+        opacity: root.shown;
     }
-    pull-y := Spring {
-        to: !pane.held ? 0 : root.band(root.small ? Press.now-y - Press.y : root.beyond(Press.now-y, root.absolute-position.y, root.height));
-        speed: pull-x.speed;
-        damp: pull-x.damp;
-    }
-    property <float> long-x: min(root.small ? 0.2 : 0.12, abs(pull-x.now) * 0.5px / max(1px, root.width) + abs(pull-x.rate) * 0.00007);
-    property <float> long-y: min(root.small ? 0.2 : 0.12, abs(pull-y.now) * 0.5px / max(1px, root.height) + abs(pull-y.rate) * 0.00007);
     Rectangle {
-        x: pull-x.now * 1px;
-        y: pull-y.now * 1px;
+        x: pull-x.now * 0.5px;
+        y: pull-y.now * 0.5px;
         width: root.width;
         height: root.height;
-        transform-scale-x: (1 + root.most * down.now) * (1 + root.long-x) / sqrt(1 + root.long-y);
-        transform-scale-y: (1 + root.most * down.now) * (1 + root.long-y) / sqrt(1 + root.long-x);
-        pane := Glass {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            width: max(1px, root.width + root.puff * in-x.now);
-            height: max(1px, root.height + root.puff * in-y.now);
-            kind: root.kind;
-            over: root.over;
-            lift: root.lift;
-            deep: root.deep;
-            lights: root.lights;
-            border-radius: root.radius + root.puff * in-y.now / 2;
-            opacity: root.shown;
-        }
-        Rectangle {
-            opacity: root.shown;
-            @children
-        }
+        transform-scale: 1 + max(0px, root.grow) * 0.45 / max(1px, root.height, root.width * 0.45);
+        opacity: root.shown;
+        @children
     }
 }
 
@@ -546,6 +540,8 @@ export component Pane inherits Rectangle {
     in property <bool> lights: true;
     in property <length> lift: 28px;
     in property <length> radius: min(P.r-board, self.height / 2);
+    // 上面的字比玻璃晚一点出来，早一点走，还没成形的时候是模糊的
+    out property <float> words: P.smooth(0.35, 1, root.shown);
     visible: root.shown > 0;
     Glass {
         width: 100%;
@@ -559,8 +555,18 @@ export component Pane inherits Rectangle {
         opacity: root.shown;
     }
     Rectangle {
-        opacity: root.shown;
+        opacity: root.words;
         @children
+    }
+    if P.liquid && root.words > 0.004 && root.words < 0.98: Glass {
+        kind: veil;
+        width: 100%;
+        height: 100%;
+        lights: false;
+        border-radius: root.radius;
+        // 只糊还没成形的字，不糊后面的内容
+        opacity: min(1, root.words * 6);
+        own: 10 * (1 - root.words);
     }
 }
 
@@ -570,7 +576,6 @@ export component Group inherits Drop {
     in property <length> spacing: 0px;
     height: 32px;
     width: row.preferred-width;
-    hover: gap.has-hover;
     // 点在空隙里不算点到底下
     gap := TouchArea {
         row := HorizontalLayout {
@@ -722,9 +727,9 @@ export component Hint inherits Pane {
     property <length> want: root.anchor-w / 2 - self.width / 2;
     x: max(8px - root.anchor-x, min(P.window-width - root.anchor-x - self.width - 8px, root.want));
     // 从按钮那边弹出来
-    out-of := Spring { to: root.ready ? 1 : 0; speed: root.ready ? 16 : 24; damp: root.ready ? 0.6 : 1; }
-    property <length> off: 6px * (1 - out-of.now);
-    transform-scale: 0.86 + 0.14 * out-of.now;
+    out-of := Spring { to: root.ready ? 1 : 0; speed: root.ready ? 16.53 : 22.44; damp: root.ready ? 0.86 : 1; }
+    property <length> off: 5px * (1 - out-of.now);
+    transform-scale: 0.9 + 0.1 * out-of.now;
     transform-origin: { x: self.width / 2, y: root.below ? 0px : self.height };
     lights: false;
     y: root.below ? root.anchor-h + 8px - root.off : -self.height - 8px + root.off;
@@ -734,7 +739,7 @@ export component Hint inherits Pane {
     radius: self.height < 48px ? self.height / 2 : P.r-card;
     lift: 16px;
     shown: root.ready ? 1 : 0;
-    animate shown { duration: P.quick; }
+    animate shown { duration: P.still ? 0ms : 160ms; easing: ease-out; }
     // 已经按了，就不用再说它是做什么的，移开以后才重新算
     property <bool> used;
     property <int> turn: Press.turn;
@@ -847,10 +852,10 @@ export component IconButton inherits Rectangle {
     }
     changed on => { if (root.on && !root.menu) { root.born(); } }
     stop := Stop { on: root.enabled; menu: root.menu; sheet: root.sheet; over: root.over; round: root.round; uses(t) => { root.uses(t) } press => { root.go(); } }
-    property <color> shade: !root.enabled ? P.ink3.with-alpha(50%) : root.lit ? P.accent : root.over ? P.ink-over : P.ink;
+    property <color> shade: !root.enabled ? P.ink3.transparentize(50%) : root.lit ? P.accent : root.over ? P.ink-over : P.ink;
     property <bool> lively: root.enabled && ta.has-hover;
-    near := Spring { to: root.lively ? 1 : 0; speed: 17; damp: 0.42; }
-    push := Spring { to: root.enabled && ta.pressed ? 1 : 0; }
+    near := Spring { to: root.lively ? 1 : 0; speed: 16.53; damp: 0.68; }
+    push := Spring { to: root.enabled && ta.pressed ? 1 : 0; speed: ta.pressed ? 26.18 : 15.71; damp: ta.pressed ? 0.78 : 0.8; }
     // 指着时底下鼓起来的一块
     Rectangle {
         width: parent.width - 2 * root.inset;
@@ -976,14 +981,38 @@ export component Slider inherits Rectangle {
     callback hovered(float);
     callback dragged(float);
     callback released(float);
-    property <float> at: max(0, min(1, ta.mouse-x / max(1px, root.width)));
-    // 按着的时候，滑块鼓成一片镜子，追着手走；走得快就拉长
-    press := Spring { to: ta.pressed ? 1 : 0; }
-    chase := Spring { to: ta.pressed ? root.at * root.width / 1px : root.value * root.width / 1px; speed: 30; damp: 1; }
-    property <bool> rides: ta.pressed || press.now > 0.02;
-    property <float> shown: root.rides ? max(0, min(1, chase.now * 1px / max(1px, root.width))) : root.value;
+    // 滑块一直在这一条里面：中间最左到 `lead`，最右到右边差 `lead`
+    property <length> lead: 14px;
+    property <length> run: max(1px, root.width - 2 * root.lead);
+    property <float> at: max(0, min(1, (ta.mouse-x - root.lead) / root.run));
+    // 按着的时候，滑块提起来变成一片镜子，追着手走；拖过了头，跟着出去一点
+    property <float> goal: (root.lead + (ta.pressed ? root.at : root.value) * root.run) / 1px;
+    property <length> beyond: !ta.pressed ? 0px : ta.mouse-x - max(root.lead, min(root.width - root.lead, ta.mouse-x));
+    property <float> over-by: sign(root.beyond / 1px) * 8 * (1 - 1 / (abs(root.beyond / 1px) * 0.55 / 8 + 1));
+    property <bool> landing;
+    changed goal => { if (ta.pressed) { root.landing = true; } }
+    property <float> gap: abs(chase.now - root.goal);
+    property <bool> up: ta.pressed || (root.landing && root.gap > 5);
+    changed up => { if (!root.up) { root.landing = false; } }
+    press := Spring { to: root.up ? 1 : 0; speed: root.up ? 23.27 : 17.45; damp: root.up ? 0.72 : 0.76; }
+    // 手底下跟得紧，点在远处的，追过去松一些
+    chase := Spring {
+        to: root.rides ? root.goal + root.over-by : root.rest;
+        speed: ta.pressed ? 6.283 / (0.085 + 0.16 * P.smooth(0.4, 1.6, root.gap / 43)) : 20.94;
+        damp: ta.pressed ? 0.92 : 0.82;
+    }
+    property <bool> rides: root.up || press.now > 0.01;
+    // 平时跟着数走，不用弹簧，不然放着片子就一直在动
+    property <float> rest;
+    changed rides => {
+        if (!root.rides) {
+            root.rest = root.goal;
+            chase.put(root.goal);
+        }
+    }
+    property <length> middle: root.rides ? chase.now * 1px : root.lead + root.value * root.run;
     property <float> held: P.liquid && P.bends ? max(0, press.now) : 0;
-    property <float> rush: root.rides ? min(0.1, abs(chase.rate) * 0.00008) : 0;
+    flex := Flex { rate: root.rides ? chase.rate : 0; lift: press.now; }
     accessible-role: slider;
     accessible-label: root.label;
     accessible-value: root.said == "" ? round(root.value * 100) : root.runs && stop.has-focus ? root.told : root.said;
@@ -1012,19 +1041,21 @@ export component Slider inherits Rectangle {
         }
     }
     Rectangle {
-        height: 6px;
-        border-radius: 3px;
+        x: 5px;
+        width: root.width - 10px;
+        height: 5px;
+        border-radius: 2.5px;
         background: root.over ? #ffffff38 : P.track;
         Rectangle {
             x: 0;
-            width: parent.width * root.shown;
+            width: max(0px, min(parent.width, root.middle - parent.x));
             border-radius: parent.border-radius;
             background: root.fill;
         }
     }
     if root.from >= 0: Rectangle {
-        x: root.width * root.from - 1px;
-        width: root.to >= 0 ? root.width * (root.to - root.from) + 2px : 2px;
+        x: root.lead + root.run * root.from - 1px;
+        width: root.to >= 0 ? root.run * (root.to - root.from) + 2px : 2px;
         height: 14px;
         border-radius: 3px;
         border-width: 2px;
@@ -1032,24 +1063,24 @@ export component Slider inherits Rectangle {
     }
     // 平时是一颗白的药丸
     Rectangle {
-        x: root.width * root.shown - self.width / 2;
+        x: root.middle - self.width / 2;
         width: 28px;
-        height: 15px;
-        border-radius: 7.5px;
+        height: 18px;
+        border-radius: self.height / 2;
         visible: root.enabled && root.held <= 0.01;
         background: #ffffff;
-        drop-shadow-blur: 5px;
-        drop-shadow-offset-y: 1px;
-        drop-shadow-color: #00000048;
+        drop-shadow-blur: 7px;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-color: #0000003c;
     }
     Lens {
         was: 1;
-        x: root.width * root.shown - self.width / 2;
-        width: (28px + 24px * root.held) * (1 + root.rush);
-        height: (15px + 11.5px * root.held) / (1 + root.rush);
+        x: root.middle - self.width / 2;
+        width: (28px + 15.5px * root.held) * flex.long;
+        height: (18px + 9.8px * root.held) / flex.long;
         over: root.over;
         swell: root.held;
-        cover: 1 - root.held * 1.3;
+        bend: flex.bend;
     }
     if ta.has-hover && root.hover-text != "": tip := Float {
         // 正拖着的时候，画面本身就是
@@ -1057,7 +1088,7 @@ export component Slider inherits Rectangle {
         property <length> peek-h: self.peeks ? min(124px, 190px * root.peek.height / root.peek.width) : 0px;
         property <length> peek-w: self.peeks ? self.peek-h * root.peek.width / root.peek.height : 0px;
         x: max(0px, min(root.width - self.width, ta.mouse-x - self.width / 2));
-        y: root.height / 2 - self.height - root.rise - 6px * min(1, root.held);
+        y: root.height / 2 - self.height - root.rise - 5px * min(1, root.held);
         width: max(t.preferred-width + 16px, self.peek-w + 8px);
         height: 26px + (self.peeks ? self.peek-h + 4px : 0px);
         border-radius: tip.peeks ? P.r-card : self.height / 2;
@@ -1084,7 +1115,11 @@ export component Slider inherits Rectangle {
         moved => { root.dragged(root.at); }
         pointer-event(e) => {
             if (e.kind == PointerEventKind.move) { root.hovered(root.at); }
-            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.dragged(root.at); }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                // 从此刻在的地方出发
+                if (press.now <= 0.01) { chase.put((root.lead + root.value * root.run) / 1px); }
+                root.dragged(root.at);
+            }
             if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) { root.released(root.at); }
         }
     }
@@ -1138,7 +1173,6 @@ export component MainButton inherits Drop {
     width: root.slim ? 40px : row.preferred-width;
     height: 32px;
     kind: tinted;
-    hover: ta.has-hover;
     accessible-role: button;
     accessible-label: root.text;
     accessible-description: root.tip + (root.keys == "" ? "" : " " + Keys.now(root.keys, Keys.turn));
@@ -1163,75 +1197,56 @@ export component MainButton inherits Drop {
     }
 }
 
-// 几选一里选中的那一块。换一个就鼓成一片镜子滑过去，浮在字上面（`SlotLens`），把字放大、折弯，
-// 到了再落下来；在别的一个上按住，那里就自己长出一片来；也能按着拖着走，松手落到最近的一个。
-// 要待在哪儿由 `to-x`、`to-w` 说
+// 几选一里选中的那一块。换一个就提起来变成一片镜子滑过去，浮在字上面（`SlotLens`），从边上看过去
+// 字是弯的，快到了再落下来；也能按着拖着走，松手落到最近的一个。要待在哪儿由 `to-x`、`to-w` 说
 export component Slot inherits Rectangle {
     in property <length> to-x;
     in property <length> to-w;
-    // 正按着；正拖着
+    // 正按着
     in property <bool> held;
-    in property <bool> dragged;
-    in property <length> tall: 28px;
+    in property <length> tall: 30px;
     property <bool> landing;
     changed held => { if (root.held) { root.landing = true; } }
-    changed to-x => { if (abs(at.now * 1px - root.to-x) > 8px) { root.landing = true; } }
-    property <bool> up: root.held || (root.landing && abs(at.now * 1px - root.to-x) > 8px);
-    changed up => { if (!root.up) { root.landing = false; root.gleams = true; gleam-end.running = true; } }
-    at := Spring { to: root.to-x / 1px; speed: root.dragged ? 40 : 14; damp: root.dragged ? 1 : 0.75; }
-    wide := Spring { to: root.to-w / 1px; speed: 25; damp: 1; }
-    rise := Spring { to: root.up ? 1 : 0; speed: root.up ? 25 : 16; damp: root.up ? 1 : 0.8; }
-    // 长出来多少；原来的那一块留在原处淡掉
-    size := Spring { to: 1; }
-    ghost := Spring { to: 0; speed: 14; damp: 1; }
-    out property <float> ghost-k: max(0, min(1, ghost.now));
-    out property <length> ghost-x;
-    out property <length> ghost-w;
-    // 落下的时候亮一下
-    property <bool> gleams;
-    gleam-end := Timer { interval: 50ms; running: false; triggered => { self.running = false; root.gleams = false; } }
-    gleam := Spring { to: root.gleams ? 1 : 0; speed: root.gleams ? 90 : 11; damp: 1; }
-    out property <float> flash: root.up ? 0.05 * max(0, min(1, rise.now)) : 0.05 + 0.12 * gleam.now;
+    changed to-x => {
+        if (!root.landing && abs(at.now * 1px - root.to-x) > root.to-w * 0.18) {
+            root.landing = true;
+            // 点一下就换的，路太短，先跳起来一点
+            if (rise.now < 0.3) { rise.enter(0.31); }
+        }
+    }
+    property <bool> up: root.held || (root.landing && abs(at.now * 1px - root.to-x) > root.to-w * 0.18);
+    changed up => { if (!root.up) { root.landing = false; } }
+    at := Spring { to: root.to-x / 1px; speed: root.held ? 48.33 : 17.45; damp: root.held ? 0.9 : 0.8; }
+    wide := Spring { to: root.to-w / 1px; speed: 16.53; damp: 0.86; }
+    rise := Spring { to: root.up ? 1 : 0; speed: root.up ? 23.27 : 17.45; damp: root.up ? 0.72 : 0.76; }
+    flex := Flex { rate: at.rate; lift: rise.now; }
     out property <float> swell: P.liquid && P.bends ? max(0, rise.now) : 0;
-    out property <float> bud: max(0.05, size.now);
-    // 走得快就拉长、变细
-    out property <float> rush: min(0.12, abs(at.rate) * 0.00014);
+    out property <float> long: flex.long;
+    out property <float> bend: flex.bend;
     // 直接放好，不滑：刚出来、改了大小
     public function settle() {
         at.put(root.to-x / 1px);
         wide.put(root.to-w / 1px);
     }
-    // 在这里长出一片来
-    public function grow-at(x: length, w: length) {
-        root.ghost-x = at.now * 1px;
-        root.ghost-w = wide.now * 1px;
-        ghost.enter(1);
-        at.put(x / 1px);
-        wide.put(w / 1px);
-        rise.put(1);
-        size.enter(0.1);
-    }
     x: at.now * 1px;
     width: max(0px, wide.now * 1px);
-    y: 2px;
+    y: 1px;
     height: root.tall;
     border-radius: self.height / 2;
-    opacity: 1 - max(0, min(1, root.swell * 1.5));
+    opacity: 1 - max(0, min(1, root.swell));
     background: P.slot;
 }
 
 export component SlotLens inherits Lens {
     in property <length> slot-x;
     in property <length> slot-w;
-    in property <length> slot-y: 2px;
-    in property <length> slot-h: 28px;
-    in property <float> rush;
-    in property <float> bud: 1;
-    width: root.slot-w * (1 + 0.12 * root.swell) * (1 + root.rush) * root.bud;
-    height: root.slot-h * (1 + 0.35 * root.swell) / (1 + root.rush) * root.bud;
+    in property <length> slot-y: 1px;
+    in property <length> slot-h: 30px;
+    in property <float> long: 1;
+    width: (root.slot-w + (0.07 * root.slot-w + 2.6px) * root.swell) * root.long;
+    height: (root.slot-h + (0.34 * root.slot-h + 1.6px) * root.swell) / root.long;
     x: root.slot-x + (root.slot-w - self.width) / 2;
     y: root.slot-y + (root.slot-h - self.height) / 2;
-    beam-reach: self.height * 1.65;
 }
 
 // 几选一，并排
@@ -1251,64 +1266,46 @@ export component Segments inherits Rectangle {
     callback picked(int);
     property <length> slot-x;
     property <length> slot-w;
-    // 按着的时候：在哪一个上面，从哪儿按起，现在到了哪儿
+    // 第一个和最后一个的中点
+    property <length> first;
+    property <length> last;
+    // 按着的时候：在哪一个上面，按的地方离那一块的中间多远，现在到了哪儿，拖没拖
     property <bool> held;
     property <int> aim;
     property <length> grip;
     property <length> hand;
-    property <length> grip-mid;
-    property <length> grip-w;
-    border-width: 1px;
-    border-color: P.line;
-    property <bool> dragged: root.held && abs(root.hand - root.grip) > 3px;
-    changed dragged => { if (root.dragged) { root.waits = false; } }
-    // 按在别的一个上：点一下是滑过去，按住了是在那里长出来，等一等才知道
-    property <bool> waits;
-    still := Timer {
-        interval: 100ms;
-        running: false;
-        triggered => {
-            self.running = false;
-            if (root.held && root.waits) {
-                slot.grow-at(root.grip-mid - root.grip-w / 2, root.grip-w);
-                root.waits = false;
-            }
-        }
-    }
+    property <length> began;
+    property <bool> moved;
+    property <length> want: root.hand - root.grip;
+    property <length> past: root.want - max(root.first, min(root.last, root.want));
+    property <float> over-by: sign(root.past / 1px) * 8 * (1 - 1 / (abs(root.past / 1px) * 0.55 / 8 + 1));
     height: 32px;
     border-radius: 16px;
     background: P.slots;
     accessible-role: radio-group;
     accessible-label: root.label;
     accessible-description: root.note;
-    Rectangle {
-        x: slot.ghost-x;
-        y: 2px;
-        width: slot.ghost-w;
-        height: 28px;
-        border-radius: 14px;
-        background: P.slot;
-        opacity: slot.ghost-k;
-        visible: self.opacity > 0.01;
-    }
     slot := Slot {
-        to-x: root.dragged ? max(2px, min(root.width - root.slot-w - 2px, root.grip-mid + root.hand - root.grip - root.slot-w / 2)) : root.slot-x;
+        to-x: root.held ? root.want - root.past + root.over-by * 1px - root.slot-w / 2 : root.slot-x;
         to-w: root.slot-w;
-        held: root.held && !root.waits;
-        dragged: root.dragged;
+        held: root.held;
     }
     HorizontalLayout {
-        padding: 2px;
+        padding: 1px;
         for n[i] in root.names: seg := Rectangle {
-            property <bool> here: i == (root.held && !root.waits ? root.aim : root.at);
-            property <bool> under: root.held && root.hand >= self.x && root.hand < self.x + self.width;
+            property <bool> here: i == (root.held ? root.aim : root.at);
+            property <length> mid: self.x + self.width / 2;
+            // 那一块到了这儿就是在它上面
+            property <bool> under: root.held && root.want >= self.x && root.want < self.x + self.width;
             function put() {
+                if (i == 0) { root.first = self.mid; }
+                if (i == root.names.length - 1) { root.last = self.mid; }
                 if (self.here) {
                     root.slot-x = self.x;
                     root.slot-w = self.width;
                 }
             }
-            function fit() { if (self.here) { self.put(); slot.settle(); } }
+            function fit() { self.put(); if (self.here) { slot.settle(); } }
             init => { self.fit(); }
             changed under => { if (self.under) { root.aim = i; } }
             changed here => { self.put(); }
@@ -1316,7 +1313,7 @@ export component Segments inherits Rectangle {
             changed width => { self.fit(); }
             horizontal-stretch: root.snug ? 0 : 1;
             min-width: root.snug ? 0px : 48px;
-            border-radius: 14px;
+            border-radius: 15px;
             background: i != root.at && seg-ta.has-hover && !root.held ? P.hover : transparent;
             animate background { duration: P.quick; easing: ease-out; }
             accessible-role: radio-button;
@@ -1326,35 +1323,41 @@ export component Segments inherits Rectangle {
             accessible-item-index: i;
             accessible-item-count: root.names.length;
             accessible-action-default => { root.picked(i); }
-            Stop { round: 14px; menu: root.menu; press => { root.picked(i); } }
+            Stop { round: 15px; menu: root.menu; press => { root.picked(i); } }
             Here { here: root.here && i == root.at; landed => { root.landed(); } }
             HorizontalLayout {
                 padding-left: root.snug ? 12px : 8px;
                 padding-right: self.padding-left;
-                Label { text: n; font-size: 12px; horizontal-alignment: center; overflow: root.snug ? clip : elide; color: seg.here ? P.ink : P.ink2; }
+                Label {
+                    // 在镜片底下的大一点
+                    transform-scale: 1 + 0.15 * min(1, slot.swell) * max(0, 1 - abs((slot.x + slot.width / 2 - seg.mid) / max(1px, seg.width)));
+                    text: n; font-size: 12px; horizontal-alignment: center; overflow: root.snug ? clip : elide; color: seg.here ? P.ink : P.ink2; }
             }
             seg-ta := TouchArea {
                 pointer-event(e) => {
-                    if (e.kind == PointerEventKind.move && root.held) { root.hand = seg.x + self.mouse-x; }
+                    if (e.kind == PointerEventKind.move && root.held) {
+                        root.hand = seg.x + self.mouse-x;
+                        if (abs(root.hand - root.began) > 4px) { root.moved = true; }
+                    }
                     if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
-                        root.grip = seg.x + self.mouse-x;
-                        root.hand = root.grip;
-                        root.grip-mid = seg.x + seg.width / 2;
-                        root.grip-w = seg.width;
+                        root.hand = seg.x + self.mouse-x;
+                        root.began = root.hand;
+                        // 按在选中的那块中间附近，抓着的就是那儿；别处按下去，它的中间赶过来
+                        let off = root.hand - slot.x - slot.width / 2;
+                        root.grip = abs(off) < 20px ? off : 0px;
                         root.aim = i;
-                        root.waits = i != root.at;
+                        root.moved = false;
                         root.held = true;
-                        if (root.waits) { still.running = true; still.restart(); }
                     }
                     if (root.held && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel)) {
                         root.held = false;
-                        if (e.kind == PointerEventKind.up) { root.picked(root.aim); }
+                        if (e.kind == PointerEventKind.up) { root.picked(root.moved ? root.aim : i); }
                     }
                 }
             }
         }
     }
-    SlotLens { slot-x: slot.x; slot-w: slot.width; swell: slot.swell; rush: slot.rush; bud: slot.bud; beam: slot.flash; }
+    SlotLens { slot-x: slot.x; slot-w: slot.width; swell: slot.swell; long: slot.long; bend: slot.bend; }
 }
 
 // 竖着或横着的滚动条：`value` 是走了多少，`portion` 是露出多少
@@ -1389,7 +1392,7 @@ export component Scroller inherits Rectangle {
         width: root.flat ? root.knob : root.busy ? 8px : 4px;
         height: root.flat ? (root.busy ? 8px : 4px) : root.knob;
         border-radius: 4px;
-        background: ta.pressed ? P.ink3 : root.busy ? P.ink3.with-alpha(80%) : P.track;
+        background: ta.pressed ? P.ink3 : root.busy ? P.ink3.transparentize(25%) : P.track;
         animate width, height, background { duration: P.quick; easing: ease-out; }
     }
     if ta.pressed && root.hint != "": Float {
@@ -1414,7 +1417,7 @@ export component Scroller inherits Rectangle {
     }
 }
 
-// 从按钮里长出来的一块，关上再缩回去。四条边各有各的弹簧：靠外的一边冲得最快，过了头再回来
+// 从按钮里长出来的一块：按钮上先缩出一滴，胖起来，再拉长；关上时鼓一下，整滴流回去
 export component Grown inherits Rectangle {
     // 正在关上
     in property <bool> going;
@@ -1424,59 +1427,58 @@ export component Grown inherits Rectangle {
     in property <length> seed-h: 32px;
     in property <length> seed-x;
     in property <length> seed-y;
-    // 从上一层菜单那一块变过来：一直是看得见的方的，不用从圆的长起
+    // 不是从按钮，是右键点出来的
+    in property <bool> pointed;
+    // 从上一层菜单那一块变过来，它在哪儿；关上时还是回按钮里去
     in property <bool> morphs;
-    pace := Spring { to: root.going ? 0 : 1; speed: root.going ? 23.3 : 10.5; damp: root.going ? 0.9 : 0.82; }
-    edge-y := Spring { to: pace.to; speed: root.going ? 23.3 : 22.9; damp: root.going ? 0.9 : 0.53; }
-    size-y := Spring { to: pace.to; speed: root.going ? 23.3 : 29.8; damp: root.going ? 0.9 : 1; }
-    edge-x := Spring { to: pace.to; speed: root.going ? 23.3 : 18.2; damp: root.going ? 0.9 : 0.72; }
-    size-x := Spring { to: pace.to; speed: root.going ? 23.3 : 17; damp: root.going ? 0.9 : 0.8; }
-    init => {
-        if (!root.going) {
-            pace.enter(0);
-            edge-y.enter(0);
-            size-y.enter(0);
-            edge-x.enter(0);
-            size-x.enter(0);
-            spread.enter(0);
-            if (!root.morphs) { flare.enter(1); }
-        }
+    in property <length> was-w;
+    in property <length> was-h;
+    in property <length> was-x;
+    in property <length> was-y;
+    // 从哪儿出发，走了几分之几
+    property <Blob> start;
+    property <float> t: 1;
+    property <bool> snap;
+    animate t { duration: root.snap ? 0ms : 1200ms; easing: linear; }
+    pure function at(going: bool, t: float) -> Blob {
+        let was = root.morphs && !going;
+        P.flow(root.start, (was ? root.was-x : root.seed-x) / 1px, (was ? root.was-y : root.seed-y) / 1px,
+            (was ? root.was-w : root.seed-w) / 1px, (was ? root.was-h : root.seed-h) / 1px,
+            root.width / 1px, root.height / 1px, was ? 2 : root.pointed ? 1 : 0, going, t * 1.2)
     }
-    // 一个方向上：从 `c0`、`d0` 长到 `c1`、`d1`（中点和大小），边走了 `e`，大小走了 `s`。
-    // 中点挪得越多，离按钮远的一边越是先走
-    pure function lean(c0: length, d0: length, c1: length, d1: length) -> float { min(1, 2 * abs((c1 - c0) / 1px) / max(1, abs((d1 - d0) / 1px))) }
-    pure function big(d0: length, d1: length, w: float, e: float, s: float) -> length { max(1px, d0 + (d1 - d0) * (e + (s - e) * w)) }
-    pure function mid(c0: length, d0: length, c1: length, d1: length, w: float, e: float, s: float) -> length {
-        c0 + (c1 - c0) * e + w * w * sign((c1 - c0) / 1px) * (d1 - d0) / 2 * (e - s)
+    function go(from: Blob) {
+        root.start = from;
+        root.snap = true;
+        root.t = P.still ? 1 : 0;
+        root.snap = false;
+        if (root.t < 1) { root.t = 1; }
     }
-    // 按下的那点光留在靠按钮的一头，一边铺开一边暗下去
-    flare := Spring { to: 0; speed: 5.5; damp: 1; }
-    spread := Spring { to: 1; speed: 5; damp: 1; }
-    property <float> far: max(0, min(1, pace.now));
-    // 从一颗按钮的样子变成一块板子
-    property <float> card: root.morphs ? 1 : max(0, min(1, root.far / 0.3));
-    property <float> lean-x: root.lean(root.seed-x, root.seed-w, root.width / 2, root.width);
-    property <float> lean-y: root.lean(root.seed-y, root.seed-h, root.height / 2, root.height);
+    init => { if (!root.going) { root.go({ w: 0 }); } }
+    // 半路又变了，从那时的样子和快慢接着走
+    changed going => { root.go(root.at(!root.going, root.t)); }
+    property <Blob> now: root.at(root.going, root.t);
+    property <float> k: max(0, min(1, root.now.grown));
+    property <bool> turns: root.morphs && !root.going;
+    property <bool> moving: root.t < 1 && (root.going || root.k < 0.998 || root.t < 0.25
+        || abs(root.now.w - root.width / 1px) > 0.3 || abs(root.now.h - root.height / 1px) > 0.3);
     pane := Float {
-        width: root.big(root.seed-w, root.width, root.lean-x, edge-x.now, size-x.now);
-        height: root.big(root.seed-h, root.height, root.lean-y, edge-y.now, size-y.now);
-        x: root.mid(root.seed-x, root.seed-w, root.width / 2, root.width, root.lean-x, edge-x.now, size-x.now) - self.width / 2;
-        y: root.mid(root.seed-y, root.seed-h, root.height / 2, root.height, root.lean-y, edge-y.now, size-y.now) - self.height / 2;
+        x: root.moving ? root.now.x * 1px : 0px;
+        y: root.moving ? root.now.y * 1px : 0px;
+        width: root.moving ? max(1px, root.now.w * 1px) : root.width;
+        height: root.moving ? max(1px, root.now.h * 1px) : root.height;
         deep: root.deep;
         // 路上是圆的，快到了才变成该有的圆角
-        border-radius: min(min(self.width, self.height) / 2, P.r-board + max(0px, min(self.width, self.height) / 2 - P.r-board) * (root.morphs ? 0 : 1 - max(0, min(1, (pace.now - 0.55) / 0.3))));
-        opacity: root.morphs ? 1 : max(0, min(1, pace.now * 12));
-        visible: root.morphs || pace.now > 0.004;
-        own: 1 - root.card;
-        beam: flare.now;
-        beam-reach: root.seed-h * (1.65 + 3 * spread.now);
-        beam-x: max(0, min(1, (root.seed-x - self.x) / self.width));
-        beam-y: max(0, min(1, (root.seed-y - self.y) / self.height));
+        property <length> half: min(self.width, self.height) / 2;
+        border-radius: min(self.half, P.r-board + max(0px, self.half - P.r-board) * (root.moving ? root.now.round : 0));
+        opacity: root.turns || (!root.moving && !root.going) ? 1 : root.pointed ? P.smooth(0, 0.4, root.k)
+            : root.going ? P.smooth(1, 8, root.now.home) : P.smooth(0, 0.12, root.k);
+        visible: self.opacity > 0.004;
+        // 从按钮的样子变成菜单的
+        own: root.moving ? 1 - P.smooth(0, 1, root.k) : 0;
     }
-    // 里面的字已经在该在的地方，比原来大一点，从模糊里显出来；玻璃还没长到的地方看不见
-    property <bool> moving: abs(pace.now - 1) > 0.002 || abs(size-x.now - 1) > 0.002 || abs(edge-y.now - 1) > 0.002;
-    property <float> clear: max(0, min(1, root.going ? (pace.now - 0.6) / 0.4 : (pace.now - 0.3) / 0.4));
-    property <float> zoom: 1 + 0.22 * pow(1 - max(0, min(1, (pace.now - 0.45) / 0.55)), 1.5);
+    // 里面的字已经差不多在该在的地方，从模糊里显出来；玻璃还没到的地方看不见
+    property <float> clear: !root.moving ? (root.going ? 0 : 1) : root.turns ? P.smooth(0.02, 0.2, root.t * 1.2) : P.smooth(0.3, 0.85, root.k);
+    property <float> fuzzy: !root.moving ? 0 : root.turns ? 1 - P.smooth(0.05, 0.25, root.t * 1.2) : P.smooth(0, 0.25, root.k) * (1 - P.smooth(0.3, 0.95, root.k));
     Rectangle {
         x: root.moving ? pane.x : 0px;
         y: root.moving ? pane.y : 0px;
@@ -1487,34 +1489,28 @@ export component Grown inherits Rectangle {
         opacity: root.clear;
         visible: self.opacity > 0;
         Rectangle {
-            x: -parent.x;
-            y: -parent.y;
+            x: root.moving ? (pane.x + pane.width / 2 - root.width / 2) * 0.2 - parent.x : 0px;
+            y: root.moving ? (pane.y + pane.height / 2 - root.height / 2) * 0.2 - parent.y : 0px;
             width: root.width;
             height: root.height;
-            transform-scale: root.moving ? root.zoom : 1;
-            transform-origin: { x: self.width / 2, y: root.seed-y < root.height / 2 ? 0px : self.height };
-            // 里面的先画成一张图再放大：图要放在放大的里面，放在外面时范围算小了，底下几行会被切掉
-            Rectangle {
-                width: 100%;
-                height: 100%;
-                cache-rendering-hint: root.moving;
-                // 点在空隙里不算点到外面
-                TouchArea { }
-                @children
-                // 正缩回去的，里面的不再点得到
-                if root.going: TouchArea { }
-            }
+            cache-rendering-hint: root.moving;
+            // 点在空隙里不算点到外面
+            TouchArea { }
+            @children
+            // 正缩回去的，里面的不再点得到
+            if root.going: TouchArea { }
         }
     }
-    if P.liquid && root.moving && root.clear > 0 && root.clear < 0.98: Glass {
+    if P.liquid && root.fuzzy > 0.05: Glass {
         kind: veil;
         lights: false;
-        x: pane.x;
-        y: pane.y;
-        width: pane.width;
-        height: pane.height;
-        border-radius: pane.border-top-left-radius;
-        own: 8 * (1 - root.clear);
+        x: pane.x + 1px;
+        y: pane.y + 1px;
+        width: max(1px, pane.width - 2px);
+        height: max(1px, pane.height - 2px);
+        border-radius: max(0px, pane.border-top-left-radius - 1px);
+        opacity: pane.opacity;
+        own: 10 * root.fuzzy;
     }
 }
 
@@ -1564,7 +1560,6 @@ export component Menu inherits Grown {
     accessible-id: "role:menu";
     accessible-label: root.label;
     property <bool> spot: root.point >= 0px;
-    property <bool> morph: Shape.morph && !root.going;
     function tell() {
         if (!root.going) {
             Shape.x = root.x;
@@ -1576,13 +1571,18 @@ export component Menu inherits Grown {
     property <length> sum: root.x + root.y * 3 + root.width * 7 + root.height * 11;
     changed sum => { root.tell(); }
     init => { root.tell(); }
-    morphs: root.morph;
+    morphs: Shape.morph;
+    was-w: Shape.was-w;
+    was-h: Shape.was-h;
+    was-x: Shape.was-x + Shape.was-w / 2 - root.x;
+    was-y: Shape.was-y + Shape.was-h / 2 - root.y;
+    pointed: root.spot;
     // 菜单对着的正是刚点的那一颗
     property <bool> ours: !root.spot && abs(Shape.ctl-x + Shape.ctl-w / 2 - root.middle) < 2px;
-    seed-w: root.morph ? Shape.was-w : root.spot ? 20px : root.ours ? Shape.ctl-w : 36px;
-    seed-h: root.morph ? Shape.was-h : root.spot ? 20px : root.ours ? Shape.ctl-h : 32px;
-    seed-x: (root.morph ? Shape.was-x + Shape.was-w / 2 : root.spot ? root.point : root.middle) - root.x;
-    seed-y: root.morph ? Shape.was-y + Shape.was-h / 2 - root.y : root.spot ? root.point-y - root.y : root.ours ? Shape.ctl-y + Shape.ctl-h / 2 - root.y : root.from < 0px ? -22px : root.height + 22px;
+    seed-w: root.ours ? Shape.ctl-w : 36px;
+    seed-h: root.ours ? Shape.ctl-h : 32px;
+    seed-x: (root.spot ? root.point : root.middle) - root.x;
+    seed-y: root.spot ? root.point-y - root.y : root.ours ? Shape.ctl-y + Shape.ctl-h / 2 - root.y : root.from < 0px ? -22px : root.height + 22px;
 }
 
 export component MenuRow inherits Rectangle {

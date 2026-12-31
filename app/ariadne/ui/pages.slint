@@ -292,7 +292,7 @@ component LyricLine inherits Rectangle {
             font-family: root.line.more-font;
             font-size: 14px * Look.lyrics * root.scale;
             wrap: word-wrap;
-            color: root.current || !root.timed ? P.ink2 : P.ink2.with-alpha(50%);
+            color: root.current || !root.timed ? P.ink2 : P.ink2.transparentize(45%);
         }
     }
     ta := TouchArea {
@@ -534,7 +534,6 @@ export component Song inherits Rectangle {
                         width: 56px;
                         height: 56px;
                         kind: tinted;
-                        hover: big.has-hover && root.can-play;
                         accessible-role: button;
                         accessible-label: root.playing ? T.t("暂停") : T.t("播放");
                         accessible-enabled: root.can-play;
@@ -791,7 +790,6 @@ export component Unlock inherits Rise {
             width: max(76px, go-text.preferred-width + 32px);
             height: 36px;
             kind: tinted;
-            hover: ta.has-hover;
             shown: input.text == "" || Lock.busy ? 0.5 : 1;
             accessible-role: button;
             accessible-label: T.t("打开");
@@ -813,7 +811,6 @@ component Wide inherits Drop {
     width: max(128px, words.preferred-width + 40px);
     height: 38px;
     kind: root.main ? GlassKind.tinted : GlassKind.control;
-    hover: ta.has-hover;
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }

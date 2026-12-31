@@ -2,7 +2,7 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Keys, Icons, Icon, Label, Keycap, IconButton, Stepper, Here, Segments, Spring, Lens, Grown, Move } from "parts.slint";
+import { P, Keys, Icons, Icon, Label, Keycap, IconButton, Stepper, Here, Segments, Spring, Flex, Lens, Grown, Move } from "parts.slint";
 import { Look, Desk } from "types.slint";
 import { Kinds, Tile } from "kinds.slint";
 import { Caption, Captions } from "pages.slint";
@@ -107,8 +107,12 @@ component Switch inherits Rectangle {
     property <float> carried: max(0, min(1, (root.on ? 1 : 0) + (ta.mouse-x - ta.pressed-x) / 17px));
     property <bool> dragged: ta.pressed && abs(ta.mouse-x - ta.pressed-x) > 3px;
     property <bool> late;
-    at := Spring { to: root.dragged ? root.carried : root.on ? 1 : 0; speed: root.dragged ? 40 : 15; damp: root.dragged ? 1 : 0.7; }
-    push := Spring { to: ta.pressed || abs(at.now - at.to) > 0.08 ? 1 : 0; }
+    at := Spring { to: root.dragged ? root.carried : root.on ? 1 : 0; speed: root.dragged ? 48.33 : 20.94; damp: root.dragged ? 0.9 : 0.82; }
+    property <bool> up: ta.pressed || abs(at.now - at.to) > 0.31;
+    push := Spring { to: root.up ? 1 : 0; speed: root.up ? 23.27 : 17.45; damp: root.up ? 0.72 : 0.76; }
+    // 点一下就换的，路太短，先跳起来一点
+    changed on => { if (push.now < 0.3) { push.enter(0.31); } }
+    flex := Flex { rate: at.rate * 17; lift: push.now; }
     property <float> held: P.liquid && P.bends ? max(0, push.now) : 0;
     property <length> middle: 16.5px + 17px * at.now;
     Rectangle {
@@ -118,22 +122,19 @@ component Switch inherits Rectangle {
     }
     Rectangle {
         x: root.middle - self.width / 2;
-        width: 30px;
+        width: 29.5px;
         height: 19px;
         border-radius: self.height / 2;
         background: #ffffff;
         visible: root.held <= 0.01;
-        drop-shadow-blur: 3px;
-        drop-shadow-offset-y: 1px;
-        drop-shadow-color: #00000040;
     }
     Lens {
         was: 2;
         x: root.middle - self.width / 2;
-        width: 30px * (1 + 0.55 * root.held);
-        height: 19px * (1 + 0.55 * root.held);
+        width: (29.5px + 12px * root.held) * flex.long;
+        height: (19px + 8.8px * root.held) / flex.long;
         swell: root.held;
-        cover: 1 - root.held * 1.3;
+        bend: flex.bend;
     }
     ta := TouchArea {
         enabled: root.can;
@@ -163,8 +164,9 @@ component Push inherits Rectangle {
     border-radius: 16px;
     background: ta.pressed ? P.press : ta.has-hover || root.on ? P.press : P.hover;
     animate background { duration: P.quick; easing: ease-out; }
-    push := Spring { to: ta.pressed ? 1 : 0; }
-    transform-scale: 1 - 0.04 * push.now;
+    // 按下去四面涨出一点
+    push := Spring { to: ta.pressed ? 1 : 0; speed: ta.pressed ? 26.18 : 15.71; damp: ta.pressed ? 0.78 : 0.8; }
+    transform-scale: 1 + 5px / max(80px, self.width) * push.now;
     accessible-role: button;
     accessible-label: root.label == "" ? root.text : root.label;
     accessible-value: root.label == "" ? "" : root.text;
@@ -207,8 +209,8 @@ component Chips inherits Rectangle {
         border-radius: 16px;
         border-width: 1px;
         border-color: chip.on ? P.accent.with-alpha(50%) : P.line2;
-        push := Spring { to: ta.pressed ? 1 : 0; }
-        transform-scale: 1 - 0.05 * push.now;
+        push := Spring { to: ta.pressed ? 1 : 0; speed: ta.pressed ? 26.18 : 15.71; damp: ta.pressed ? 0.78 : 0.8; }
+        transform-scale: 1 + 5px / max(80px, self.width) * push.now;
         background: chip.on ? P.accent.with-alpha(ta.has-hover ? 22% : 14%) : ta.has-hover ? P.hover : transparent;
         animate background { duration: P.quick; easing: ease-out; }
         accessible-role: checkbox;
@@ -553,7 +555,7 @@ export component SettingsPage inherits Rectangle {
     property <bool> drop-going;
     property <bool> drop-up: root.dropped != "";
     changed drop-up => { root.drop-going = !root.drop-up && !P.still; }
-    Timer { interval: 240ms; running: root.drop-going; triggered => { root.drop-going = false; } }
+    Timer { interval: 480ms; running: root.drop-going; triggered => { root.drop-going = false; } }
     property <length> drop-top;
     property <length> drop-h;
     property <bool> tight: root.width < 820px;
@@ -636,10 +638,11 @@ export component SettingsPage inherits Rectangle {
         property <length> to: 62px + root.head + root.tab-aim * 38px;
         property <bool> up: root.tab-held >= 0 || (root.tab-landing && abs(at.now * 1px - self.to) > 8px);
         changed up => { if (!self.up) { root.tab-landing = false; } }
-        at := Spring { to: tab-slot.to / 1px; speed: 15.7; damp: 0.85; }
-        rise := Spring { to: tab-slot.up ? 1 : 0; speed: tab-slot.up ? 25 : 15.7; damp: 1; }
-        out property <float> swell: P.liquid && P.bends ? rise.now : 0;
-        out property <float> rush: min(0.12, abs(at.rate) * 0.00014);
+        at := Spring { to: tab-slot.to / 1px; speed: root.tab-held >= 0 ? 48.33 : 17.45; damp: root.tab-held >= 0 ? 0.9 : 0.8; }
+        rise := Spring { to: tab-slot.up ? 1 : 0; speed: tab-slot.up ? 23.27 : 17.45; damp: tab-slot.up ? 0.72 : 0.76; }
+        flex := Flex { rate: at.rate; lift: rise.now; }
+        out property <float> swell: P.liquid && P.bends ? max(0, rise.now) : 0;
+        out property <float> long: flex.long;
         visible: Options.query == "";
         x: 16px;
         y: at.now * 1px;
@@ -715,8 +718,8 @@ export component SettingsPage inherits Rectangle {
     // 走着的时候浮在字上面的镜子
     Lens {
         swell: Options.query == "" ? tab-slot.swell : 0;
-        width: (tab-slot.width + 10px * self.swell) / (1 + tab-slot.rush);
-        height: (tab-slot.height + 10px * self.swell) * (1 + tab-slot.rush);
+        width: (tab-slot.width + 10px * self.swell) / tab-slot.long;
+        height: (tab-slot.height + 10px * self.swell) * tab-slot.long;
         x: tab-slot.x + (tab-slot.width - self.width) / 2;
         y: tab-slot.y + (tab-slot.height - self.height) / 2;
         border-radius: P.r-card + 5px * self.swell;

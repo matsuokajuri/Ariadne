@@ -1,7 +1,11 @@
 //! 玻璃：控件、菜单和悬浮窗用的材质，把它底下的画面磨砂、弯折以后当作自己的底。
 //!
 //! 界面里 `backdrop-blur` 写的不是模糊多少，而是哪一种玻璃（`parts.slint` 的 `Glass`）；
-//! 画界面画到它时，渲染器把已经画好的交过来，这里取走那一块，画完放回去。算法在 `glass.wgsl`。
+//! 画界面画到它时，渲染器把已经画好的交过来，这里取走那一块，画完放回去。材质和算法是
+//! rust-glass 的，见 `glass/material.rs` 和 `glass/rust-glass.wgsl`；取画面在 `glass.wgsl`。
+
+pub mod flow;
+mod material;
 
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -11,13 +15,14 @@ use std::time::{Duration, Instant};
 use i_slint_renderer_femtovg::glass::{self, Pane};
 use slint::wgpu_30::wgpu;
 
-/// 小图是大图的几分之一：要折射的细一些；只磨砂的粗一倍，显卡要算的少得多，看不出差别。
-const FINER: u32 = 4;
-const COARSER: u32 = 8;
-/// 周围多远的颜色会映到边上来、按下的光漏出去多远，逻辑像素。
+use material::{LEVELS, Material, Now, Shape};
+
+/// 按下的光漏出去、影子落下去，最多管到多远，逻辑像素。
 const AROUND: f32 = 60.0;
-/// 磨砂的标准差，逻辑像素。都一样，几块才能一起磨。
-const FROST: f32 = 10.0;
+/// 挨着的两块按钮靠到一半以内就连起来，逻辑像素。
+const FUSE: f32 = 12.0;
+/// 一起画的几块最多几块，和 `glass.wgsl` 里的一样。
+const TOGETHER: usize = 8;
 /// 贴图按这个数的倍数开，拖动窗口边的时候不用一直重开。
 const STEP: u32 = 256;
 
@@ -100,29 +105,18 @@ pub fn uninstall() {
 /// 哪一种玻璃。
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Kind {
-    /// 按钮和工具：透明的，边上弯得深
+    /// 按钮和工具
     Control,
-    /// 菜单、提示、面板：上面有字，磨砂、染得浓一些
+    /// 菜单、提示、面板：上面有字，厚一些，磨得多
     Sheet,
-    /// 透明的镜片：滑块、选中的标记动着的时候
+    /// 镜片：滑块、选中的标记动着的时候
     Lens,
-    /// 染了强调色
+    /// 染了强调色的按钮
     Accent,
-    /// 设置：一整块，后面只剩颜色
+    /// 设置：最厚的一整块
     Dialog,
     /// 只把底下的磨砂：菜单里的字刚出来的时候
     Veil,
-}
-
-/// 镜片原来是什么，尺寸和弯折照它的来。
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Was {
-    /// 几选一里选中的那一块
-    Slot,
-    /// 进度条、音量的滑块
-    Thumb,
-    /// 开关的圆点
-    Knob,
 }
 
 /// `backdrop-blur` 和多出来的三个圆角里写的数拆开，见 `parts.slint` 的 `Glass`。
@@ -130,14 +124,16 @@ struct Told {
     kind: Kind,
     /// 不管主题，一律深色。
     over: bool,
-    /// 按着多少；镜片是鼓起来多少，会冲过头一点。
+    /// 按着多少；镜片是提起来多少，会冲过头一点。
     lit: f32,
-    /// 从哪儿亮起：横着、竖着各走了几分之几。
+    /// 按在哪儿：横着、竖着各走了几分之几。
     spot: [f32; 2],
-    /// 底下亮起来多少、多远（逻辑像素）。
-    glow: [f32; 2],
-    /// 各种玻璃自己的一个数：按钮是底下有多少字；菜单是还有几分像按钮；镜片是盖着几分本色，
-    /// 每多 2 换一种；只磨砂的是磨多少。
+    /// 按下的光多亮。
+    glow: f32,
+    /// 边上的光转过去多少，弧度。
+    bend: f32,
+    /// 各种玻璃自己的一个数：按钮是底下有多少字；菜单是还有几分像按钮；镜片是哪一种；只磨砂的是
+    /// 磨多少。
     own: f32,
 }
 
@@ -155,9 +151,11 @@ fn told(v: f32, more: [f32; 3]) -> Told {
     Told {
         kind,
         over: v >> 18 & 1 == 1,
-        lit: part(12) * if kind == Kind::Lens { 1.25 } else { 1.0 },
+        lit: part(12) * 1.25,
         spot: [part(6), part(0)],
-        glow: [more[0], more[1]],
+        glow: more[0],
+        // 圆角不能是负的，界面那边加了 1
+        bend: more[1] - 1.0,
         own: more[2],
     }
 }
@@ -166,316 +164,83 @@ fn told(v: f32, more: [f32; 3]) -> Told {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, bytemuck::Pod, bytemuck::Zeroable)]
 struct Uniforms {
-    place: [f32; 4],
-    radius: [f32; 4],
-    room: [f32; 4],
-    tint: [f32; 4],
+    size: [f32; 2],
+    tex_size: [f32; 2],
+    light: [f32; 2],
+    ppp: f32,
+    quality: f32,
     base: [f32; 4],
-    tone: [f32; 4],
-    frame: [f32; 4],
-    shade: [f32; 4],
-    optic: [f32; 4],
-    bend: [f32; 4],
-    light: [f32; 4],
-    cast: [f32; 4],
-    frost: [f32; 4],
-    press: [f32; 4],
-    glow: [f32; 4],
-    blur: [f32; 4],
     onto: [f32; 4],
-    less: [f32; 4],
-    whole: [f32; 4],
+    glass: material::Glass,
+    shapes: [Shape; TOGETHER],
 }
 
-/// 一块玻璃怎么画：给着色器的数、磨砂多少（逻辑像素，0 是不用磨）、影子和漏出来的光伸出去多远、
-/// 离边多远就只剩磨砂和染色了（没有这样一块的是 `None`）。
-struct Made {
-    u: Uniforms,
-    frost: f32,
-    reach: f32,
-    calm: Option<f32>,
-}
-
-/// 从 `a` 到 `b` 走了 `k`。
-fn mix<const N: usize>(a: [f32; N], b: [f32; N], k: f32) -> [f32; N] {
-    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k)
-}
-
-/// 一片玻璃的样子，长度以“单位”计：最窄的一边是 120 个单位。
-#[derive(Clone, Copy)]
-struct Face {
-    /// 斜面多宽、弯折的一圈多宽、最多弯多远
-    optic: [f32; 3],
-    /// 往里弯得多快、颜色分开几分之几、中间放大多少、染的颜色到了边上淡多少
-    bend: [f32; 4],
-    /// 光：边上一条、里面的暗、上面的反光、底下聚起来的
-    light: [f32; 4],
-    /// 影子：多浓、多软、往下多远
-    cast: [f32; 3],
-    /// 磨砂的占几分之几、饱和度、映多少周围的颜色
-    frost: [f32; 3],
-    tint: [f32; 4],
-    /// 板子的边：一条光、里面一片光、外面一圈暗线、周围的颜色映上来多少
-    frame: [f32; 4],
-    /// 板子的影子：往下多远、多软、多浓
-    shade: [f32; 3],
-}
-
-impl Face {
-    /// 透明的玻璃，按着 `p`。
-    fn clear(p: f32, tint: [f32; 4]) -> Face {
-        let [bevel, refract] = mix([50.4, 44.0], [62.0, 37.0], p);
-        Face {
-            optic: [bevel, bevel * 0.35, refract],
-            bend: [1.6, 0.042, 0.0, 0.0],
-            light: [0.55, 0.1, 0.3, 0.08],
-            cast: mix([0.066, 20.4, 11.0], [0.12, 34.0, 22.0], p),
-            frost: [0.0, 1.0, 1.0],
-            tint,
-            frame: [0.0; 4],
-            shade: [0.0, 1.0, 0.0],
-        }
-    }
-
-    /// 浮在上面的板子，`round` 是圆角有几个单位。
-    fn sheet(dark: bool, round: f32, tint: [f32; 4], shade: [f32; 3]) -> Face {
-        Face {
-            optic: [50.4f32.min(round * 1.2), 12.35, 44.0],
-            bend: [12.0, 0.042, 0.0, 0.0],
-            light: [0.0; 4],
-            cast: [0.0, 1.0, 0.0],
-            frost: [0.89, 1.5, 0.0],
-            tint,
-            frame: if dark {
-                [0.275, 0.0825, 0.7, 1.0]
-            } else {
-                [0.198, 0.099, 0.45, 1.0]
-            },
-            shade,
-        }
-    }
-
-    /// 镜片，鼓起来 `p`，盖着 `cover` 的本色。
-    fn lens(was: Was, p: f32, cover: f32) -> Face {
-        // 斜面多宽、弯多远：平着的时候和鼓起来的时候；放大多少；影子多软、往下多远
-        let (flat, full, large, soft, down) = match was {
-            Was::Slot => ([33.6, 5.4], [55.8, 33.3], 0.12, 30.6, 19.8),
-            Was::Thumb => ([28.6, 6.0], [62.0, 37.0], 0.0, 34.0, 22.0),
-            Was::Knob => ([21.4, 4.0], [40.8, 26.0], 0.0, 22.4, 14.5),
-        };
-        let [bevel, refract] = mix(flat, full, p);
-        let clear = 1.0 - cover;
-        Face {
-            optic: [bevel, bevel * 0.35, refract * (0.06 + 0.94 * p)],
-            bend: [1.6, 0.042 * p, large * p, 0.0],
-            light: [0.55, 0.1, 0.3, 0.08].map(|v| v * p),
-            cast: mix([0.066, soft * 0.6, down * 0.5], [0.12, soft, down], p)
-                .map(|v| v * clear.max(0.001)),
-            frost: [0.0, 1.0, 0.0],
-            tint: [1.0, 1.0, 1.0, cover],
-            frame: [0.0; 4],
-            shade: [0.0, 1.0, 0.0],
-        }
-    }
-
-    fn toward(self, to: Face, k: f32) -> Face {
-        Face {
-            optic: mix(self.optic, to.optic, k),
-            bend: mix(self.bend, to.bend, k),
-            light: mix(self.light, to.light, k),
-            cast: mix(self.cast, to.cast, k),
-            frost: mix(self.frost, to.frost, k),
-            tint: mix(self.tint, to.tint, k),
-            frame: mix(self.frame, to.frame, k),
-            shade: mix(self.shade, to.shade, k),
-        }
-    }
-}
-
-fn made(pane: &Pane, look: Look) -> Made {
+/// 一块按钮、菜单或镜片用什么材质，此刻什么样。
+fn dressed(pane: &Pane, look: Look) -> (Kind, Material, Now) {
     let Told {
         kind,
         over,
         lit,
         spot,
         glow,
+        bend,
         own,
     } = told(pane.kind, pane.more);
-    let dark = look.dark || over;
-    let unit = pane.scale.max(0.1);
+    let ppp = pane.scale.max(0.1);
     let [x, y, w, h] = pane.place;
-    let short = (w.min(h) / unit).max(1.0);
-    let p = lit.clamp(0.0, 1.0);
-    // 一个单位有几个逻辑像素
-    let mut s = short / 120.0;
-    let round = pane.radius.min(w.min(h) / 2.0) / unit / s;
-    // 染的是周围的颜色，只染一点，后面的看得清；压在画面上的染得多些，亮的画面上字才看得清
-    let mut clear = Face::clear(
-        p,
-        if dark {
-            [0.067, 0.07, 0.078, if over { 0.54 } else { 0.42 }]
-        } else {
-            [1.0, 1.0, 1.0, 0.5]
-        },
-    );
-    if !dark {
-        // 白底上斜面的暗部显得脏，收着点
-        clear.light[1] *= 0.45;
-        clear.light[2] *= 0.4;
-    }
-    let mut face = match kind {
+    let short = (w.min(h) / ppp).max(1.0);
+    let m = match kind {
         Kind::Control => {
-            // 底下是字的时候盖得浓一些，上面的才看得清
-            let busy = Face {
-                tint: [clear.tint[0], clear.tint[1], clear.tint[2], 0.82],
-                frost: [0.85, 1.0, 0.4],
-                ..clear
+            // 底下是字的时候磨得多一些，上面的才看得清
+            let busy = Material {
+                blur: 8.0,
+                haze: 0.8,
+                ..Material::REGULAR
             };
-            clear.toward(busy, own.clamp(0.0, 1.0))
+            Material::REGULAR.lerp(busy, own.clamp(0.0, 1.0))
         }
-        Kind::Accent => {
-            let [r, g, b] = look.accent;
-            Face {
-                bend: [1.6, 0.0, 0.0, 0.2],
-                frost: [0.0, 1.0, 0.0],
-                ..Face::clear(p, [r, g, b, 1.0])
-            }
+        Kind::Accent => Material::REGULAR.tinted(look.accent),
+        // 上面有小字：深色的盖在白纸上、浅色的盖在黑画面上，字也要看得清
+        Kind::Sheet => Material {
+            light_range: [0.7, 0.992],
+            dark_range: [0.114, 0.3],
+            ..Material::THICK
         }
-        Kind::Sheet => {
-            let (tint, shade) = if dark {
-                ([0.2, 0.2, 0.205, 0.74], [10.0, 20.0, 0.36])
-            } else {
-                ([1.0, 1.0, 1.0, 0.66], [8.0, 20.0, 0.15])
-            };
-            Face::sheet(dark, round, tint, shade).toward(clear, own.clamp(0.0, 1.0))
-        }
-        Kind::Dialog => {
-            let (tint, shade) = if dark {
-                ([0.15, 0.15, 0.16, 0.78], [16.0, 30.0, 0.46])
-            } else {
-                ([0.97, 0.965, 0.955, 0.74], [14.0, 30.0, 0.2])
-            };
-            Face::sheet(dark, round, tint, shade)
-        }
-        Kind::Lens => {
-            let was = match own as u32 / 2 {
-                0 => Was::Slot,
-                1 => Was::Thumb,
-                _ => Was::Knob,
-            };
-            // 它自己的一个单位：平着的时候多高，鼓起来多高
-            s = short
-                / match was {
-                    Was::Slot => 80.0 * (1.0 + 0.35 * lit),
-                    Was::Thumb => 68.0 + 52.0 * lit,
-                    Was::Knob => 51.0 + 28.0 * lit,
-                };
-            Face::lens(was, p, (own % 2.0).clamp(0.0, 1.0))
-        }
-        Kind::Veil => Face {
-            light: [0.0; 4],
-            cast: [0.0, 1.0, 0.0],
-            optic: [1.0, 1.0, 0.0],
-            bend: [1.0, 0.0, 0.0, 0.0],
-            frost: [(own / 2.0).clamp(0.0, 1.0), 1.0, 0.0],
-            tint: [0.0; 4],
-            ..clear
+        .lerp(Material::REGULAR, own.clamp(0.0, 1.0)),
+        // 满是小字的，后面只留一点颜色
+        Kind::Dialog => Material {
+            blur: Material::THICK.blur * 2.0,
+            light_range: [0.76, 0.996],
+            dark_range: [0.11, 0.25],
+            ..Material::THICK.muted(0.7)
         },
-    };
-    let mut tone = [0.0; 4];
-    if !look.bends && !matches!(kind, Kind::Lens | Kind::Veil) {
-        // 普通的毛玻璃：不弯，边上也不映周围的颜色
-        face.optic[2] = 0.0;
-        face.bend = [1.0, 0.0, 0.0, 0.0];
-        face.frost = [1.0, 1.0, 0.0];
-        face.frame[3] = 0.0;
-        match kind {
-            Kind::Control => {
-                tone = if dark {
-                    [0.1176, 0.62, 0.34, 1.3]
-                } else {
-                    [0.502, 0.55, 0.06, 1.2]
-                };
-                face.tint = [0.0; 4];
-            }
-            Kind::Sheet | Kind::Dialog => face.frost[1] = 1.5,
-            _ => {}
-        }
-    }
-    // 云母的颜色跟着桌面走，这里只要个大概：透出来的那部分按它调色，真正的颜色由系统垫。
-    let base = if dark {
-        [0.133, 0.125, 0.157]
-    } else {
-        [0.925, 0.937, 0.965]
-    };
-    let halo = match kind {
-        Kind::Sheet => 0.35,
-        _ => 0.0,
-    };
-    // 软的光：从按的地方一直到这么远
-    let side = (w.max(h) / unit * 0.9).clamp(36.0, 180.0);
-    let white = match kind {
-        Kind::Veil => 0.0,
-        Kind::Lens if own < 1.0 => 0.0,
-        _ => p * if dark { 0.16 } else { 0.3 },
-    };
-    let k = s * unit;
-    let [bevel, band, refract] = face.optic.map(|v| v * k);
-    let [amount, soft, down] = [face.cast[0], face.cast[1] * k, face.cast[2] * k];
-    let frosted = face.frost[0] > 0.0 || face.frost[2] > 0.0 || face.frame[3] > 0.0;
-    let fall = face.shade[0] + face.shade[1] * 2.5;
-    let spill = if glow[0] * halo > 0.0 { AROUND } else { 0.0 };
-    let edge = (18.0 * unit).max(band * 0.55);
-    // 圆角里面：离两边都这么远，离圆角才有 `edge` 那么远
-    let inset =
-        edge.max(pane.radius * 1.06 - (pane.radius - edge) * std::f32::consts::FRAC_1_SQRT_2);
-    Made {
-        u: Uniforms {
-            place: pane.place,
-            radius: [
-                pane.radius,
-                // 板子的圆角慢慢弯进直边
-                f32::from(u8::from(matches!(kind, Kind::Sheet | Kind::Dialog))),
-                0.0,
-                0.0,
-            ],
-            tint: face.tint,
-            base: [base[0], base[1], base[2], unit],
-            tone,
-            frame: face.frame,
-            shade: [
-                face.shade[0],
-                face.shade[1],
-                face.shade[2],
-                pane.opacity.clamp(0.0, 1.0),
-            ],
-            optic: [k, bevel.max(1.0), band.max(1.0), refract],
-            bend: face.bend,
-            light: face.light,
-            cast: [amount, soft, down, 0.0],
-            frost: [
-                face.frost[0],
-                face.frost[1],
-                face.frost[2],
-                (short * 0.55).clamp(24.0, AROUND) * unit,
-            ],
-            press: [x + w * spot[0], y + h * spot[1], side * unit, white],
-            glow: [
-                glow[1].max(1.0) * unit,
-                glow[0],
-                halo,
-                if dark { 0.62 } else { 1.0 },
-            ],
-            ..Default::default()
+        // 控件放大几倍，从它此刻多高算：平着多高，提起来又高多少，是 rust-glass 里的大小
+        Kind::Lens => match own.round() as u32 {
+            0 => Material::segment(short / (33.0 + 11.4 * lit), lit),
+            1 => Material::thumb(short / (24.0 + 13.0 * lit), lit),
+            _ => Material {
+                shadow: Material::LENS.shadow * lit.min(1.0),
+                ..Material::thumb(short / (23.0 + 10.8 * lit), lit)
+            },
         },
-        frost: match kind {
-            Kind::Veil => own,
-            _ if frosted => FROST,
-            _ => 0.0,
+        Kind::Veil => Material::blurred(own),
+    };
+    let plain = !look.bends && !matches!(kind, Kind::Lens | Kind::Veil);
+    let now = Now {
+        place: pane.place,
+        radius: pane.radius,
+        ppp,
+        dark: f32::from(u8::from(look.dark || over)),
+        opacity: pane.opacity,
+        press: if matches!(kind, Kind::Lens | Kind::Veil) {
+            0.0
+        } else {
+            lit.min(1.2)
         },
-        reach: fall.max((soft * 1.5 + down * 1.6) / unit).max(spill),
-        calm: (face.light[0] <= 0.0 && face.frost[0] > 0.0).then_some(inset),
-    }
+        glow: ([x + w * spot[0], y + h * spot[1]], glow),
+        bend,
+    };
+    (kind, if plain { m.frosted() } else { m }, now)
 }
 
 /// 一块长方形，像素：左、上、右、下。
@@ -505,29 +270,41 @@ struct Tools {
     /// 用到第几格了。
     used: usize,
     take: Vec<(wgpu::TextureFormat, wgpu::RenderPipeline)>,
-    shrink: wgpu::RenderPipeline,
-    smear: wgpu::RenderPipeline,
-    /// 画到这种格式上：影子、带边的、离边远的中间。
-    draw: Vec<(wgpu::TextureFormat, [wgpu::RenderPipeline; 3])>,
+    /// 从原来的画面缩小一半，和接着再缩小一半。
+    halve: [wgpu::RenderPipeline; 2],
+    /// 把一大块玻璃的中间按一半大小先画好。
+    small: wgpu::RenderPipeline,
+    /// 画到这种格式上：影子、带边的、离边远的中间，和把一半大小的中间放大。
+    draw: Vec<(wgpu::TextureFormat, [wgpu::RenderPipeline; 4])>,
     kept: Option<Kept>,
 }
 
-/// 取来的画面和两张小图，几块玻璃轮流用。
+/// 模糊有几层，不算原来的画面。
+const SOFTER: usize = LEVELS as usize - 1;
+
+/// 取来的画面和一层层缩小的，几块玻璃轮流用。
 struct Kept {
     size: (u32, u32),
     format: wgpu::TextureFormat,
     whole: wgpu::TextureView,
-    /// 缩小、横着抹、竖着抹、画上去，各要读什么。
-    binds: [wgpu::BindGroup; 4],
-    small: [wgpu::TextureView; 2],
+    /// 画到每一层，和那时候要读什么。
+    levels: [(wgpu::TextureView, wgpu::BindGroup); SOFTER],
+    /// 画玻璃的时候要读什么。
+    all: wgpu::BindGroup,
+    /// 一半大小的中间画在哪儿，和放大时要读什么。
+    half: (wgpu::TextureView, wgpu::BindGroup),
 }
 
+/// 磨得这么糊、两边都有这么长的，中间按一半大小画，看不出来。像素。
+const SOFT: f32 = 6.0;
+const LARGE: u32 = 64;
+
 /// 着色器每次读的数要从这个字节数的倍数开始。
-const SLOT: usize = 512;
-/// 一共放得下几格。一块玻璃用一格，一块取来的画面用三格，一帧实际上用不到一百。
+const SLOT: usize = 1024;
+/// 一共放得下几格。一块玻璃用一格，一块取来的画面至多用六格，一帧实际上用不到一百。
 const SLOTS: usize = 512;
 
-/// 小图用浮点：深色里 8 位会看出一圈圈的色阶。
+/// 缩小的用浮点：深色里 8 位会看出一圈圈的色阶。
 const FINE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 impl glass::Glass for Glazier {
@@ -615,21 +392,28 @@ fn pass(enc: &mut wgpu::CommandEncoder, to: &wgpu::TextureView, steps: &[Step<'_
     }
 }
 
-/// 要画的一块玻璃。
+/// 要画的一块玻璃：一块面板，或者挨着的几块按钮。
 struct Piece {
-    made: Made,
+    glass: material::Glass,
+    shapes: Vec<Shape>,
+    ppp: f32,
+    /// 云母上深色还是浅色的底，见 [`base`]
+    dark: bool,
+    quality: f32,
     /// 画在哪儿：连影子，和玻璃自己。
     onto: Room,
     body: Room,
     /// 中间不用管边的一块。
     middle: Option<Room>,
-    /// 要取多大一块画面。
+    /// 要取多大一块画面，用到第几层模糊。
     room: Room,
+    lod: u32,
 }
 
-/// 从窗口里取来的一块画面，挨得近的几块玻璃共用，只磨砂一次。
+/// 从窗口里取来的一块画面，挨得近的几块玻璃共用。
 struct Patch {
     room: Room,
+    lod: u32,
     pieces: Vec<Piece>,
 }
 
@@ -638,8 +422,8 @@ fn area([l, t, r, b]: Room) -> u64 {
 }
 
 fn close(a: Room, b: Room) -> bool {
-    // 小图上的一个点是大图上好几个，要隔开一些
-    let gap = 2 * COARSER;
+    // 最小的那层一个点是原来的好多个，要隔开一些
+    let gap = 1 << SOFTER;
     a[0] < b[2] + gap && b[0] < a[2] + gap && a[1] < b[3] + gap && b[1] < a[3] + gap
 }
 
@@ -654,20 +438,16 @@ fn both(a: Room, b: Room) -> Room {
 
 /// 这一轮能一起画的几块画面，和留到下一轮的玻璃。
 ///
-/// 磨砂得一样，取的画面不重叠。重叠的并成一块；并起来大得多的（一横一竖）不值得，下一轮再画。
+/// 取的画面不重叠。重叠的并成一块；并起来大得多的（一横一竖）不值得，下一轮再画。
 fn grouped(pieces: Vec<Piece>) -> (Vec<Patch>, Vec<Piece>) {
     let mut patches: Vec<Patch> = Vec::new();
     let mut later = Vec::new();
-    let mut frost = None;
     for p in pieces {
-        if *frost.get_or_insert(p.made.frost) != p.made.frost {
-            later.push(p);
-            continue;
-        }
         let near = patches.iter().position(|a| close(a.room, p.room));
         let Some(i) = near else {
             patches.push(Patch {
                 room: p.room,
+                lod: p.lod,
                 pieces: vec![p],
             });
             continue;
@@ -678,8 +458,10 @@ fn grouped(pieces: Vec<Piece>) -> (Vec<Patch>, Vec<Piece>) {
         if large || !patches.iter().enumerate().all(clear) {
             later.push(p);
         } else {
-            patches[i].room = room;
-            patches[i].pieces.push(p);
+            let a = &mut patches[i];
+            a.room = room;
+            a.lod = a.lod.max(p.lod);
+            a.pieces.push(p);
         }
     }
     (patches, later)
@@ -739,16 +521,23 @@ impl Tools {
         });
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("ariadne glass"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("glass.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                concat!(
+                    include_str!("glass.wgsl"),
+                    include_str!("glass/rust-glass.wgsl")
+                )
+                .into(),
+            ),
         });
         Tools {
-            shrink: pipe(device, &layout, &module, "shrink", FINE.into()),
-            smear: pipe(device, &layout, &module, "smear", FINE.into()),
+            halve: ["first", "next"].map(|e| pipe(device, &layout, &module, e, FINE.into())),
+            small: pipe(device, &layout, &module, "small", FINE.into()),
             draw: Vec::new(),
             take: Vec::new(),
             sampler: device.create_sampler(&wgpu::SamplerDescriptor {
                 mag_filter: wgpu::FilterMode::Linear,
                 min_filter: wgpu::FilterMode::Linear,
+                mipmap_filter: wgpu::MipmapFilterMode::Linear,
                 ..Default::default()
             }),
             uniforms: device.create_buffer(&wgpu::BufferDescriptor {
@@ -776,7 +565,7 @@ impl Tools {
             return;
         }
         self.kept = None;
-        let texture = |(width, height), format, usage| {
+        let texture = |(width, height), levels, format, usage| {
             device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("ariadne glass"),
                 size: wgpu::Extent3d {
@@ -784,7 +573,7 @@ impl Tools {
                     height,
                     depth_or_array_layers: 1,
                 },
-                mip_level_count: 1,
+                mip_level_count: levels,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format,
@@ -794,28 +583,45 @@ impl Tools {
         };
         let whole = texture(
             size,
+            1,
             format,
             wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::RENDER_ATTACHMENT,
+        )
+        .create_view(&Default::default());
+        let chain = texture(
+            (size.0 / 2, size.1 / 2),
+            SOFTER as u32,
+            FINE,
+            wgpu::TextureUsages::RENDER_ATTACHMENT,
         );
-        let less = (size.0 / FINER, size.1 / FINER);
-        let small = [(); 2].map(|()| {
-            texture(less, FINE, wgpu::TextureUsages::RENDER_ATTACHMENT)
-                .create_view(&Default::default())
+        let level = |i: usize| {
+            chain.create_view(&wgpu::TextureViewDescriptor {
+                base_mip_level: i as u32,
+                mip_level_count: Some(1),
+                ..Default::default()
+            })
+        };
+        // 正画着的那张不能同时读，所以没用到的一格放原来的画面。
+        let levels = std::array::from_fn(|i| {
+            let from = if i == 0 { whole.clone() } else { level(i - 1) };
+            (level(i), self.reads(device, &from, &whole))
         });
-        let view = whole.create_view(&Default::default());
-        // 正画着的那张不能同时读，所以没用到的一格放大图。
-        let binds = [
-            self.reads(device, &view, &view),
-            self.reads(device, &small[0], &view),
-            self.reads(device, &small[1], &view),
-            self.reads(device, &view, &small[0]),
-        ];
+        let all = self.reads(device, &whole, &chain.create_view(&Default::default()));
+        let half = texture(
+            (size.0 / 2, size.1 / 2),
+            1,
+            FINE,
+            wgpu::TextureUsages::RENDER_ATTACHMENT,
+        )
+        .create_view(&Default::default());
+        let half = (half.clone(), self.reads(device, &whole, &half));
         self.kept = Some(Kept {
             size,
             format,
-            whole: view,
-            binds,
-            small,
+            whole,
+            levels,
+            all,
+            half,
         });
     }
 
@@ -824,7 +630,7 @@ impl Tools {
         &self,
         device: &wgpu::Device,
         from: &wgpu::TextureView,
-        soft: &wgpu::TextureView,
+        chain: &wgpu::TextureView,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("ariadne glass"),
@@ -844,7 +650,7 @@ impl Tools {
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
-                    resource: wgpu::BindingResource::TextureView(soft),
+                    resource: wgpu::BindingResource::TextureView(chain),
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,
@@ -866,7 +672,12 @@ impl Tools {
         };
         if !self.draw.iter().any(|(f, _)| *f == format) {
             let over = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
-            let all = [of("shade", over), of("fs", None), of("inner", None)];
+            let all = [
+                of("around", over),
+                of("fs", None),
+                of("inner", None),
+                of("large", None),
+            ];
             self.draw.push((format, all));
         }
         if layer && !self.take.iter().any(|(f, _)| *f == format) {
@@ -889,21 +700,21 @@ impl Tools {
         let layer = panes.first()?.upside_down;
         self.keep(device, (w, h), from.format());
         self.ready(device, from.format(), layer);
-        let mut left: Vec<Piece> = panes
+        let window = [0.0, 0.0, w as f32, h as f32];
+        let mut left: Vec<Piece> = joined(panes, look)
             .iter()
-            .filter_map(|p| piece(p, look, [0.0, 0.0, w as f32, h as f32]))
+            .filter_map(|g| piece(g, look, window))
             .collect();
         let mut enc = device.create_command_encoder(&Default::default());
         while !left.is_empty() {
             let (patches, later) = grouped(left);
-            self.round(device, queue, &mut enc, target, layer, &patches, look)?;
+            self.round(device, queue, &mut enc, target, layer, &patches)?;
             left = later;
         }
         Some(enc.finish())
     }
 
-    /// 画一轮：取画面、磨砂、投影子、画玻璃，每一步几块一起。
-    #[allow(clippy::too_many_arguments, reason = "只在一处用")]
+    /// 画一轮：取画面、一层层缩小、投影子、画玻璃，每一步几块一起。
     fn round(
         &mut self,
         device: &wgpu::Device,
@@ -912,16 +723,17 @@ impl Tools {
         target: &wgpu::TextureView,
         layer: bool,
         patches: &[Patch],
-        look: Look,
     ) -> Option<()> {
         let from = target.texture();
-        let (h, format) = (from.height(), from.format());
+        let (w, h, format) = (from.width(), from.height(), from.format());
         let kept = self.kept.as_ref()?;
-        let (_, [shade, edge, inner]) = self.draw.iter().find(|(f, _)| *f == format)?;
-        let less = if look.bends { FINER } else { COARSER };
+        let (_, [shade, edge, inner, large]) = self.draw.iter().find(|(f, _)| *f == format)?;
 
-        // 每块画面三格：缩小、横着抹、竖着抹；每块玻璃一格
-        let need: usize = patches.iter().map(|a| 3 + a.pieces.len()).sum();
+        // 每块画面每层一格，至少一格；每块玻璃一格
+        let need: usize = patches
+            .iter()
+            .map(|a| a.lod.max(1) as usize + a.pieces.len())
+            .sum();
         if need > SLOTS {
             return None;
         }
@@ -949,35 +761,32 @@ impl Tools {
             }
         };
         let mut taken = Vec::new();
-        let mut blurs = [const { Vec::new() }; 3];
-        let (mut shades, mut bodies) = (Vec::new(), Vec::new());
+        let mut softer = [const { Vec::new() }; SOFTER];
+        let (mut shades, mut bodies, mut smalls) = (Vec::new(), Vec::new(), Vec::new());
+        let common = Uniforms {
+            size: [w as f32, h as f32],
+            tex_size: [kept.size.0 as f32, kept.size.1 as f32],
+            // 光从正上方来
+            light: [0.0, -1.0],
+            onto: [h as f32, f32::from(u8::from(layer)), 1.0, 0.0],
+            ..Default::default()
+        };
         for a in patches {
-            let (w1, h1) = (1.0 / kept.size.0 as f32, 1.0 / kept.size.1 as f32);
-            let k = FINER as f32;
-            let common = |made: &Made| {
-                let mut u = made.u;
-                u.onto[0] = h as f32;
-                u.onto[1] = f32::from(u8::from(layer));
-                u.room = a.room.map(|v| v as f32);
-                u.less[0] = less as f32;
-                u.whole = [w1, h1, w1 * k, h1 * k];
-                u
-            };
-            let frost = a.pieces[0].made.frost;
-            let mut u = common(&a.pieces[0].made);
-            let spread = (frost * u.base[3] / u.less[0]).max(0.6);
-            let [l, t, r, b] = a.room;
-            let small = [l / less, t / less, r.div_ceil(less), b.div_ceil(less)];
-            let ways = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
-            for (i, [x, y]) in ways.into_iter().enumerate() {
-                u.blur = [x, y, spread, (spread * 2.6).ceil().min(48.0)];
+            for (i, steps) in softer.iter_mut().enumerate().take(a.lod.max(1) as usize) {
+                let mut u = Uniforms {
+                    base: base(a.pieces[0].dark),
+                    ..common
+                };
+                u.onto[2] = (1 << i) as f32;
                 let slot = put(&u);
-                if frost > 0.0 {
-                    blurs[i].push(Step {
-                        bind: &kept.binds[i],
+                if i < a.lod as usize {
+                    let half = 2 << i;
+                    let [l, t, r, b] = a.room;
+                    steps.push(Step {
+                        bind: &kept.levels[i].1,
                         slot,
-                        pipe: if i == 0 { &self.shrink } else { &self.smear },
-                        room: small,
+                        pipe: &self.halve[usize::from(i > 0)],
+                        room: [l / half, t / half, r.div_ceil(half), b.div_ceil(half)],
                     });
                 }
                 if let (0, Some((_, pipe)), Some(bind)) = (i, take, &whole) {
@@ -991,9 +800,17 @@ impl Tools {
                 }
             }
             for p in &a.pieces {
-                let slot = put(&common(&p.made));
+                let mut u = Uniforms {
+                    base: base(p.dark),
+                    ppp: p.ppp,
+                    quality: p.quality,
+                    glass: p.glass,
+                    ..common
+                };
+                u.shapes[..p.shapes.len()].copy_from_slice(&p.shapes);
+                let slot = put(&u);
                 let step = |pipe, room| Step {
-                    bind: &kept.binds[3],
+                    bind: &kept.all,
                     slot,
                     pipe,
                     room: flip(room),
@@ -1003,7 +820,27 @@ impl Tools {
                     None => bodies.push(step(edge, p.body)),
                     Some(hole) => {
                         bodies.extend(around(p.body, hole).map(|room| step(edge, room)));
-                        bodies.push(step(inner, hole));
+                        let [l, t, r, b] = hole;
+                        if p.glass.blur >= SOFT && (r - l).min(b - t) >= LARGE {
+                            smalls.push(Step {
+                                bind: &kept.all,
+                                slot,
+                                pipe: &self.small,
+                                // 放大时要用到旁边一个点
+                                room: [
+                                    (l / 2).saturating_sub(1),
+                                    (t / 2).saturating_sub(1),
+                                    (r.div_ceil(2) + 1).min(kept.size.0 / 2),
+                                    (b.div_ceil(2) + 1).min(kept.size.1 / 2),
+                                ],
+                            });
+                            bodies.push(Step {
+                                bind: &kept.half.1,
+                                ..step(large, hole)
+                            });
+                        } else {
+                            bodies.push(step(inner, hole));
+                        }
                     }
                 }
             }
@@ -1030,10 +867,13 @@ impl Tools {
                 );
             }
         }
-        for (steps, to) in blurs.iter().zip([0, 1, 0]) {
+        for (steps, (to, _)) in softer.iter().zip(&kept.levels) {
             if !steps.is_empty() {
-                pass(enc, &kept.small[to], steps);
+                pass(enc, to, steps);
             }
+        }
+        if !smalls.is_empty() {
+            pass(enc, &kept.half.0, &smalls);
         }
         // 影子先都投好，不会盖到旁边那块玻璃上
         shades.append(&mut bodies);
@@ -1043,33 +883,111 @@ impl Tools {
     }
 }
 
-/// 这一块画在哪儿、要取多大的画面；整个在外面的没有。
-fn piece(pane: &Pane, look: Look, window: [f32; 4]) -> Option<Piece> {
-    let made = made(pane, look);
-    let unit = made.u.base[3];
+/// 云母的颜色跟着桌面走，这里只要个大概：透出来的那部分按它调色，真正的颜色由系统垫。
+fn base(dark: bool) -> [f32; 4] {
+    if dark {
+        [0.133, 0.125, 0.157, 0.0]
+    } else {
+        [0.925, 0.937, 0.965, 0.0]
+    }
+}
+
+/// 哪几块按钮连成一块画：一样的玻璃，挨得近到边会连起来。其余的各画各的。
+fn joined(panes: &[Pane], look: Look) -> Vec<Vec<&Pane>> {
+    let mut all: Vec<Vec<&Pane>> = Vec::new();
+    let near = |a: &Pane, b: &Pane| {
+        let gap = FUSE * 0.5 * a.scale;
+        (0..2).all(|i| {
+            a.place[i] < b.place[i] + b.place[i + 2] + gap
+                && b.place[i] < a.place[i] + a.place[i + 2] + gap
+        })
+    };
+    let alike = |a: &Pane, b: &Pane| {
+        let (x, y) = (told(a.kind, a.more), told(b.kind, b.more));
+        let short = |p: &Pane| p.place[2].min(p.place[3]);
+        x.kind == Kind::Control
+            && y.kind == Kind::Control
+            && (x.over, x.own) == (y.over, y.own)
+            && a.opacity.min(b.opacity) >= 1.0
+            && a.clip == b.clip
+            && short(a).max(short(b)) < short(a).min(short(b)) * 1.5
+    };
+    for p in panes {
+        let mate = all.iter_mut().find(|g| {
+            look.bends && g.len() < TOGETHER && g.iter().any(|q| near(p, q)) && alike(p, g[0])
+        });
+        match mate {
+            Some(g) => g.push(p),
+            None => all.push(vec![p]),
+        }
+    }
+    all
+}
+
+/// 这几块画在哪儿、要取多大的画面；整个在外面的没有。
+fn piece(panes: &[&Pane], look: Look, window: [f32; 4]) -> Option<Piece> {
+    let dressed: Vec<_> = panes.iter().map(|p| dressed(p, look)).collect();
+    let press = |i: usize| dressed[i].2.press;
+    let lead = (0..panes.len()).max_by(|a, b| press(*a).total_cmp(&press(*b)))?;
+    let (kind, m, now) = &dressed[lead];
+    let (mut glass, shape) = material::made(m, now);
+    let mut shapes = Vec::with_capacity(panes.len());
+    let mut place = now.place;
+    if panes.len() > 1 {
+        glass.shape_count = panes.len() as u32;
+        glass.fuse = FUSE * now.ppp;
+        for (_, m, now) in &dressed {
+            let (g, mut s) = material::made(m, now);
+            // 各按各的：按着的那块弯得多，影子也深
+            s.refraction = g.inner_amount / glass.inner_amount.max(1e-3);
+            s.shadow = g.shadow / glass.shadow.max(1e-3);
+            shapes.push(s);
+            let [x, y, w, h] = now.place;
+            let (r, b) = (place[0] + place[2], place[1] + place[3]);
+            let (l, t) = (place[0].min(x), place[1].min(y));
+            place = [l, t, r.max(x + w) - l, b.max(y + h) - t];
+        }
+    } else {
+        shapes.push(shape);
+    }
+    let clip = panes[0].clip;
     let clip = [
-        pane.clip[0].max(0.0),
-        pane.clip[1].max(0.0),
-        pane.clip[2].min(window[2]),
-        pane.clip[3].min(window[3]),
+        clip[0].max(0.0),
+        clip[1].max(0.0),
+        clip[2].min(window[2]),
+        clip[3].min(window[3]),
     ];
-    let onto = grown(pane.place, made.reach.min(AROUND) * unit + 2.0, clip)?;
-    let body = grown(pane.place, 1.0, clip).unwrap_or([onto[0], onto[1], onto[0], onto[1]]);
-    // 磨砂还要更外面的
-    let more = if made.frost > 0.0 { AROUND } else { 4.0 };
-    let room = grown(pane.place, more * unit + 4.0, window)?;
-    // 离边远的中间一块换简单的画法；半透明的没有这一块，小的不值得分开
-    let middle = made
-        .calm
-        .filter(|_| made.u.shade[3] >= 1.0)
-        .and_then(|calm| grown(pane.place, -calm.ceil() - 1.0, clip))
+    let ppp = now.ppp;
+    let spread = glass.spreads(ppp).min(AROUND * ppp) + 1.0;
+    let fallen = [place[0], place[1] + glass.falls(), place[2], place[3]];
+    let onto = both(
+        grown(place, 3.0 * ppp + 1.0, clip)?,
+        grown(fallen, spread, clip)?,
+    );
+    let body = grown(place, 1.0, clip).unwrap_or([onto[0], onto[1], onto[0], onto[1]]);
+    let short = now.place[2].min(now.place[3]);
+    let (lod, reach) = glass.reads(short, ppp);
+    let room = grown(place, reach, window)?;
+    // 离边远的中间一块换简单的画法；小的不值得分开
+    let middle = glass
+        .calm(&shapes[0], now.radius, ppp)
+        .and_then(|calm| grown(place, -calm.ceil() - 1.0, clip))
         .filter(|m| area(*m) * 3 > area(body));
     Some(Piece {
-        made,
+        glass,
+        shapes,
+        ppp,
+        dark: now.dark > 0.5,
+        quality: match (look.bends, kind) {
+            (true, _) => 0.0,
+            (false, Kind::Lens) => 1.0,
+            (false, _) => 2.0,
+        },
         onto,
         body,
         middle,
         room,
+        lod,
     })
 }
 
@@ -1270,12 +1188,12 @@ mod tests {
     fn a_kind_of_glass_survives_the_trip_through_a_blur_radius() {
         // 和 `parts.slint` 的 `Glass` 里拼的一样
         let v = (2 << 19 | 1 << 18 | 63 << 12 | 32 << 6) as f32;
-        let t = told(v, [3.5, 80.0, 1.0]);
+        let t = told(v, [0.5, 1.25, 1.0]);
         assert_eq!(t.kind, Kind::Sheet);
         assert!(t.over);
-        assert_eq!(t.lit, 1.0);
+        assert_eq!(t.lit, 1.25);
         assert_eq!(t.spot, [32.0 / 63.0, 0.0]);
-        assert_eq!((t.glow, t.own), ([3.5, 80.0], 1.0));
+        assert_eq!((t.glow, t.bend, t.own), (0.5, 0.25, 1.0));
     }
 
     const SIZE: (u32, u32) = (480, 320);
@@ -1394,7 +1312,7 @@ mod tests {
         let look = LOOK.get();
         let of = |panes: &[Pane]| {
             let wide = panes.iter().map(|p| Pane { clip: window, ..*p });
-            let (now, later) = grouped(wide.filter_map(|p| piece(&p, look, window)).collect());
+            let (now, later) = grouped(wide.filter_map(|p| piece(&[&p], look, window)).collect());
             let now: Vec<usize> = now.iter().map(|a| a.pieces.len()).collect();
             (now, later.len())
         };
@@ -1409,12 +1327,37 @@ mod tests {
         let long = at(0, [8.0, 6.0, 1580.0, 32.0]);
         let tall = at(0, [8.0, 46.0, 200.0, 940.0]);
         assert_eq!(of(&[long, tall]), (vec![1], 1));
-        // 离得远的面板磨砂和按钮一样，一轮画完；菜单里只磨字的磨得浅，另画
-        let sheet = at(2, [600.0, 300.0, 200.0, 300.0]);
+        // 离得远的面板，和菜单里只磨字的，都从同一层层缩小的画面里取，一轮画完
+        let sheet = at(2, [600.0, 60.0, 200.0, 300.0]);
         assert_eq!(of(&[foot, sheet]), (vec![1, 1], 0));
         let mut veil = at(6, [600.0, 300.0, 200.0, 300.0]);
         veil.more[2] = 3.0;
-        assert_eq!(of(&[foot, veil]), (vec![1], 1));
+        assert_eq!(of(&[foot, veil]), (vec![1, 1], 0));
+    }
+
+    #[test]
+    fn only_buttons_that_touch_melt_together() {
+        let bends = |bends| Look {
+            bends,
+            ..LOOK.get()
+        };
+        let of = |panes: &[Pane], look| -> Vec<usize> {
+            joined(panes, look).iter().map(Vec::len).collect()
+        };
+        let button = |x| at(0, [x, 6.0, 40.0, 32.0]);
+        let near = [button(8.0), button(52.0), button(200.0)];
+        assert_eq!(of(&near, bends(true)), [2, 1]);
+        // 只磨砂的不连
+        assert_eq!(of(&near, bends(false)), [1, 1, 1]);
+        // 菜单、染了颜色的、正淡进来的和高矮差得多的，各画各的
+        let sheet = at(2, [52.0, 6.0, 40.0, 32.0]);
+        let accent = at(4, [52.0, 6.0, 40.0, 32.0]);
+        let mut fading = button(52.0);
+        fading.opacity = 0.5;
+        let tall = at(0, [52.0, 6.0, 80.0, 90.0]);
+        for other in [sheet, accent, fading, tall] {
+            assert_eq!(of(&[button(8.0), other], bends(true)), [1, 1]);
+        }
     }
 
     /// 软件显卡上折射和只磨砂各要多久：cargo test how_long -- --ignored --nocapture

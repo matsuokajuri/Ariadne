@@ -432,10 +432,9 @@ export component EdgeArrow inherits Drop {
     width: 44px;
     height: 44px;
     over: true;
-    hover: ta.has-hover;
     property <bool> there: root.near || ta.has-hover;
     // 从那一边探出来
-    come := Spring { to: root.there ? 1 : 0; speed: root.there ? 16 : 24; damp: root.there ? 0.6 : 1; }
+    come := Spring { to: root.there ? 1 : 0; speed: root.there ? 14.28 : 22.44; damp: root.there ? 0.7 : 1; }
     shown: max(0, min(1, come.now));
     property <length> off: (root.right ? 14px : -14px) * (1 - come.now);
     accessible-role: button;
@@ -741,7 +740,7 @@ export component Volume inherits HorizontalLayout {
         }
     }
     Slider {
-        width: 72px;
+        width: 92px;
         label: T.t("音量");
         said: root.muted ? T.t("静音") : round(root.value * 100) + "%";
         value: root.value / Tune.most;

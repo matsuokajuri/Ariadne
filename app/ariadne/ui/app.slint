@@ -4,7 +4,7 @@
 
 import { T } from "words.slint";
 import { ListView, Palette } from "std-widgets.slint";
-import { P, Keys, Icons, Icon, Move, Spring, Press, Tap, Glass, GlassKind, Drop, Group, Pane, Float, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments, Stop, Shape } from "parts.slint";
+import { P, Blob, Keys, Icons, Icon, Move, Spring, Press, Tap, Glass, GlassKind, Drop, Group, Pane, Float, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments, Stop, Shape } from "parts.slint";
 import { Desk, Choice, Coding, Leaf, Tick, Curve, Trail, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
 import { Track, Lyric, Caption, Picture, Piece, Captions, Haze, Song, Sung, TrackList, Welcome, Trouble, Unlock } from "pages.slint";
 import { Kinds, Tile } from "kinds.slint";
@@ -14,7 +14,7 @@ import { SettingsPage, Options, Opt, OptGroup, OptKind, Band, Picked } from "set
 import { Panel, CodingButton, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, Axes, Overlay, ActBar, SpeedButton, Volume } from "desks.slint";
 
 export { Options, Opt, OptGroup, OptKind, Band, Look, Keys, T }
-export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Coding, Leaf, Tick, Curve, Trail, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, NoteRow, NoteSpot, Remarks }
+export { Track, Lyric, Caption, Picture, Piece, P, Blob, Desk, Choice, Coding, Leaf, Tick, Curve, Trail, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, NoteRow, NoteSpot, Remarks }
 
 // 琴键上的音名和它的高度
 export struct KeyName {
@@ -270,7 +270,7 @@ export component AppWindow inherits Window {
         if (root.menu != 0 || P.still) { root.leaving = root.menu; } else { gone.running = true; }
         Keys.turned(root.menu);
     }
-    gone := Timer { interval: 280ms; running: false; triggered => { self.running = false; root.leaving = 0; } }
+    gone := Timer { interval: 480ms; running: false; triggered => { self.running = false; root.leaving = 0; } }
     property <length> menu-middle;
     property <length> menu-x;
     property <length> menu-y;
@@ -676,14 +676,14 @@ export component AppWindow inherits Window {
             property <bool> slim: self.width < 640px;
             // 字幕要让出多少
             property <length> room: self.height + 28px;
-            play-come := Spring { to: play-bar.there ? 1 : 0; speed: play-bar.there ? 16 : 20; damp: play-bar.there ? 0.72 : 1; }
+            play-come := Spring { to: play-bar.there ? 1 : 0; speed: play-bar.there ? 16.53 : 22.44; damp: play-bar.there ? 0.86 : 1; }
             x: 16px;
             y: parent.height - (self.height + 16px) * play-come.now + 4px * (1 - play-come.now);
             width: parent.width - 32px;
             height: self.slim ? 88px : 52px;
             visible: root.desk == Desk.video && play-come.now > 0.01;
             TouchArea { }
-            Glass { width: 100%; height: 100%; over: true; border-radius: play-bar.slim ? P.r-board : self.height / 2; }
+            Drop { width: 100%; height: 100%; over: true; radius: play-bar.slim ? P.r-board : self.height / 2; }
             left-of := HorizontalLayout {
                 x: 8px;
                 y: parent.height - 44px;
@@ -721,9 +721,9 @@ export component AppWindow inherits Window {
             }
             Slider {
                 over: true;
-                x: play-bar.slim ? 20px : left-of.x + left-of.width + 14px;
+                x: play-bar.slim ? 12px : left-of.x + left-of.width + 8px;
                 y: play-bar.slim ? 10px : 12px;
-                width: (play-bar.slim ? parent.width - 20px : right-of.x - 14px) - self.x;
+                width: (play-bar.slim ? parent.width - 12px : right-of.x - 8px) - self.x;
                 height: 28px;
                 // 说明在这一条的上面
                 rise: play-bar.slim ? 30px : 36px;
@@ -975,14 +975,13 @@ export component AppWindow inherits Window {
     find-bar := FindBar {
         x: stage.x + stage.width - self.width - 22px;
         // 从查找的按钮那边弹下来
-        find-come := Spring { to: Find.open ? 1 : 0; speed: Find.open ? 16 : 26; damp: Find.open ? 0.62 : 1; }
+        find-come := Spring { to: Find.open ? 1 : 0; speed: Find.open ? 14.28 : 22.44; damp: Find.open ? 0.7 : 1; }
         y: (root.bare ? 48px : stage.y) + 8px - 16px * (1 - find-come.now);
-        transform-scale: 0.92 + 0.08 * find-come.now;
+        transform-scale: 0.86 + 0.14 * find-come.now;
         transform-origin: { x: self.width * 0.7, y: 0px };
-        shown: Find.open ? 1 : 0;
+        shown: max(0, min(1, find-come.now));
         // 一打开就要能打字；看不见的收不到焦点
-        visible: Find.open || self.shown > 0;
-        animate shown { duration: P.quick; easing: ease-out; }
+        visible: Find.open || self.shown > 0.004;
     }
 
     // --- 底下 ---
@@ -1025,7 +1024,7 @@ export component AppWindow inherits Window {
         y: root.height - 52px;
         width: root.width - 16px;
         height: 44px;
-        Glass { width: 100%; height: 100%; lights: false; }
+        Drop { width: 100%; height: 100%; }
         HorizontalLayout {
             padding-left: 6px;
             padding-right: 14px;
@@ -1086,7 +1085,7 @@ export component AppWindow inherits Window {
     }
     rail := Rail {
         property <bool> there: self.width > 0px;
-        rail-come := Spring { to: rail.there ? 1 : 0; speed: rail.there ? 16 : 1000; damp: rail.there ? 0.8 : 1; }
+        rail-come := Spring { to: rail.there ? 1 : 0; speed: rail.there ? 16.53 : 1000; damp: rail.there ? 0.86 : 1; }
         x: 8px - 24px * (1 - rail-come.now);
         opacity: self.there ? 1 : 0;
         animate opacity { duration: self.there ? P.glide : 0ms; easing: ease-out; }
@@ -1129,12 +1128,11 @@ export component AppWindow inherits Window {
     }
 
     // 刚做了什么：音量、跳转、缩放
-    pill := Pane {
+    pill := Rectangle {
         property <bool> there: root.toast != "";
-        // 从小弹到正好；走的时候再大一点点，淡掉
-        pill-come := Spring { to: pill.there ? 1 : 1.15; speed: pill.there ? 16 : 26; damp: pill.there ? 0.6 : 1; }
-        changed there => { if (self.there) { pill-come.enter(0); } }
-        transform-scale: 0.8 + 0.2 * pill-come.now;
+        // 从标题栏下面一小滴长出来，拉开成一条，字随后才显；走的时候缩回去
+        pill-come := Spring { to: pill.there ? 1 : 0; speed: pill.there ? 14.28 : 22.44; damp: pill.there ? 0.7 : 1; }
+        property <float> t: pill-come.now;
         property <string> last;
         property <string> now: root.toast;
         changed now => { if (self.now != "") { self.last = self.now; } }
@@ -1142,11 +1140,21 @@ export component AppWindow inherits Window {
         y: (root.bare ? 56px : stage.y) + 20px;
         width: toast-row.preferred-width;
         height: 36px;
-        radius: 18px;
-        lift: 20px;
-        shown: self.there ? 1 : 0;
-        animate shown { duration: P.still ? 0ms : self.there ? 200ms : 150ms; easing: ease-out; }
+        visible: self.t > 0.004;
+        Glass {
+            kind: sheet;
+            lights: false;
+            lift: 20px;
+            width: max(8px, min(36px, pill.width) + (pill.width - min(36px, pill.width)) * pill.t);
+            height: max(8px, 27px + 9px * min(1.1, pill.t));
+            x: (pill.width - self.width) / 2;
+            y: (pill.height - self.height) / 2 - 40px * (1 - pill.t);
+            border-radius: self.height / 2;
+            opacity: P.smooth(0, 0.2, pill.t);
+        }
         toast-row := HorizontalLayout {
+            y: -40px * (1 - pill.t);
+            opacity: P.smooth(0.45, 0.95, pill.t);
             padding-left: 16px;
             padding-right: root.toast-button == "" ? 16px : 4px;
             spacing: 12px;
@@ -1188,7 +1196,7 @@ export component AppWindow inherits Window {
             border-color: P.accent;
             background: P.accent.with-alpha(8%);
         }
-        land := Spring { to: 1; }
+        land := Spring { to: 1; speed: 14.28; damp: 0.7; }
         Pane {
             init => { land.enter(0); }
             width: here-words.preferred-width;
@@ -1223,7 +1231,7 @@ export component AppWindow inherits Window {
 
     title-bar := Rectangle {
         // 全屏时收到上边外面去，要用再滑下来
-        bar-come := Spring { to: root.bar-shown ? 1 : 0; speed: root.bar-shown ? 16 : 22; damp: root.bar-shown ? 0.75 : 1; }
+        bar-come := Spring { to: root.bar-shown ? 1 : 0; speed: root.bar-shown ? 16.53 : 22.44; damp: root.bar-shown ? 0.86 : 1; }
         x: 0;
         y: -52px * (1 - bar-come.now);
         width: root.width;
@@ -1373,7 +1381,7 @@ export component AppWindow inherits Window {
         }
 
         // 系统的三个按钮：按得到的地方到窗口的角上，玻璃只是看得见的那一块
-        if !root.full: Glass { x: parent.width - 138px; y: 6px; width: 132px; height: 32px; }
+        if !root.full: Drop { x: parent.width - 138px; y: 6px; width: 132px; height: 32px; }
         if !root.full: HorizontalLayout {
             x: parent.width - 138px;
             width: 138px;
@@ -1391,13 +1399,14 @@ export component AppWindow inherits Window {
 
     // 设置：浮在内容上面，后面的压暗；点外面就关上。窗口小就铺满标题栏以下
     veil := Rectangle {
-        property <float> k: Options.open ? 1 : 0;
-        animate k { duration: P.still ? 0ms : Options.open ? 200ms : 150ms; easing: ease-out; }
-        // 开：从 92% 弹到头，过一点再回来；关：缩到 97%
-        pop := Spring { to: Options.open ? 1 : 0; speed: Options.open ? 16 : 26; damp: Options.open ? 0.6 : 1; }
+        // 从大一点收到正好，过一点再回来；走的时候再散开
+        pop := Spring { to: Options.open ? 1 : 0; speed: Options.open ? 14.28 : 22.44; damp: Options.open ? 0.7 : 1; }
+        property <float> k: max(0, min(1, pop.now));
+        // 玻璃先成形，字随后才显
+        property <float> words: P.smooth(0.35, 1, self.k);
         property <length> bar: root.full ? 0px : title-bar.height;
         property <bool> fills: root.width < 820px || root.height < 560px;
-        visible: self.k > 0;
+        visible: self.k > 0.004;
         function leave() { if (!settings.fold()) { root.act("settings"); } }
         Rectangle { background: P.scrim; opacity: parent.k; }
         // 标题栏上照样拖得动窗口；最小化那几个按钮让出来
@@ -1426,7 +1435,7 @@ export component AppWindow inherits Window {
             height: veil.fills ? root.height - veil.bar : min(760px, root.height - veil.bar - 56px);
             x: (root.width - self.width) / 2;
             y: veil.bar + (root.height - veil.bar - self.height) / 2;
-            transform-scale: veil.fills ? 1 : Options.open ? 0.92 + 0.08 * pop.now : 0.97 + 0.03 * pop.now;
+            transform-scale: veil.fills ? 1 : 1.16 - 0.16 * pop.now;
             accessible-role: groupbox;
             accessible-id: "role:dialog";
             accessible-label: T.t("设置");
@@ -1436,7 +1445,7 @@ export component AppWindow inherits Window {
                 width: 100%;
                 height: 100%;
                 round: veil.fills ? 0px : P.r-dialog;
-                opacity: veil.k;
+                opacity: veil.words;
                 // 弹着的时候整页当一张图来放大，不一遍遍重画字
                 cache-rendering-hint: abs(pop.now - pop.to) > 0.002;
                 picture: root.picture;
@@ -1444,6 +1453,7 @@ export component AppWindow inherits Window {
                 leave-text => { keys.focus(); }
                 shut => { root.act("settings"); }
             }
+            if P.liquid && !veil.fills && veil.words > 0.004 && veil.words < 0.98: Glass { width: 100%; height: 100%; kind: GlassKind.veil; lights: false; border-radius: P.r-dialog; opacity: min(1, veil.words * 6); own: 10 * (1 - veil.words); }
         }
     }
 
