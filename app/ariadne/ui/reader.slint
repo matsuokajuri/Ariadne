@@ -2,7 +2,7 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Keys, Icons, Icon, Label, IconButton, Segments, Scroller, MenuRow, RowStop, Float, Move } from "parts.slint";
+import { P, Keys, Icons, Icon, Label, IconButton, Segments, Scroller, MenuRow, RowStop, Float, Pane, Glass, Move } from "parts.slint";
 import { Leaf, Fault, Thumb, Choice, Doc, Side, Desk, Find, NoteRow, NoteSpot, Remarks } from "types.slint";
 
 component Sheet inherits Rectangle {
@@ -119,16 +119,17 @@ export component Reader inherits Rectangle {
 }
 
 // 查找框：浮在内容右上角，不挤动内容
-export component FindBar inherits Float {
+export component FindBar inherits Pane {
     width: 440px;
     height: 44px;
+    radius: 22px;
     accessible-role: search;
     accessible-label: T.t("查找");
     public function take() { input.focus(); input.select-all(); }
     function turn-cased() { Find.cased = !Find.cased; Find.typed(Find.text); }
     function turn-whole() { Find.whole = !Find.whole; Find.typed(Find.text); }
     TouchArea { }
-    Icon { x: 12px; size: 18px; commands: Icons.search; ink: P.ink3; }
+    Icon { x: 14px; size: 18px; commands: Icons.search; ink: P.ink3; }
     if input.text == "" && input.preedit-text == "": Label { accessible-role: none; x: 38px; text: T.t("查找内容"); color: P.ink3; }
     input := TextInput {
         x: 38px;
@@ -265,7 +266,7 @@ component ContentsRow inherits Rectangle {
     Rectangle {
         x: 6px;
         width: parent.width - 12px;
-        border-radius: 8px;
+        border-radius: 10px;
         background: ta.pressed ? P.press : root.current ? P.accent.with-alpha(ta.has-hover ? 24% : 16%) : ta.has-hover ? P.hover : transparent;
         animate background { duration: P.quick; easing: ease-out; }
         Rectangle { x: 0; width: 3px; height: root.current ? 16px : 0px; border-radius: 1.5px; background: P.accent; animate height { duration: P.glide; easing: ease-out-quint; } }
@@ -350,8 +351,6 @@ export component Said inherits Float {
     y: root.below + self.height + 8px < root.room-h ? root.below : max(8px, Remarks.said-by.y - self.height - 8px);
     width: min(320px, root.room-w - 32px);
     height: min(cards.preferred-height + 6px, max(80px, root.room-h * 60%));
-    border-radius: 10px;
-    clip: true;
     cards := VerticalLayout {
         y: 3px;
         height: self.preferred-height;
@@ -506,7 +505,7 @@ export component PageField inherits Rectangle {
     callback left();
     height: 32px;
     width: row.preferred-width;
-    border-radius: 8px;
+    border-radius: 16px;
     background: input.has-focus || ta.has-hover ? P.hover : transparent;
     border-width: input.has-focus ? 1px : 0px;
     border-color: P.accent;

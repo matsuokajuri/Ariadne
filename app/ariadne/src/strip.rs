@@ -71,6 +71,8 @@ pub struct Strip {
     pub fit: Fit,
     pub frame: Frame,
     pub win: (f32, f32),
+    /// 窗口四边以外还看得见多少：左、上、右、下。那里是标题栏、侧栏这些玻璃，内容从底下过。
+    pub past: [f32; 4],
     /// 一个逻辑像素有几个物理像素：位置都落在物理像素上，字才不糊。
     pub unit: f32,
     pairs: Pairs,
@@ -96,6 +98,7 @@ impl Strip {
             fit,
             frame,
             win: (1.0, 1.0),
+            past: [0.0; 4],
             unit: 1.0,
             pairs: Pairs::default(),
             starts: Vec::new(),
@@ -416,12 +419,26 @@ impl Strip {
 
     /// 露在窗口里的每一页。
     pub fn seen(&self) -> Vec<Placed> {
+        self.within(0.0, 0.0)
+    }
+
+    /// 要画的每一页：连同从标题栏这些玻璃底下过的。
+    pub fn shown(&self) -> Vec<Placed> {
+        self.within(self.past[1], self.past[3])
+    }
+
+    /// 露在窗口里，或者离窗口上边不到 `above`、离下边不到 `below` 的。
+    fn within(&self, above: f32, below: f32) -> Vec<Placed> {
         let mut v = Vec::new();
         if self.sizes.is_empty() {
             return v;
         }
         let mut row = self.at;
         let mut y = -self.off;
+        while above > 0.0 && self.flow == Flow::Scroll && row > 0 && y - self.frame.gap > -above {
+            row = self.row(row - 1);
+            y -= self.advance(row);
+        }
         loop {
             let h = self.height(row);
             let mut x = self.left(row);
@@ -440,7 +457,7 @@ impl Strip {
             }
             y += self.advance(row);
             row += self.step(row);
-            if self.flow != Flow::Scroll || y >= self.win.1 || row >= self.count() {
+            if self.flow != Flow::Scroll || y >= self.win.1 + below || row >= self.count() {
                 return v;
             }
         }
@@ -784,6 +801,22 @@ mod tests {
         assert_eq!(p.page, 2);
         let (x, y) = (p.x + 0.9 * p.w, p.y + 0.9 * p.h);
         assert!((0.0..640.0).contains(&x) && (0.0..500.0).contains(&y));
+    }
+
+    #[test]
+    fn pages_that_pass_under_the_glass_are_drawn_but_not_counted() {
+        let pages = |v: Vec<Placed>| v.iter().map(|p| p.page).collect::<Vec<_>>();
+        let mut s = strip(5, Flow::Scroll, Fit::Width);
+        // 第二页的上边在窗口上面 140，前一页还要再上去 10
+        s.go_to(2, 0.2);
+        assert_eq!(pages(s.seen()), [2]);
+        assert_eq!(pages(s.shown()), [2]);
+        s.past = [0.0, 44.0, 0.0, 44.0];
+        assert_eq!(pages(s.shown()), [2]);
+        s.past = [0.0, 160.0, 0.0, 400.0];
+        assert_eq!(pages(s.seen()), [2]);
+        assert_eq!(pages(s.shown()), [1, 2, 3]);
+        assert_eq!(s.page(), 2);
     }
 
     #[test]

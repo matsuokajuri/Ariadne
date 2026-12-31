@@ -23,6 +23,7 @@ mod films;
 mod focus;
 mod frame;
 mod gate;
+mod glass;
 mod glide;
 mod gpu;
 mod hls;
@@ -272,6 +273,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .select()
         .map_err(crash::no_screen)?;
     shine::install();
+    glass::install();
     let ui = AppWindow::new().map_err(crash::no_screen)?;
     ariadne_read::sweep();
     specular_thread::spawn("ariadne-opens", || {
@@ -479,7 +481,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 a.gpu = Some(gpu::Gpu::new(device.clone(), queue.clone()));
             }
-            (RenderingState::BeforeRendering, _) => a.paint(),
+            (RenderingState::BeforeRendering, _) => {
+                if let Some(ui) = weak.upgrade() {
+                    glass::wear(glass::Look::of(&ui.global::<P>()));
+                }
+                a.paint();
+            }
             _ => {}
         }
     })?;
@@ -557,6 +564,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_active(true);
                     // 可能刚去系统设置里换过。
                     ui.global::<P>().set_still(calm::still());
+                    glass::dress(&ui.global::<P>());
                 }
                 if let Ok(mut a) = hook.try_borrow_mut() {
                     a.look_for_reader();
@@ -597,9 +605,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         script::start(&ui, &app, &std::fs::read_to_string(file)?);
     }
     app.borrow_mut().begin(given);
+    #[cfg(not(feature = "script"))]
+    {
+        // 等第一个文件打开了再量显卡，不和它抢。
+        let hook = Rc::clone(&app);
+        slint::Timer::single_shot(std::time::Duration::from_secs(3), move || {
+            hook.borrow_mut().weigh_glass();
+        });
+    }
     let done = ui.run();
     gate::close();
     shine::uninstall();
+    glass::uninstall();
     // 用着用着画不出来了，也是显卡设备的事。
     let lost = anew::lost() || done.is_err() && app.borrow().gpu.is_some();
     if !lost {

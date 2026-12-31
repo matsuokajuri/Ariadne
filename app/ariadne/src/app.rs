@@ -584,6 +584,7 @@ impl App {
         ui.set_tracks(ModelRc::from(Rc::clone(&a.rows)));
         ui.global::<Side>()
             .set_strip(a.memory.rail("picture").unwrap_or(true));
+        crate::glass::recall(a.memory.glass());
         a.dress();
         drop(a);
         app
@@ -1243,6 +1244,7 @@ impl App {
         self.take_flash();
         self.watch();
         self.take_handed();
+        self.take_glass();
         self.retell();
     }
 

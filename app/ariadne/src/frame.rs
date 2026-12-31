@@ -266,8 +266,9 @@ mod snap {
     };
 
     /// 界面里按钮的位置（见 `parts.slint` 的 `CaptionButton` 和 `app.slint` 的标题栏）：
-    /// 从右往左第二个，宽 46，标题栏高 44；最上面 5 个像素用来拖动窗口边。
-    const WIDTH: f32 = 46.0;
+    /// 从右往左第二个，宽 44；右边是关闭按钮，连同到窗口边的空隙宽 50。标题栏高 44；最上面 5 个像素用来拖动窗口边。
+    const WIDTH: f32 = 44.0;
+    const CLOSE: f32 = 50.0;
     const HEIGHT: f32 = 44.0;
     const EDGE: f32 = 5.0;
     const ID: usize = 0x706c_6179;
@@ -276,7 +277,12 @@ mod snap {
     fn button(width: i32, scale: f32, zoomed: bool) -> [i32; 4] {
         let px = |v: f32| (v * scale).round() as i32;
         let top = if zoomed { 0 } else { px(EDGE) };
-        [width - px(2.0 * WIDTH), top, width - px(WIDTH), px(HEIGHT)]
+        [
+            width - px(CLOSE + WIDTH),
+            top,
+            width - px(CLOSE),
+            px(HEIGHT),
+        ]
     }
 
     fn inside([l, t, r, b]: [i32; 4], x: i32, y: i32) -> bool {
@@ -415,12 +421,12 @@ mod snap {
 
         #[test]
         fn button_area_follows_scale_and_width() {
-            // 1180 宽、1.5 倍缩放：按钮在界面坐标 1088–1134。
+            // 1180 宽、1.5 倍缩放：按钮在界面坐标 1086–1130。
             let a = button(1770, 1.5, false);
-            assert_eq!(a, [1632, 8, 1701, 66]);
+            assert_eq!(a, [1629, 8, 1695, 66]);
             assert!(inside(a, 1666, 30));
             // 左右两个按钮、窗口上边都不算。
-            assert!(!inside(a, 1631, 30) && !inside(a, 1701, 30) && !inside(a, 1666, 4));
+            assert!(!inside(a, 1628, 30) && !inside(a, 1695, 30) && !inside(a, 1666, 4));
             // 最大化之后贴着屏幕顶，最上面一行也算。
             assert!(inside(button(3440, 1.5, true), 3340, 0));
         }

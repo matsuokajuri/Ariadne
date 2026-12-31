@@ -513,6 +513,17 @@ pub fn style(desk: Desk, saved: Option<Style>, dark: bool) -> Style {
     }
 }
 
+/// 内容区四边以外还看得见多少，逻辑像素：左、上、右、下。那里是标题栏、侧栏这些玻璃。
+pub fn past(ui: &AppWindow) -> [f32; 4] {
+    [
+        ui.get_past_left(),
+        ui.get_past_top(),
+        ui.get_past_right(),
+        ui.get_past_bottom(),
+    ]
+    .map(|v| v.max(0.0))
+}
+
 pub fn flow_of(i: u8) -> Flow {
     [Flow::Scroll, Flow::Page, Flow::Spread][usize::from(i.min(2))]
 }
@@ -812,11 +823,12 @@ impl Reader {
         let unit = ui.window().scale_factor().max(0.1);
         self.strip
             .resize((ui.get_area_w().max(1.0), ui.get_area_h().max(1.0)), unit);
-        let seen = self.strip.seen();
-        self.want(&seen, unit);
-        self.show(ui, &seen);
-        self.words.show(&seen);
-        self.tell(ui, &seen);
+        self.strip.past = past(ui);
+        let shown = self.strip.shown();
+        self.want(&shown, unit);
+        self.show(ui, &shown);
+        self.words.show(&shown);
+        self.tell(ui, &self.strip.seen());
     }
 
     /// 一页该画多宽；太大的先画到上限，细处另画。
@@ -841,13 +853,14 @@ impl Reader {
     }
 
     fn part_of(&self, p: &Placed, full: u32, unit: f32, spare: f32) -> Option<Part> {
-        let side = |at: f32, long: f32, win: f32| {
-            let a = (-at - win * spare).max(0.0);
-            let b = (win - at + win * spare).min(long);
+        let side = |at: f32, long: f32, win: f32, before: f32, after: f32| {
+            let a = (-at - before - win * spare).max(0.0);
+            let b = (win + after - at + win * spare).min(long);
             (b > a).then_some(((a * unit).floor() as u32, ((b - a) * unit).ceil() as u32))
         };
-        let (x, w) = side(p.x, p.w, self.strip.win.0)?;
-        let (y, h) = side(p.y, p.h, self.strip.win.1)?;
+        let [left, top, right, bottom] = self.strip.past;
+        let (x, w) = side(p.x, p.w, self.strip.win.0, left, right)?;
+        let (y, h) = side(p.y, p.h, self.strip.win.1, top, bottom)?;
         Some(Part { full, x, y, w, h })
     }
 

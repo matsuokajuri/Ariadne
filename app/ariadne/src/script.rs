@@ -150,6 +150,14 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
         "hover" => ui.set_hovering(rest == "on"),
         // 当作显卡驱动重置了。
         "reset" => crate::anew::lose(),
+        // 量一量显卡；后面有数的，当作量出来只用得起 1 折射、2 毛玻璃、3 不透明。
+        "weigh" => match n.first() {
+            None => app.borrow().weigh_glass(),
+            Some(style) => {
+                crate::glass::pretend(*style as u8);
+                app.borrow_mut().tick();
+            }
+        },
         // 之后的 down、move、up 当作手指（on）还是鼠标。
         "finger" => crate::touch::pretend(rest == "on"),
         "key" => press(key(rest)),

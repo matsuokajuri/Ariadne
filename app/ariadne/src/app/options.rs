@@ -951,6 +951,16 @@ impl App {
                 ),
                 _ => r.note.text().into(),
             },
+            // 自动选的是哪种，为什么。
+            "panes" if settings::now().panes == 0 => {
+                let name = settings::PANES[crate::glass::style() as usize].text();
+                let why = if crate::glass::banned() {
+                    tf!("Windows 的透明效果已关闭，当前为“{name}”", name)
+                } else {
+                    tf!("根据显卡性能自动选择，当前为“{name}”", name)
+                };
+                format!("{}\n{why}", r.note.text())
+            }
             "soundfont"
                 if !settings::now().soundfont.is_empty()
                     && !Path::new(&settings::now().soundfont).is_file() =>
@@ -1443,12 +1453,44 @@ impl App {
         }
     }
 
+    /// 量一量这块显卡用得起哪种玻璃。
+    pub fn weigh_glass(&self) {
+        use slint::winit_030::WinitWindowAccessor;
+
+        let ui = self.ui();
+        let window = ui.window();
+        let screen = window.with_winit_window(|w| w.current_monitor().map(|m| m.size()));
+        if let Some(s) = screen.flatten() {
+            let wake = self.waker();
+            let size = (s.width, s.height);
+            crate::glass::weigh(
+                self.memory.glass(),
+                size,
+                window.scale_factor(),
+                move || wake(),
+            );
+        }
+    }
+
+    /// 量出来了就换上，记住下次一打开就用。
+    pub(super) fn take_glass(&mut self) {
+        let Some((key, style)) = crate::glass::found() else {
+            return;
+        };
+        self.memory.set_glass((key, style as u8));
+        self.dress();
+        if self.ui().global::<crate::Options>().get_open() {
+            self.show_options();
+        }
+    }
+
     /// 界面照设置打扮：提示、字幕和歌词的样子、图片底下垫的。
     pub(super) fn dress(&self) {
         let set = settings::now();
         let ui = self.ui();
         ui.global::<P>().set_hints(set.hints);
         ui.global::<P>().set_still(crate::calm::still());
+        crate::glass::dress(&ui.global::<P>());
         let look = ui.global::<Look>();
         look.set_sub_font(set.sub_font.as_str().into());
         look.set_sub_weight(set.sub_weight());

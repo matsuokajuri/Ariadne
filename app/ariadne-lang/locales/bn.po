@@ -3977,6 +3977,14 @@ msgstr "ফাইল অ্যাসোসিয়েশন নিবন্ধ�
 msgid "未能完全移除文件关联"
 msgstr "ফাইল অ্যাসোসিয়েশন সম্পূর্ণভাবে সরানো যায়নি"
 
+#: ariadne/src/app/options.rs
+msgid "Windows 的透明效果已关闭，当前为“{name}”"
+msgstr "Windows-এ স্বচ্ছতার প্রভাব বন্ধ আছে। বর্তমান: “{name}”"
+
+#: ariadne/src/app/options.rs
+msgid "根据显卡性能自动选择，当前为“{name}”"
+msgstr "গ্রাফিক্স কার্ডের ক্ষমতা অনুযায়ী স্বয়ংক্রিয়ভাবে নির্বাচিত। বর্তমান: “{name}”"
+
 #: ariadne/src/app/outlet.rs
 msgid "“{old}”已断开，音频输出已切换到“{new}”"
 msgstr "“{old}” সংযোগ বিচ্ছিন্ন হয়েছে। অডিও আউটপুট এখন “{new}”-এ"
@@ -6675,6 +6683,26 @@ msgstr "ভিডিও বড় করে দেখানোর সময় N
 #: ariadne/src/settings.rs
 msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
 msgstr "বিষয়বস্তুর রং নির্বাচিত পটভূমির কাছাকাছি হলে স্বয়ংক্রিয়ভাবে বিপরীত রঙের পটভূমি ব্যবহার করা হয়"
+
+#: ariadne/src/settings.rs
+msgid "玻璃效果"
+msgstr "কাচের প্রভাব"
+
+#: ariadne/src/settings.rs
+msgid "按钮、菜单和面板的材质"
+msgstr "বোতাম, মেনু ও প্যানেলের উপাদান"
+
+#: ariadne/src/settings.rs
+msgid "折射"
+msgstr "প্রতিসরণ"
+
+#: ariadne/src/settings.rs
+msgid "毛玻璃"
+msgstr "ঘষা কাচ"
+
+#: ariadne/src/settings.rs
+msgid "不透明"
+msgstr "অস্বচ্ছ"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"

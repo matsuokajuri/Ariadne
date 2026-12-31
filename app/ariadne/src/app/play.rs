@@ -1303,7 +1303,7 @@ impl App {
         }
         // 控件盖住了窗口底下这么高。
         let covered = if ui.get_controls_up() {
-            (bottom - (win_h - 96.0 * unit)).max(0.0)
+            (bottom - (win_h - px(ui.get_controls_room()))).max(0.0)
         } else {
             0.0
         };

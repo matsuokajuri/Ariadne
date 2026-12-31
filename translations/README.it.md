@@ -95,7 +95,7 @@ Inoltre, i controlli video sono visualizzati sull’immagine e scompaiono quando
 - **Decodifica hardware**: H.264, HEVC, AV1 e VP9 vengono decodificati dalla scheda video; se la scheda non li supporta, si passa automaticamente alla decodifica software.
 - **HDR**: se l’HDR è attivo sullo schermo, le foto e i video HDR vengono visualizzati con la luminosità effettiva; in caso contrario, vengono convertiti in base al profilo colore dello schermo.
 - **Super risoluzione video RTX**: quando un video viene ingrandito, una scheda grafica NVIDIA RTX ne ricostruisce i dettagli. Disattivata per impostazione predefinita, si attiva nelle impostazioni; i video HDR non vengono elaborati.
-- **Integrazione nel sistema**: sono supportati i temi scuro e chiaro, lo sfondo Mica e i layout di ancoraggio del pulsante di ingrandimento di Windows 11.
+- **Integrazione nel sistema**: sono supportati i temi scuro e chiaro, lo sfondo Mica, i controlli in vetro che rifrangono lo sfondo e i layout di ancoraggio del pulsante di ingrandimento di Windows 11.
 
 ## Formati supportati
 
@@ -185,7 +185,7 @@ Per aprire le impostazioni, fare clic sul pulsante a forma di ingranaggio in alt
 
 | Scheda | Impostazioni principali |
 |---|---|
-| Generale | Lingua dell’interfaccia, tema, animazioni dell’interfaccia, finestra sempre in primo piano, comportamento all’apertura di un altro file, ordinamento dei file, memorizzazione delle posizioni di visualizzazione e riproduzione, associazioni di file, programma di modifica per ogni tipo di file |
+| Generale | Lingua dell’interfaccia, tema, effetto vetro, animazioni dell’interfaccia, finestra sempre in primo piano, comportamento all’apertura di un altro file, ordinamento dei file, memorizzazione delle posizioni di visualizzazione e riproduzione, associazioni di file, programma di modifica per ogni tipo di file |
 | Riproduzione | Azione al termine della riproduzione, intervallo di avanzamento e riavvolgimento, funzioni della rotellina e del clic del mouse, luminosità e contrasto, decodifica hardware, deinterlacciamento |
 | Audio | Dispositivo di output, equalizzatore a dieci bande, bilanciamento, ottimizzazione della voce, livellamento del volume, volume massimo (fino al 200%), banco di suoni MIDI |
 | Sottotitoli | Lingua preferita; tipo di carattere, dimensioni, colore, contorno e sfondo; posizione |

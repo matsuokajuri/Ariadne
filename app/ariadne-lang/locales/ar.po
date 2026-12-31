@@ -3977,6 +3977,14 @@ msgstr "تعذّر تسجيل اقترانات الملفات"
 msgid "未能完全移除文件关联"
 msgstr "تعذّرت إزالة اقترانات الملفات بالكامل"
 
+#: ariadne/src/app/options.rs
+msgid "Windows 的透明效果已关闭，当前为“{name}”"
+msgstr "تأثيرات الشفافية متوقفة في Windows. الحالي: «{name}»"
+
+#: ariadne/src/app/options.rs
+msgid "根据显卡性能自动选择，当前为“{name}”"
+msgstr "يُحدَّد تلقائيًا حسب أداء بطاقة الرسومات. الحالي: «{name}»"
+
 #: ariadne/src/app/outlet.rs
 msgid "“{old}”已断开，音频输出已切换到“{new}”"
 msgstr "انقطع اتصال «{old}»، وتم تحويل إخراج الصوت إلى «{new}»"
@@ -6675,6 +6683,26 @@ msgstr "تعيد بطاقة NVIDIA RTX بناء التفاصيل عند تكبي
 #: ariadne/src/settings.rs
 msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
 msgstr "تُستخدم خلفية متباينة تلقائيًا عندما يكون لون المحتوى قريبًا من لون الخلفية المحددة"
+
+#: ariadne/src/settings.rs
+msgid "玻璃效果"
+msgstr "تأثير الزجاج"
+
+#: ariadne/src/settings.rs
+msgid "按钮、菜单和面板的材质"
+msgstr "مظهر الأزرار والقوائم واللوحات"
+
+#: ariadne/src/settings.rs
+msgid "折射"
+msgstr "انكسار"
+
+#: ariadne/src/settings.rs
+msgid "毛玻璃"
+msgstr "مصنفر"
+
+#: ariadne/src/settings.rs
+msgid "不透明"
+msgstr "معتم"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"

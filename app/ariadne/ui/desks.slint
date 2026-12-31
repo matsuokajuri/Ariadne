@@ -2,7 +2,7 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, Words, IconButton, Segments, Slider, MenuRow, MenuLine, Hint, Stop, Float, Swap, Move } from "parts.slint";
+import { P, Icons, Icon, Label, Words, IconButton, Segments, Slider, MenuRow, MenuLine, Hint, Stop, Float, Pane, Glass, Drop, Spring, Tap, Swap, Move } from "parts.slint";
 import { Choice, Coding, Leaf, Film, Fact, Desk, Side, Doc, Tune } from "types.slint";
 
 component FactRow inherits Rectangle {
@@ -59,7 +59,7 @@ export component CodingButton inherits Rectangle {
     callback clicked();
     width: name.preferred-width + 16px;
     height: 24px;
-    border-radius: 6px;
+    border-radius: 12px;
     background: ta.pressed ? P.press : ta.has-hover || root.on ? P.hover : transparent;
     accessible-role: button;
     accessible-label: T.t("文字编码");
@@ -68,7 +68,7 @@ export component CodingButton inherits Rectangle {
     accessible-expanded: root.on;
     accessible-action-default => { root.clicked(); }
     accessible-action-expand => { root.clicked(); }
-    Stop { round: 6px; press => { root.clicked(); } }
+    Stop { round: 12px; press => { root.clicked(); } }
     name := Label { text: Coding.name == "" ? T.t("文字编码") : Coding.name; font-size: 12px; color: Coding.auto ? P.ink3 : P.accent; }
     ta := TouchArea { clicked => { root.clicked(); } }
     Hint {
@@ -80,7 +80,7 @@ export component CodingButton inherits Rectangle {
 }
 
 // 右边的面板
-export component Panel inherits Rectangle {
+export component Panel inherits Pane {
     in property <Desk> desk;
     in property <[Choice]> ways;
     in property <[Choice]> parts;
@@ -95,7 +95,9 @@ export component Panel inherits Rectangle {
     animate k { duration: P.glide; easing: ease-out-quint; }
     init => { if (root.k == 0) { root.up = true; } }
     property <length> off: 16px * (1 - root.k);
-    opacity: root.k;
+    shown: root.k;
+    lights: false;
+    lift: 12px;
     TouchArea { }
     title := Label {
         x: 16px + root.off;
@@ -230,13 +232,13 @@ component Tab inherits Rectangle {
     accessible-item-selectable: true;
     accessible-item-selected: root.on;
     accessible-action-default => { root.clicked(); }
-    Stop { round: 6px; press => { root.clicked(); } }
+    Stop { round: 12px; press => { root.clicked(); } }
     Rectangle {
         x: 2px;
         y: 4px;
         width: parent.width - 4px;
         height: parent.height - 8px;
-        border-radius: 6px;
+        border-radius: 12px;
         background: root.on ? P.accent.with-alpha(16%) : ta.has-hover ? P.hover : transparent;
         animate background { duration: P.quick; easing: ease-out; }
         name := Label {
@@ -326,21 +328,30 @@ export component ActBar inherits Rectangle {
 
 // 同一个文件夹里的图，排成一条
 export component Strip inherits Rectangle {
-    height: 80px;
-    clip: true;
+    height: 78px;
     accessible-role: list;
     accessible-label: T.t("胶片条");
+    // 几张就多宽；放不下的铺满，两头在玻璃里面裁掉
+    property <length> left: max(8px, Side.film-x);
+    property <length> right: min(root.width - 8px, Side.film-x + Side.film-w);
+    animate left, right { duration: P.glide; easing: ease-out-quint; }
+    Glass { x: root.left; width: max(0px, root.right - root.left); height: 100%; border-radius: 18px; lights: false; }
     TouchArea {
         scroll-event(e) => { Side.film-wheel(e.delta-y + e.delta-x); accept }
     }
     Rectangle {
-        x: Side.film-x;
+        x: root.left + 4px;
+        width: max(0px, root.right - root.left - 8px);
+        height: 100%;
+        clip: true;
+        Rectangle {
+        x: Side.film-x - parent.x;
         width: 1px;
         height: parent.height;
         animate x { duration: P.glide; easing: ease-out-quint; }
         for f[i] in Side.films: Rectangle {
             x: f.x;
-            y: 8px;
+            y: 7px;
             width: 64px;
             height: 64px;
             visible: f.shown;
@@ -376,13 +387,15 @@ export component Strip inherits Rectangle {
                 scroll-event(e) => { Side.film-wheel(e.delta-y + e.delta-x); accept }
             }
         }
+        }
     }
 }
 
 // 讲者备注
-export component Notes inherits Rectangle {
-    height: 96px;
-    clip: true;
+export component Notes inherits Pane {
+    height: 88px;
+    lights: false;
+    lift: 12px;
     TouchArea { }
     VerticalLayout {
         x: 16px;
@@ -411,28 +424,25 @@ export component Notes inherits Rectangle {
 }
 
 // 画面两边的箭头：鼠标靠近才出来
-export component EdgeArrow inherits Rectangle {
+export component EdgeArrow inherits Drop {
     in property <bool> right;
     in property <string> tip;
     in property <bool> near;
     callback clicked();
     width: 44px;
     height: 44px;
-    border-radius: 22px;
-    background: ta.pressed ? #17171bd0 : ta.has-hover ? #17171bb8 : #17171b80;
-    border-width: 1px;
-    border-color: #ffffff1a;
+    over: true;
+    hover: ta.has-hover;
     property <bool> there: root.near || ta.has-hover;
     // 从那一边探出来
-    property <length> off: root.there ? 0px : root.right ? 10px : -10px;
-    animate off { duration: P.glide; easing: ease-out-quint; }
-    opacity: root.there ? 1 : 0;
-    animate opacity, background { duration: P.quick; easing: ease-out; }
+    come := Spring { to: root.there ? 1 : 0; speed: root.there ? 16 : 24; damp: root.there ? 0.6 : 1; }
+    shown: max(0, min(1, come.now));
+    property <length> off: (root.right ? 14px : -14px) * (1 - come.now);
     accessible-role: button;
     accessible-label: root.tip;
     accessible-action-default => { root.clicked(); }
     Icon { x: (parent.width - self.width) / 2 + root.off; size: 24px; commands: root.right ? Icons.right : Icons.left; ink: white; }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := Tap { clicked => { root.clicked(); } }
 }
 
 // 断层扫描：右边一条，拖着一层层走
@@ -602,7 +612,7 @@ export component RulerLine inherits Rectangle {
         y: root.height - self.height - 48px;
         width: 272px;
         height: 150px;
-        border-radius: 10px;
+        border-radius: 16px;
         Path {
             x: 14px;
             y: 26px;
@@ -634,7 +644,7 @@ export component RulerLine inherits Rectangle {
         y: root.height - self.height - 12px;
         width: at.preferred-width + (Side.swatch-text != "" ? 44px : 20px);
         height: 28px;
-        border-radius: 8px;
+        border-radius: 14px;
         lift: 16px;
         if Side.swatch-text != "": Rectangle {
             x: 8px;
@@ -673,7 +683,7 @@ export component RulerLine inherits Rectangle {
         y: max(8px, min(root.height - self.height - 8px, (Side.ruler-line.y + Side.ruler-line.h) / 2 - self.height - 12px));
         width: said.preferred-width + 20px;
         height: 28px;
-        border-radius: 8px;
+        border-radius: 14px;
         lift: 16px;
         said := Label { accessible-live-region: AccessibleLiveness.polite; text: Side.ruler-text; font-size: 12px; font-weight: 600; }
     }
@@ -688,8 +698,8 @@ export component SpeedButton inherits Rectangle {
     out property <length> middle: self.absolute-position.x + self.width / 2;
     callback clicked();
     width: 48px;
-    height: root.over ? 34px : 36px;
-    border-radius: root.over ? 17px : 8px;
+    height: 36px;
+    border-radius: 18px;
     background: ta.pressed ? (root.over ? #ffffff30 : P.press) : ta.has-hover || root.on ? (root.over ? #ffffff20 : P.hover) : transparent;
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: button;
@@ -703,7 +713,7 @@ export component SpeedButton inherits Rectangle {
     Stop { on: root.enabled; over: root.over; round: root.border-radius; press => { root.clicked(); } }
     // 不是正常速度时亮起来，免得忘了
     Label { text: root.speed; font-weight: 600; color: root.speed != "1×" ? (root.over ? P.accent-over : P.accent) : root.over ? P.ink-over : P.ink; }
-    ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    ta := Tap { enabled: root.enabled; clicked => { root.clicked(); } }
     Hint {
         text: T.t("倍速");
         keys: "[  ]";
@@ -724,8 +734,7 @@ export component Volume inherits HorizontalLayout {
         alignment: center;
         IconButton {
             over: root.over;
-            side: root.over ? 34px : 36px;
-            round: root.over ? 17px : 8px;
+            side: 36px;
             tip: root.muted ? T.t("取消静音") : T.t("静音");
             keys: "M";
             icon: root.muted || root.value == 0 ? Icons.muted : Icons.sound;

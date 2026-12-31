@@ -3977,6 +3977,14 @@ msgstr "ไม่สามารถลงทะเบียนการเชื
 msgid "未能完全移除文件关联"
 msgstr "ไม่สามารถเอาการเชื่อมโยงไฟล์ออกได้ทั้งหมด"
 
+#: ariadne/src/app/options.rs
+msgid "Windows 的透明效果已关闭，当前为“{name}”"
+msgstr "ปิดเอฟเฟกต์ความโปร่งใสใน Windows อยู่ ปัจจุบัน: “{name}”"
+
+#: ariadne/src/app/options.rs
+msgid "根据显卡性能自动选择，当前为“{name}”"
+msgstr "เลือกอัตโนมัติตามประสิทธิภาพของการ์ดจอ ปัจจุบัน: “{name}”"
+
 #: ariadne/src/app/outlet.rs
 msgid "“{old}”已断开，音频输出已切换到“{new}”"
 msgstr "“{old}” ถูกตัดการเชื่อมต่อ เปลี่ยนเอาต์พุตเสียงเป็น “{new}” แล้ว"
@@ -6675,6 +6683,26 @@ msgstr "สร้างรายละเอียดขึ้นใหม่ด
 #: ariadne/src/settings.rs
 msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
 msgstr "ใช้พื้นหลังที่ตัดกันโดยอัตโนมัติเมื่อสีของเนื้อหาใกล้เคียงกับพื้นหลังที่เลือก"
+
+#: ariadne/src/settings.rs
+msgid "玻璃效果"
+msgstr "เอฟเฟกต์กระจก"
+
+#: ariadne/src/settings.rs
+msgid "按钮、菜单和面板的材质"
+msgstr "วัสดุของปุ่ม เมนู และแผง"
+
+#: ariadne/src/settings.rs
+msgid "折射"
+msgstr "หักเหแสง"
+
+#: ariadne/src/settings.rs
+msgid "毛玻璃"
+msgstr "กระจกฝ้า"
+
+#: ariadne/src/settings.rs
+msgid "不透明"
+msgstr "ทึบ"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"

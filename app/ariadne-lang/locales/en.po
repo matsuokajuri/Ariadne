@@ -3977,6 +3977,14 @@ msgstr "File associations could not be registered"
 msgid "未能完全移除文件关联"
 msgstr "File associations could not be removed completely"
 
+#: ariadne/src/app/options.rs
+msgid "Windows 的透明效果已关闭，当前为“{name}”"
+msgstr "Transparency effects are turned off in Windows. Current: “{name}”"
+
+#: ariadne/src/app/options.rs
+msgid "根据显卡性能自动选择，当前为“{name}”"
+msgstr "Selected automatically based on graphics card performance. Current: “{name}”"
+
 #: ariadne/src/app/outlet.rs
 msgid "“{old}”已断开，音频输出已切换到“{new}”"
 msgstr "“{old}” was disconnected. Audio output switched to “{new}”"
@@ -6675,6 +6683,26 @@ msgstr "Reconstructs detail with an NVIDIA RTX graphics card when a video is sho
 #: ariadne/src/settings.rs
 msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
 msgstr "A contrasting background is used automatically when the content is close in color to the selected one"
+
+#: ariadne/src/settings.rs
+msgid "玻璃效果"
+msgstr "Glass effect"
+
+#: ariadne/src/settings.rs
+msgid "按钮、菜单和面板的材质"
+msgstr "Material of buttons, menus, and panels"
+
+#: ariadne/src/settings.rs
+msgid "折射"
+msgstr "Refraction"
+
+#: ariadne/src/settings.rs
+msgid "毛玻璃"
+msgstr "Frosted"
+
+#: ariadne/src/settings.rs
+msgid "不透明"
+msgstr "Opaque"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"

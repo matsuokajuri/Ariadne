@@ -2,7 +2,7 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, Keycap, IconButton, Slider, Stop, RowStop, Keys, Move, Swap, Float } from "parts.slint";
+import { P, Icons, Icon, Label, Keycap, IconButton, Slider, Stop, RowStop, Keys, Move, Swap, Float, Glass, GlassKind, Drop, Tap } from "parts.slint";
 import { Kinds, Tile } from "kinds.slint";
 import { SpeedButton, Volume } from "desks.slint";
 import { Desk, Lock, Tune, Look } from "types.slint";
@@ -388,6 +388,12 @@ component Blend inherits Rectangle {
     if root.now.width > 0: Image { width: 100%; height: 100%; source: root.now; image-fit: fill; image-rendering: smooth; opacity: root.k; }
 }
 
+// 音乐页背后化开的封面，铺满整个窗口
+export component Haze inherits Rectangle {
+    in property <image> picture;
+    Blend { width: 100%; height: 100%; picture: root.picture; opacity: P.dark ? 0.42 : 0.22; }
+}
+
 // 封面：停着的时候退后一点，接着放又回来
 component Cover inherits Rectangle {
     in property <image> cover;
@@ -413,7 +419,6 @@ component Cover inherits Rectangle {
 // 音乐页：封面、歌名、歌手、专辑，背后是化开的封面；有歌词时排在右边
 export component Song inherits Rectangle {
     in property <image> cover;
-    in property <image> haze;
     // 左边留给封面和歌名的宽度，右边是曲目列表
     in property <length> room;
     // 封面和歌词一共占多宽，摆在中间
@@ -460,12 +465,6 @@ export component Song inherits Rectangle {
     callback open-voices(length);
     property <length> desk-w: min(420px * root.scale, (root.sung ? root.span * 0.44 - 48px : root.room - 64px));
     property <bool> sung: root.lyrics.length > 0;
-    Blend {
-        width: 100%;
-        height: 100%;
-        picture: root.haze;
-        opacity: P.dark ? 0.42 : 0.22;
-    }
     VerticalLayout {
         x: root.sung ? root.left : 0px;
         width: root.sung ? root.span * 0.44 : root.room;
@@ -531,24 +530,18 @@ export component Song inherits Rectangle {
                         alignment: center;
                         IconButton { side: 44px; icon-size: 24px; tip: T.t("上一首"); keys: ""; enabled: root.many || root.pieces; move: Move.back; icon: Icons.prev; clicked => { root.act("song-prev"); } }
                     }
-                    Rectangle {
+                    Drop {
                         width: 56px;
                         height: 56px;
-                        border-radius: 28px;
-                        background: big.pressed ? P.accent.darker(12%) : big.has-hover ? P.accent.brighter(8%) : P.accent;
-                        drop-shadow-blur: 14px;
-                        drop-shadow-offset-y: 4px;
-                        drop-shadow-color: P.accent.with-alpha(big.has-hover ? 50% : 32%);
-                        transform-scale: P.still ? 1 : big.pressed ? 0.94 : big.has-hover ? 1.05 : 1;
-                        animate background, drop-shadow-color { duration: P.quick; easing: ease-out; }
-                        animate transform-scale { duration: P.glide; easing: ease-out-quint; }
+                        kind: tinted;
+                        hover: big.has-hover && root.can-play;
                         accessible-role: button;
                         accessible-label: root.playing ? T.t("暂停") : T.t("播放");
                         accessible-enabled: root.can-play;
                         accessible-action-default => { root.act("play"); }
                         Stop { on: root.can-play; round: 28px; over: true; press => { root.act("play"); } }
                         Swap { size: 28px; filled: true; first: Icons.play; second: Icons.pause; turned: root.playing; ink: P.on-accent; }
-                        big := TouchArea { enabled: root.can-play; clicked => { root.act("play"); } }
+                        big := Tap { enabled: root.can-play; clicked => { root.act("play"); } }
                     }
                     VerticalLayout {
                         alignment: center;
@@ -635,7 +628,7 @@ component TrackRow inherits Rectangle {
         y: 2px;
         width: parent.width - 12px;
         height: parent.height - 4px;
-        border-radius: 8px;
+        border-radius: 10px;
         background: ta.pressed ? P.press
             : root.current ? P.accent.with-alpha(ta.has-hover ? 24% : 16%)
             : ta.has-hover ? P.hover : transparent;
@@ -659,11 +652,7 @@ export component TrackList inherits Rectangle {
     in property <int> at;
     in property <bool> playing;
     callback play(int);
-    border-radius: 12px;
-    background: P.glass ? P.card : P.card.with-alpha(78%);
-    drop-shadow-blur: P.glass ? 0px : 20px;
-    drop-shadow-offset-y: 4px;
-    drop-shadow-color: P.glass ? transparent : P.dark ? #00000050 : #2b21191f;
+    Glass { width: 100%; height: 100%; kind: sheet; lights: false; border-radius: 16px; lift: 16px; }
     // 挡住点击，别变成播放和暂停
     TouchArea { }
     // 后面几首也露出来，知道接着是什么
@@ -770,7 +759,7 @@ export component Unlock inherits Rise {
         Rectangle {
             width: 260px;
             height: 36px;
-            border-radius: 8px;
+            border-radius: 18px;
             border-width: 1px;
             border-color: input.has-focus ? P.accent : P.line2;
             background: P.raised;
@@ -798,19 +787,18 @@ export component Unlock inherits Rise {
             }
             IconButton { x: parent.width - 32px; y: 4px; side: 28px; icon-size: 16px; below: true; icon: Icons.eye; lit: input.seen; tip: input.seen ? T.t("隐藏密码") : T.t("显示密码"); clicked => { input.seen = !input.seen; input.focus(); } }
         }
-        Rectangle {
-            width: max(72px, go-text.preferred-width + 28px);
+        Drop {
+            width: max(76px, go-text.preferred-width + 32px);
             height: 36px;
-            border-radius: 8px;
-            opacity: input.text == "" || Lock.busy ? 0.5 : 1;
-            background: ta.pressed ? P.accent.darker(12%) : ta.has-hover ? P.accent.brighter(8%) : P.accent;
-            animate background { duration: P.quick; easing: ease-out; }
+            kind: tinted;
+            hover: ta.has-hover;
+            shown: input.text == "" || Lock.busy ? 0.5 : 1;
             accessible-role: button;
             accessible-label: T.t("打开");
             accessible-action-default => { Lock.go(input.text); }
-            Stop { over: true; press => { Lock.go(input.text); } }
+            Stop { over: true; round: 18px; press => { Lock.go(input.text); } }
             go-text := Label { text: T.t("打开"); color: P.on-accent; font-weight: 600; }
-            ta := TouchArea { clicked => { Lock.go(input.text); } }
+            ta := Tap { clicked => { Lock.go(input.text); } }
         }
     }
     Rectangle { height: 12px; }
@@ -818,27 +806,20 @@ export component Unlock inherits Rise {
 }
 
 // 居中的大按钮
-component Wide inherits Rectangle {
+component Wide inherits Drop {
     in property <string> text;
     in property <bool> main;
     callback clicked();
-    width: max(128px, words.preferred-width + 36px);
-    height: 36px;
-    border-radius: 8px;
-    border-width: root.main ? 0px : 1px;
-    border-color: P.line2;
-    background: root.main ? (ta.pressed ? P.accent.darker(12%) : ta.has-hover ? P.accent.brighter(8%) : P.accent)
-        : ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
-    drop-shadow-blur: root.main ? 10px : 0px;
-    drop-shadow-offset-y: 3px;
-    drop-shadow-color: root.main ? P.accent.with-alpha(ta.has-hover ? 45% : 25%) : transparent;
-    animate background, drop-shadow-color { duration: P.quick; easing: ease-out; }
+    width: max(128px, words.preferred-width + 40px);
+    height: 38px;
+    kind: root.main ? GlassKind.tinted : GlassKind.control;
+    hover: ta.has-hover;
     accessible-role: button;
     accessible-label: root.text;
     accessible-action-default => { root.clicked(); }
-    Stop { over: root.main; press => { root.clicked(); } }
+    Stop { over: root.main; round: 19px; press => { root.clicked(); } }
     words := Label { text: root.text; color: root.main ? P.on-accent : P.ink; font-weight: root.main ? 600 : 400; }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := Tap { clicked => { root.clicked(); } }
 }
 
 // 没能打开：为什么，接下来能做什么

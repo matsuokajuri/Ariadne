@@ -31,6 +31,7 @@ use i_slint_core::{Brush, Color, ImageInner, SharedString};
 use crate::images::TextureImporter;
 
 use super::PhysicalSize;
+use super::glass::{self, Pane};
 use super::images::{Texture, TextureCacheKey};
 use super::{PhysicalBorderRadius, PhysicalLength, PhysicalPoint, PhysicalRect, font_cache};
 
@@ -99,7 +100,29 @@ pub struct GLItemRenderer<'a, R: femtovg::Renderer + TextureImporter> {
     /// track the state manually since femtovg don't have accessor for its state
     state: Vec<State>,
     metrics: RenderingMetrics,
+    /// Reaches the graphics backend, when it draws glass.
+    glass: Option<&'a dyn Fn(femtovg::RenderTarget, GlassStep)>,
+    open_glass: Option<OpenGlass>,
 }
+
+pub(super) enum GlassStep<'a> {
+    /// Hands over what the canvas has recorded, to be drawn before anything that follows.
+    Flush,
+    Draw(&'a [Pane]),
+}
+
+/// Glass that waits for more: what was drawn since is still in the canvas and comes after it.
+/// Every batch costs a flush of the canvas and reading back what is under the glass.
+struct OpenGlass {
+    target: femtovg::RenderTarget,
+    panes: Vec<Pane>,
+    /// Where something was drawn since, in device pixels: left, top, right, bottom. A pane that
+    /// comes near any of it has to be drawn after it.
+    covered: Vec<[f32; 4]>,
+}
+
+/// How far around a pane, in logical pixels, what is there still shows in it.
+const NEAR_GLASS: f32 = 12.0;
 
 fn append_rect_with_radius_to_path(
     path: &mut femtovg::Path,
@@ -296,6 +319,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
         // Since we're filling a straight rectangle with either color or gradient, save
         // the extra stroke triangle strip around the edges
         .with_anti_alias(false);
+        self.cover(geometry);
         self.canvas.borrow_mut().fill_path(&path, &paint);
     }
 
@@ -321,6 +345,9 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
             None
         };
 
+        if fill_paint.is_some() || border_paint.is_some() {
+            self.cover(PhysicalRect::from(size * self.scale_factor));
+        }
         let mut canvas = self.canvas.borrow_mut();
         if let Some(paint) = fill_paint {
             let background_path =
@@ -512,6 +539,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
                 paint
             });
 
+        if fill_paint.is_some() || border_paint.is_some() {
+            let stroke = (path.stroke_width() * self.scale_factor).get();
+            self.cover(PhysicalRect::from(size * self.scale_factor).inflate(stroke, stroke));
+        }
         let offset = offset * self.scale_factor;
         self.canvas.borrow_mut().save_with(|canvas| {
             canvas.translate(offset.x, offset.y);
@@ -642,6 +673,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
                 box_shadow.logical_border_radius() * self.scale_factor,
             );
             let shadow_image_paint = shadow_image.as_paint();
+            self.cover(PhysicalRect::from(size * self.scale_factor));
             self.canvas.borrow_mut().save_with(|canvas| {
                 canvas.translate(-inset_pad, -inset_pad);
                 canvas.fill_path(&geometry_path, &shadow_image_paint);
@@ -653,6 +685,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
         let pad = ((box_shadow.blur() + box_shadow.spread()) * self.scale_factor).get();
         let offset = LogicalPoint::from_lengths(box_shadow.offset_x(), box_shadow.offset_y())
             * self.scale_factor;
+        self.cover(PhysicalRect::new(
+            PhysicalPoint::new(offset.x - pad, offset.y - pad),
+            shadow_image_size.cast().cast_unit(),
+        ));
         let mut shadow_image_rect = femtovg::Path::new();
         shadow_image_rect.rect(
             0.,
@@ -760,6 +796,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
                     clip_radius * self.scale_factor,
                 );
 
+                self.cover(clip_rect * self.scale_factor);
                 self.canvas.borrow_mut().save_with(|canvas| {
                     // Blit the layer on whole device pixels, or the texture is resampled and its
                     // content looks blurry, as in a context menu opened at the fractional pointer
@@ -861,10 +898,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
             Some(ItemGraphicsCacheEntry::ColorizedImage { .. }) => unreachable!(),
             None => return,
         };
-        let mut canvas = self.canvas.borrow_mut();
-
-        let image_info = canvas.image_info(image_id).unwrap();
+        let image_info = self.canvas.borrow().image_info(image_id).unwrap();
         let (width, height) = (image_info.width() as f32, image_info.height() as f32);
+        self.cover(PhysicalRect::from_size(PhysicalSize::new(width, height)));
+        let mut canvas = self.canvas.borrow_mut();
         let fill_paint = femtovg::Paint::image(image_id, 0., 0., width, height, 0.0, 1.0);
         let mut path = femtovg::Path::new();
         path.rect(0., 0., width, height);
@@ -936,6 +973,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
         let mut path = femtovg::Path::new();
         path.rect(0., 0., source_width, source_height);
 
+        self.cover(PhysicalRect::from_size(PhysicalSize::new(source_width, source_height)));
         self.canvas.borrow_mut().save_with(|canvas| {
             canvas.fill_path(&path, &fill_paint);
         })
@@ -1071,11 +1109,22 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
         let mut canvas = self.canvas.borrow_mut();
         let restore_alignment = Self::pixel_align_origin(&mut canvas, PhysicalPoint::default());
 
+        // Where the glyphs are, without a look at each one's outline.
+        let mut on: Option<[f32; 4]> = None;
         let mut glyphs_it = glyphs_it
             .map(|glyph| femtovg::PositionedGlyph {
                 x: glyph.x + dx,
                 y: glyph.y + y_offset.get() + dy,
                 glyph_id: glyph.id as u16,
+            })
+            .inspect(|glyph| {
+                let [left, top, right, bottom] = on.unwrap_or([glyph.x, glyph.y, glyph.x, glyph.y]);
+                on = Some([
+                    left.min(glyph.x),
+                    top.min(glyph.y),
+                    right.max(glyph.x),
+                    bottom.max(glyph.y),
+                ]);
             })
             .peekable();
 
@@ -1105,6 +1154,14 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
         }
         if restore_alignment {
             canvas.restore();
+        }
+        drop(canvas);
+        if let Some([left, top, right, bottom]) = on {
+            let size = font_size.get();
+            self.cover(PhysicalRect::new(
+                PhysicalPoint::new(left - 0.5 * size, top - 1.2 * size),
+                PhysicalSize::new(right - left + 2. * size, bottom - top + 1.7 * size),
+            ));
         }
     }
 
@@ -1150,6 +1207,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
             })
         });
 
+        self.cover(physical_rect);
         let mut canvas = self.canvas.borrow_mut();
         canvas.fill_path(&path, &fill_paint);
         if let Some(sp) = stroke_paint.as_ref() {
@@ -1225,6 +1283,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> LayerRenderer<'a> for GLItemRen
             &window_adapter,
         );
 
+        // The layer may not live until the end of the frame.
+        if self.open_glass.as_ref().is_some_and(|open| open.target == render_target) {
+            self.close_glass();
+        }
         self.canvas.borrow_mut().set_render_target(previous_render_target);
         self.restore_state();
 
@@ -1252,6 +1314,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
         width: u32,
         height: u32,
         render_target: femtovg::RenderTarget,
+        glass: Option<&'a dyn Fn(femtovg::RenderTarget, GlassStep)>,
     ) -> Self {
         let scale_factor = ScaleFactor::new(window.scale_factor());
         Self {
@@ -1273,7 +1336,35 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
                 current_render_target: render_target,
             }],
             metrics: RenderingMetrics { layers_created: Some(0), ..Default::default() },
+            glass,
+            open_glass: None,
         }
+    }
+
+    /// Draws the glass that is waiting.
+    pub(super) fn close_glass(&mut self) {
+        if let (Some(glass), Some(open)) = (self.glass, self.open_glass.take()) {
+            glass(open.target, GlassStep::Draw(&open.panes));
+        }
+    }
+
+    /// Notes that something was or will be drawn within `area` of the current item.
+    fn cover(&mut self, area: PhysicalRect) {
+        let Some(open) = &mut self.open_glass else { return };
+        let state = self.state.last().unwrap();
+        if open.target != state.current_render_target {
+            return;
+        }
+        let Some(area) = area.intersection(&(state.scissor * self.scale_factor)) else { return };
+        let transform = self.canvas.borrow().transform();
+        let (left, right) = (area.min_x(), area.max_x());
+        let (top, bottom) = (area.min_y(), area.max_y());
+        let mut on = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        for (x, y) in [(left, top), (right, top), (left, bottom), (right, bottom)] {
+            let (x, y) = transform.transform_point(x, y);
+            on = [on[0].min(x), on[1].min(y), on[2].max(x), on[3].max(y)];
+        }
+        open.covered.push(on);
     }
 
     // In some cases (e.g. when rendering text), the canvas needs to be aligned to the pixel grid.
@@ -1370,6 +1461,11 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
         backdrop_blur: Pin<&i_slint_core::items::BackdropBlur>,
         size: LogicalSize,
     ) {
+        let blur = backdrop_blur.blur().get();
+        if blur >= glass::FIRST_KIND {
+            self.draw_pane(blur, backdrop_blur.logical_border_radius(), size);
+            return;
+        }
         let sigma = (backdrop_blur.blur() * self.scale_factor).get();
         if sigma <= 0. {
             return;
@@ -1379,7 +1475,68 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
             backdrop_blur.logical_border_radius() * self.scale_factor,
         );
         // Errors leave the target untouched, so the backdrop just stays sharp.
+        self.cover(PhysicalRect::from(size * self.scale_factor));
         let _ = self.canvas.borrow_mut().blur_path(&path, femtovg::FillRule::NonZero, sigma);
+    }
+
+    /// Has the application draw a `BackdropBlur` that stands for glass, unless it is turned.
+    /// In a layer it shows what the layer holds.
+    fn draw_pane(&mut self, kind: f32, radius: LogicalBorderRadius, size: LogicalSize) {
+        let Some(glass) = self.glass else { return };
+        let state = self.state.last().unwrap();
+        if state.global_alpha <= 0. {
+            return;
+        }
+        let target = state.current_render_target;
+        let [a, b, c, d, x, y] = self.canvas.borrow().transform().0;
+        if b.abs() > 1e-3 || c.abs() > 1e-3 || a <= 0. || d <= 0. {
+            return;
+        }
+        let size = size * self.scale_factor;
+        let radius = radius * self.scale_factor;
+        let clip = state.scissor * self.scale_factor;
+        let place = [x, y, size.width * a, size.height * d];
+        let clip = [
+            x + clip.min_x() * a,
+            y + clip.min_y() * d,
+            x + clip.max_x() * a,
+            y + clip.max_y() * d,
+        ];
+        if place[2] < 1. || place[3] < 1. || clip[2] <= clip[0] || clip[3] <= clip[1] {
+            return;
+        }
+        let scale = (a * d).sqrt();
+        let pane = Pane {
+            kind,
+            place,
+            radius: [radius.top_left, radius.top_right, radius.bottom_right, radius.bottom_left]
+                .map(|r| r * scale),
+            scale: self.scale_factor.get() * scale,
+            opacity: state.global_alpha,
+            clip,
+            upside_down: target != self.state[0].current_render_target,
+        };
+        let near = NEAR_GLASS * pane.scale;
+        let [x, y, width, height] = place;
+        let reach = [x - near, y - near, x + width + near, y + height + near];
+        let meets = |on: &[f32; 4]| {
+            on[0] < reach[2] && reach[0] < on[2] && on[1] < reach[3] && reach[1] < on[3]
+        };
+        let overlaps = |other: &Pane| {
+            let [left, top, w, h] = other.place;
+            left < x + width && x < left + w && top < y + height && y < top + h
+        };
+        if let Some(open) = &mut self.open_glass
+            && open.target == target
+            && !open.covered.iter().any(meets)
+            && !open.panes.iter().any(overlaps)
+        {
+            open.panes.push(pane);
+            return;
+        }
+        self.close_glass();
+        glass(target, GlassStep::Flush);
+        self.open_glass = Some(OpenGlass { target, panes: vec![pane], covered: Vec::new() });
     }
 
     fn render_and_blend_layer(&mut self, alpha_tint: f32, item_rc: &ItemRc) -> RenderingResult {
@@ -1393,6 +1550,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
             let layer_image_paint =
                 layer_image.as_paint_with_alpha(alpha_tint).with_anti_alias(false);
 
+            self.cover(PhysicalRect::new(layer_origin, layer_size.cast().cast_unit()));
             self.canvas.borrow_mut().save_with(|canvas| {
                 canvas.translate(layer_origin.x, layer_origin.y);
                 layer_path.rect(0., 0., layer_size.width as _, layer_size.height as _);
@@ -1496,6 +1654,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
             return;
         }
 
+        self.cover(PhysicalRect::from(size * self.scale_factor));
         let transform_scale = self.current_transform_scale();
         let scale_factor = self.scale_factor;
 

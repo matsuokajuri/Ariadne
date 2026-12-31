@@ -95,7 +95,7 @@ En outre, les commandes vidéo s’affichent sur l’image et se masquent lorsqu
 - **Décodage matériel** : les formats H.264, HEVC, AV1 et VP9 sont décodés par la carte graphique, avec passage automatique au décodage logiciel si celle-ci ne les prend pas en charge.
 - **HDR** : lorsque le HDR est activé pour l’écran, les photos et vidéos HDR s’affichent avec leur luminosité réelle ; sinon, elles sont converties selon le profil de couleurs de l’écran.
 - **Super-résolution vidéo RTX** : lorsqu’une vidéo est agrandie, une carte graphique NVIDIA RTX en reconstitue les détails. Désactivée par défaut, elle s’active dans les paramètres ; les vidéos HDR ne sont pas traitées.
-- **Intégration au système** : les thèmes sombre et clair, l’arrière-plan Mica et les dispositions d’ancrage du bouton Agrandir de Windows 11 sont pris en charge.
+- **Intégration au système** : les thèmes sombre et clair, l’arrière-plan Mica, les commandes en verre qui réfractent l’arrière-plan et les dispositions d’ancrage du bouton Agrandir de Windows 11 sont pris en charge.
 
 ## Formats pris en charge
 
@@ -185,7 +185,7 @@ Cliquez sur le bouton en forme d’engrenage en haut à droite pour ouvrir les p
 
 | Onglet | Principaux paramètres |
 |---|---|
-| Général | Langue de l’interface, thème, animations de l’interface, fenêtre toujours au premier plan, comportement à l’ouverture d’un autre fichier, ordre des fichiers, historique des fichiers consultés et des positions de lecture, associations de fichiers, éditeur pour chaque type de fichier |
+| Général | Langue de l’interface, thème, effet de verre, animations de l’interface, fenêtre toujours au premier plan, comportement à l’ouverture d’un autre fichier, ordre des fichiers, historique des fichiers consultés et des positions de lecture, associations de fichiers, éditeur pour chaque type de fichier |
 | Lecture | Action à la fin de la lecture, pas d’avance et de recul, fonctions de la molette et des clics de souris, luminosité et contraste, décodage matériel, désentrelacement |
 | Son | Périphérique de sortie, égaliseur à dix bandes, balance, renforcement des voix, nivellement du volume, volume maximal (jusqu’à 200 %), banque de sons MIDI |
 | Sous-titres | Langue préférée ; police, taille, couleur, contour et arrière-plan ; position |

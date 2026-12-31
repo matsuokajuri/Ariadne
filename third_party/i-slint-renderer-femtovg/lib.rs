@@ -31,9 +31,10 @@ type PhysicalSize = euclid::Size2D<f32, PhysicalPx>;
 type PhysicalPoint = euclid::Point2D<f32, PhysicalPx>;
 type PhysicalBorderRadius = BorderRadius<f32, PhysicalPx>;
 
-use self::itemrenderer::CanvasRc;
+use self::itemrenderer::{CanvasRc, GlassStep};
 
 mod font_cache;
+pub mod glass;
 mod images;
 mod itemrenderer;
 #[cfg(feature = "opengl")]
@@ -87,6 +88,21 @@ pub trait GraphicsBackend {
         &self,
     ) -> Result<BeginRendering<Self::WindowSurface>, Box<dyn std::error::Error + Send + Sync>>;
     fn submit_commands(&self, commands: <Self::Renderer as femtovg::Renderer>::CommandBuffer);
+    /// Whether [`Self::draw_glass`] would draw anything.
+    fn has_glass(&self) -> bool {
+        false
+    }
+    /// Keeps the first part of a frame for the next [`Self::submit_commands`].
+    fn hold_commands(&self, _commands: <Self::Renderer as femtovg::Renderer>::CommandBuffer) {}
+    /// Draws panes of glass onto the surface, or onto `layer`, over everything held so far.
+    /// Held as well.
+    fn draw_glass(
+        &self,
+        _surface: &Self::WindowSurface,
+        _layer: Option<<Self::Renderer as femtovg::Renderer>::NativeTexture>,
+        _panes: &[glass::Pane],
+    ) {
+    }
     fn present_surface(
         &self,
         surface: Self::WindowSurface,
@@ -266,6 +282,31 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                 self.layer_cache.clear_cache_if_scale_factor_changed(window);
                 self.box_shadow_cache.clear_cache_if_scale_factor_changed(window);
 
+                // Glass reads what is under it: that has to be drawn first.
+                let glass = |target: femtovg::RenderTarget, step: GlassStep| {
+                    let mut femtovg_canvas = canvas.borrow_mut();
+                    match step {
+                        GlassStep::Flush => {
+                            let commands = femtovg_canvas.flush_to_output(surface.render_output());
+                            self.graphics_backend.hold_commands(commands);
+                            femtovg_canvas.set_size(surface_size.width, surface_size.height, scale);
+                            select_render_target(&mut femtovg_canvas, target);
+                        }
+                        GlassStep::Draw(panes) => {
+                            let layer = match target {
+                                femtovg::RenderTarget::Image(id) if target != render_target => {
+                                    let Ok(layer) = femtovg_canvas.get_native_texture(id) else {
+                                        return;
+                                    };
+                                    Some(layer)
+                                }
+                                _ => None,
+                            };
+                            self.graphics_backend.draw_glass(&surface, layer, panes);
+                        }
+                    }
+                };
+
                 let mut item_renderer = self::itemrenderer::GLItemRenderer::new(
                     &canvas,
                     &self.graphics_cache,
@@ -277,6 +318,7 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                     window_size.width,
                     window_size.height,
                     render_target,
+                    self.graphics_backend.has_glass().then_some(&glass),
                 );
 
                 if let Some(window_item_rc) = window_inner.window_item_rc() {
@@ -315,6 +357,7 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                     collector.measure_frame_rendered(&mut item_renderer, metrics);
                 }
 
+                item_renderer.close_glass();
                 let commands = canvas.borrow_mut().flush_to_output(surface.render_output());
                 self.graphics_backend.submit_commands(commands);
 

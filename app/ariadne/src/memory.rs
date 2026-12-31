@@ -82,6 +82,9 @@ struct Saved {
     /// 窗口关掉时多大（逻辑像素），是不是铺满了屏幕。
     #[serde(skip_serializing_if = "Option::is_none")]
     window: Option<(f32, f32, bool)>,
+    /// 在哪块显卡上，用得起哪种玻璃，见 `glass.rs`。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    glass: Option<(String, u8)>,
     files: HashMap<String, Left>,
 }
 
@@ -95,6 +98,7 @@ impl Default for Saved {
             rails: HashMap::new(),
             styles: HashMap::new(),
             window: None,
+            glass: None,
             files: HashMap::new(),
         }
     }
@@ -108,6 +112,7 @@ struct Fresh {
     subtitle_size: Option<f32>,
     order: Option<u8>,
     window: Option<(f32, f32, bool)>,
+    glass: Option<(String, u8)>,
     rails: HashMap<String, bool>,
     /// `None` 是回到没改过的样子。
     styles: HashMap<String, Option<Style>>,
@@ -135,6 +140,9 @@ impl Fresh {
         put(&mut all.subtitle_size, self.subtitle_size);
         put(&mut all.order, self.order);
         all.window = self.window.or(all.window);
+        if self.glass.is_some() {
+            all.glass.clone_from(&self.glass);
+        }
         all.rails.extend(self.rails.clone());
         each(&mut all.styles, &self.styles);
         each(&mut all.files, &self.files);
@@ -152,6 +160,7 @@ impl Fresh {
         self.subtitle_size = self.subtitle_size.or(old.subtitle_size);
         self.order = self.order.or(old.order);
         self.window = self.window.or(old.window);
+        self.glass = self.glass.take().or(old.glass);
         under(&mut self.rails, old.rails);
         under(&mut self.styles, old.styles);
         under(&mut self.files, old.files);
@@ -289,6 +298,15 @@ impl Memory {
     pub fn set_window(&mut self, w: (f32, f32, bool)) {
         self.saved.window = Some(w);
         self.fresh().window = Some(w);
+    }
+
+    pub fn glass(&self) -> Option<(&str, u8)> {
+        self.saved.glass.as_ref().map(|(k, s)| (k.as_str(), *s))
+    }
+
+    pub fn set_glass(&mut self, to: (String, u8)) {
+        self.saved.glass = Some(to.clone());
+        self.fresh().glass = Some(to);
     }
 
     /// 记着多少个文件。
@@ -470,10 +488,12 @@ mod tests {
         );
         b.set_volume(0.3);
         b.save();
+        a.set_glass(("卡 2560x1440".into(), 2));
         a.put("done", Left::default());
         a.save();
         let c = Memory::load(Some(file));
         assert_eq!(c.get("a").position, Some(61.5));
+        assert_eq!(c.glass(), Some(("卡 2560x1440", 2)));
         assert_eq!(c.get("b").subtitle.as_deref(), Some("track:3"));
         assert_eq!(c.get("b").voice, Some(2));
         assert_eq!(c.get("done").position, None);

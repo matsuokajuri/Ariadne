@@ -46,6 +46,8 @@ pub struct WGPUBackend {
     alpha_modes: RefCell<Vec<wgpu::CompositeAlphaMode>>,
     snapshot_output: RefCell<Option<femtovg::renderer::WGPURenderOutput>>,
     pre_present_callback: RefCell<Option<Box<dyn Fn()>>>,
+    /// The first parts of a frame with glass in it. Many small submits cost more than one.
+    pending: RefCell<Vec<wgpu::CommandBuffer>>,
 }
 
 pub enum WGPUWindowSurface {
@@ -261,6 +263,7 @@ impl GraphicsBackend for WGPUBackend {
             alpha_modes: Default::default(),
             snapshot_output: Default::default(),
             pre_present_callback: Default::default(),
+            pending: Default::default(),
         }
     }
 
@@ -278,6 +281,8 @@ impl GraphicsBackend for WGPUBackend {
     fn begin_surface_rendering(
         &self,
     ) -> Result<BeginRendering<Self::WindowSurface>, Box<dyn std::error::Error + Send + Sync>> {
+        // Left over when a frame was given up halfway.
+        self.pending.borrow_mut().clear();
         if let Some(snapshot_output) = self.snapshot_output.borrow().clone() {
             return Ok(BeginRendering::Acquired(WGPUWindowSurface::Snapshot(snapshot_output)));
         }
@@ -340,7 +345,30 @@ impl GraphicsBackend for WGPUBackend {
     }
 
     fn submit_commands(&self, commands: <Self::Renderer as femtovg::Renderer>::CommandBuffer) {
-        self.queue.borrow().as_ref().unwrap().submit(commands);
+        let pending = self.pending.take();
+        self.queue.borrow().as_ref().unwrap().submit(pending.into_iter().chain(commands));
+    }
+
+    fn has_glass(&self) -> bool {
+        crate::glass::installed()
+    }
+
+    fn hold_commands(&self, commands: <Self::Renderer as femtovg::Renderer>::CommandBuffer) {
+        self.pending.borrow_mut().extend(commands);
+    }
+
+    fn draw_glass(
+        &self,
+        surface: &Self::WindowSurface,
+        layer: Option<wgpu::Texture>,
+        panes: &[crate::glass::Pane],
+    ) {
+        let (device, queue) = (self.device.borrow(), self.queue.borrow());
+        let (Some(device), Some(queue)) = (device.as_ref(), queue.as_ref()) else { return };
+        let output: femtovg::renderer::WGPURenderOutput = surface.render_output().into();
+        let layer = layer.map(|l| l.create_view(&Default::default()));
+        let target = layer.as_ref().unwrap_or(&output.view);
+        self.pending.borrow_mut().extend(crate::glass::draw(device, queue, target, panes));
     }
 
     fn present_surface(

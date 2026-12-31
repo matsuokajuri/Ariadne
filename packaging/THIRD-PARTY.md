@@ -770,11 +770,12 @@ its own.
 
 i-slint-renderer-femtovg 1.19.1 (GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR
 LicenseRef-Slint-Software-3.0, © SixtyFPS GmbH; used here under GPL-3.0-only) is vendored to
-`third_party/i-slint-renderer-femtovg` and used through `[patch.crates-io]`, with one change by
-Ariadne, recorded in `third_party/i-slint-renderer-femtovg/patches/ariadne-last-pass.patch`: with
+`third_party/i-slint-renderer-femtovg` and used through `[patch.crates-io]`, with two changes by
+Ariadne, recorded in `third_party/i-slint-renderer-femtovg/patches`. `ariadne-last-pass.patch`: with
 wgpu, an application can have the window drawn into a floating-point texture and put it on the
 surface itself, for HDR output and display profiles, and an image can stand in for a floating-point
-texture.
+texture. `ariadne-glass.patch`, on top of it: an application can draw some of the `backdrop-blur`s
+itself, with what is under them at hand.
 
 ### i-slint-backend-winit
 

@@ -36,6 +36,8 @@ pub struct Settings {
     /// 0 跟随系统，1 浅色，2 深色。
     pub theme: u8,
     pub mica: bool,
+    /// 按钮、菜单和面板的材质：0 看显卡，1 折射，2 只磨砂，3 不透明（见 `glass.rs`）。
+    pub panes: u8,
     /// 界面的动画；系统关了动画效果，开着也没有。
     pub moves: bool,
     pub hints: bool,
@@ -177,6 +179,7 @@ impl Default for Settings {
             lang: String::new(),
             theme: 0,
             mica: true,
+            panes: 0,
             moves: true,
             hints: true,
             window: 0,
@@ -651,6 +654,9 @@ fn sides(v: i32) -> String {
 const TONES: &[Key] = &[key!("跟随主题"), key!("白色"), key!("米黄"), key!("夜间")];
 const FLOWS: &[Key] = &[key!("连续滚动"), key!("单页"), key!("双页")];
 
+/// 按钮、菜单和面板的材质，见 `glass.rs`。
+pub const PANES: &[Key] = &[key!("自动"), key!("折射"), key!("毛玻璃"), key!("不透明")];
+
 use At::{App, Own};
 use Kind::{Bands, Button, Enter, File, Ink, List, Pick, Said, Sample, Step, Switch};
 
@@ -679,6 +685,12 @@ pub const TABS: &[Tab] = &[
                         key!("窗口透明效果"),
                         key!("窗口背景透出桌面颜色。重新启动 Ariadne 后生效"),
                         Switch(Own(|s| &mut s.mica)),
+                    ),
+                    row(
+                        "panes",
+                        key!("玻璃效果"),
+                        key!("按钮、菜单和面板的材质"),
+                        Pick(PANES, Own(|s| &mut s.panes)),
                     ),
                     row(
                         "moves",

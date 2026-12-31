@@ -95,7 +95,7 @@ Selain itu, kontrol video ditampilkan di atas gambar dan disembunyikan saat mous
 - **Pendekodean perangkat keras**: H.264, HEVC, AV1, dan VP9 didekode oleh kartu grafis; jika kartu grafis tidak mendukungnya, program otomatis beralih ke pendekodean perangkat lunak.
 - **HDR**: jika HDR diaktifkan pada layar, foto dan video HDR ditampilkan dengan kecerahan sebenarnya; jika tidak, foto dan video tersebut dikonversi sesuai dengan profil warna layar.
 - **Resolusi super video RTX**: saat video ditampilkan lebih besar, kartu grafis NVIDIA RTX merekonstruksi detailnya. Nonaktif secara default dan dapat diaktifkan di pengaturan; video HDR tidak diproses.
-- **Integrasi sistem**: mendukung tema gelap dan terang, latar belakang Mica, serta tata letak Snap pada tombol maksimalkan di Windows 11.
+- **Integrasi sistem**: mendukung tema gelap dan terang, latar belakang Mica, kontrol kaca yang membiaskan latar di belakangnya, serta tata letak Snap pada tombol maksimalkan di Windows 11.
 
 ## Format yang didukung
 
@@ -185,7 +185,7 @@ Klik tombol roda gigi di kanan atas untuk membuka pengaturan. Sebagian besar per
 
 | Tab | Pengaturan utama |
 |---|---|
-| Umum | Bahasa antarmuka, tema, animasi antarmuka, selalu di atas, perilaku saat membuka file lain, urutan file, riwayat file yang dilihat dan posisi pemutaran, asosiasi file, program pengeditan untuk setiap jenis file |
+| Umum | Bahasa antarmuka, tema, efek kaca, animasi antarmuka, selalu di atas, perilaku saat membuka file lain, urutan file, riwayat file yang dilihat dan posisi pemutaran, asosiasi file, program pengeditan untuk setiap jenis file |
 | Pemutaran | Tindakan setelah pemutaran selesai, interval maju dan mundur, fungsi roda dan klik mouse, kecerahan dan kontras, pendekodean perangkat keras, deinterlace |
 | Suara | Perangkat output, ekualiser sepuluh pita, keseimbangan, peningkatan vokal, perataan volume, volume maksimum (hingga 200%), bank suara MIDI |
 | Subtitel | Bahasa pilihan; font, ukuran, warna, garis tepi, dan latar belakang; posisi |

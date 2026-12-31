@@ -95,7 +95,7 @@ Ngoài ra, các nút điều khiển video hiển thị trên hình ảnh và t�
 - **Giải mã bằng phần cứng**: H.264, HEVC, AV1 và VP9 được giải mã bằng card đồ họa; nếu card đồ họa không hỗ trợ, chương trình tự động chuyển sang giải mã bằng phần mềm.
 - **HDR**: khi HDR được bật cho màn hình, ảnh và video HDR hiển thị với độ sáng thực; nếu không, ảnh và video được chuyển đổi theo hồ sơ màu của màn hình.
 - **Siêu phân giải video RTX**: khi video được phóng to, card đồ họa NVIDIA RTX tái tạo các chi tiết. Mặc định tắt, có thể bật trong phần cài đặt; không xử lý video HDR.
-- **Tích hợp với hệ thống**: hỗ trợ chủ đề tối và sáng, nền Mica và bố cục đính cửa sổ (Snap Layouts) của nút phóng to trong Windows 11.
+- **Tích hợp với hệ thống**: hỗ trợ chủ đề tối và sáng, nền Mica, các nút điều khiển bằng kính khúc xạ hình ảnh phía sau và bố cục đính cửa sổ (Snap Layouts) của nút phóng to trong Windows 11.
 
 ## Định dạng được hỗ trợ
 
@@ -185,7 +185,7 @@ Bấm vào nút hình bánh răng ở góc trên bên phải để mở phần c
 
 | Tab | Cài đặt chính |
 |---|---|
-| Chung | Ngôn ngữ giao diện, chủ đề, hoạt ảnh giao diện, luôn ở trên cùng, cách hoạt động khi mở tệp khác, thứ tự sắp xếp tệp, lịch sử xem tệp và vị trí phát, liên kết tệp, phần mềm chỉnh sửa cho từng loại tệp |
+| Chung | Ngôn ngữ giao diện, chủ đề, hiệu ứng kính, hoạt ảnh giao diện, luôn ở trên cùng, cách hoạt động khi mở tệp khác, thứ tự sắp xếp tệp, lịch sử xem tệp và vị trí phát, liên kết tệp, phần mềm chỉnh sửa cho từng loại tệp |
 | Phát | Hành động khi phát xong, bước tua tới và tua lại, chức năng của con lăn chuột và thao tác bấm chuột, độ sáng và độ tương phản, giải mã bằng phần cứng, khử xen kẽ |
 | Âm thanh | Thiết bị đầu ra, bộ cân bằng âm mười dải, cân bằng trái/phải, tăng cường giọng nói, cân bằng âm lượng, âm lượng tối đa (lên đến 200%), ngân hàng âm thanh MIDI |
 | Phụ đề | Ngôn ngữ ưu tiên; phông chữ, cỡ chữ, màu sắc, viền chữ và nền; vị trí hiển thị |

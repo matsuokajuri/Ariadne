@@ -104,6 +104,7 @@ async fn open(
         .await
         .map_err(|e| tf!("无法初始化显卡：{why}", why = e))?;
     crate::anew::watch(&device);
+    crate::glass::meet(&adapter.get_info(), &device, &queue);
     crate::scene::install(
         instance.clone(),
         adapter.clone(),
@@ -719,6 +720,41 @@ pub fn soft() -> Option<(wgpu::Device, wgpu::Queue)> {
     pollster::block_on(adapter.request_device(&Default::default())).ok()
 }
 
+/// 贴图里每个像素的四个字节，一行一行。
+#[cfg(test)]
+pub fn read_back(device: &wgpu::Device, queue: &wgpu::Queue, t: &wgpu::Texture) -> Vec<u8> {
+    let (w, h) = (t.width(), t.height());
+    let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: u64::from(row * h),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut enc = device.create_command_encoder(&Default::default());
+    enc.copy_texture_to_buffer(
+        t.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &buffer,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(row),
+                rows_per_image: None,
+            },
+        },
+        t.size(),
+    );
+    queue.submit([enc.finish()]);
+    buffer
+        .slice(..)
+        .map_async(wgpu::MapMode::Read, |r| r.unwrap());
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+    let all = buffer.slice(..).get_mapped_range().unwrap();
+    all.chunks(row as usize)
+        .flat_map(|l| l[..w as usize * 4].to_vec())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -748,38 +784,7 @@ mod tests {
     }
 
     fn read(gpu: &Gpu, t: &wgpu::Texture) -> Vec<u8> {
-        let (w, h) = (t.width(), t.height());
-        let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: None,
-            size: u64::from(row * h),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut enc = gpu.device.create_command_encoder(&Default::default());
-        enc.copy_texture_to_buffer(
-            t.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(row),
-                    rows_per_image: None,
-                },
-            },
-            t.size(),
-        );
-        gpu.queue.submit([enc.finish()]);
-        buffer
-            .slice(..)
-            .map_async(wgpu::MapMode::Read, |r| r.unwrap());
-        gpu.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .unwrap();
-        let all = buffer.slice(..).get_mapped_range().unwrap();
-        all.chunks(row as usize)
-            .flat_map(|l| l[..w as usize * 4].to_vec())
-            .collect()
+        read_back(&gpu.device, &gpu.queue, t)
     }
 
     /// 留着高光的那种也一样：线性的光差不到百分之一。

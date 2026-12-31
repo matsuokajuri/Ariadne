@@ -95,7 +95,7 @@ Ponadto elementy sterujące wideo są wyświetlane na obrazie i znikają, gdy my
 - **Dekodowanie sprzętowe**: formaty H.264, HEVC, AV1 i VP9 są dekodowane przez kartę graficzną, a jeśli karta ich nie obsługuje, program automatycznie przełącza się na dekodowanie programowe.
 - **HDR**: gdy na ekranie włączony jest tryb HDR, zdjęcia i wideo HDR są wyświetlane z rzeczywistą jasnością. W przeciwnym razie są konwertowane zgodnie z profilem kolorów ekranu.
 - **Superrozdzielczość wideo RTX**: gdy wideo jest wyświetlane w powiększeniu, karta graficzna NVIDIA RTX odtwarza jego szczegóły. Domyślnie wyłączona, można ją włączyć w ustawieniach; wideo HDR nie jest przetwarzane.
-- **Integracja z systemem**: obsługiwane są motywy ciemny i jasny, tło Mica oraz układy przyciągania przycisku maksymalizacji w systemie Windows 11.
+- **Integracja z systemem**: obsługiwane są motywy ciemny i jasny, tło Mica, szklane elementy sterujące załamujące obraz w tle oraz układy przyciągania przycisku maksymalizacji w systemie Windows 11.
 
 ## Obsługiwane formaty
 
@@ -185,7 +185,7 @@ Kliknij przycisk koła zębatego w prawym górnym rogu, aby otworzyć ustawienia
 
 | Karta | Główne ustawienia |
 |---|---|
-| Ogólne | Język interfejsu, motyw, animacje interfejsu, okno zawsze na wierzchu, działanie przy otwieraniu kolejnego pliku, sposób sortowania plików, zapamiętywanie pozycji przeglądania i odtwarzania, skojarzenia plików, program do edycji dla każdego typu plików |
+| Ogólne | Język interfejsu, motyw, efekt szkła, animacje interfejsu, okno zawsze na wierzchu, działanie przy otwieraniu kolejnego pliku, sposób sortowania plików, zapamiętywanie pozycji przeglądania i odtwarzania, skojarzenia plików, program do edycji dla każdego typu plików |
 | Odtwarzanie | Czynność po zakończeniu odtwarzania, krok przewijania, funkcje kółka i kliknięcia myszy, jasność i kontrast, dekodowanie sprzętowe, usuwanie przeplotu |
 | Dźwięk | Urządzenie wyjściowe, dziesięciopasmowy korektor, balans, wzmocnienie głosu, wyrównywanie głośności, maksymalna głośność (do 200%), bank dźwięków MIDI |
 | Napisy | Preferowany język; czcionka, rozmiar, kolor, kontur i tło; położenie |

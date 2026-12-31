@@ -3977,6 +3977,14 @@ msgstr "Không thể đăng ký liên kết tệp"
 msgid "未能完全移除文件关联"
 msgstr "Không thể gỡ bỏ hoàn toàn liên kết tệp"
 
+#: ariadne/src/app/options.rs
+msgid "Windows 的透明效果已关闭，当前为“{name}”"
+msgstr "Hiệu ứng trong suốt đang tắt trong Windows. Hiện tại: “{name}”"
+
+#: ariadne/src/app/options.rs
+msgid "根据显卡性能自动选择，当前为“{name}”"
+msgstr "Tự động chọn theo hiệu năng của card đồ họa. Hiện tại: “{name}”"
+
 #: ariadne/src/app/outlet.rs
 msgid "“{old}”已断开，音频输出已切换到“{new}”"
 msgstr "“{old}” đã ngắt kết nối. Âm thanh đã chuyển sang “{new}”"
@@ -6675,6 +6683,26 @@ msgstr "Tái tạo chi tiết bằng card đồ họa NVIDIA RTX khi video đư�
 #: ariadne/src/settings.rs
 msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
 msgstr "Tự động dùng nền tương phản khi màu nội dung gần giống nền đã chọn"
+
+#: ariadne/src/settings.rs
+msgid "玻璃效果"
+msgstr "Hiệu ứng kính"
+
+#: ariadne/src/settings.rs
+msgid "按钮、菜单和面板的材质"
+msgstr "Chất liệu của nút, menu và bảng điều khiển"
+
+#: ariadne/src/settings.rs
+msgid "折射"
+msgstr "Khúc xạ"
+
+#: ariadne/src/settings.rs
+msgid "毛玻璃"
+msgstr "Kính mờ"
+
+#: ariadne/src/settings.rs
+msgid "不透明"
+msgstr "Đục"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"

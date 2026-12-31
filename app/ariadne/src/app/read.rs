@@ -176,7 +176,7 @@ impl App {
             r.layout(&ui);
         }
         if let Some(n) = &mut self.notes {
-            n.show(&ui, &r.strip.seen(), self.show.is_some());
+            n.show(&ui, &r.strip.shown(), self.show.is_some());
         }
         let page = r.page();
         let d = ui.global::<Doc>();

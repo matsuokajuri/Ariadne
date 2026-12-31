@@ -95,7 +95,7 @@ In addition, video controls appear over the picture and hide when the mouse is s
 - **Hardware decoding**: H.264, HEVC, AV1 and VP9 are decoded by the graphics card, with an automatic switch to software decoding when the card does not support them.
 - **HDR**: when HDR is turned on for the display, HDR photos and videos are shown at their actual brightness; otherwise they are converted according to the color profile of the display.
 - **RTX Video Super Resolution**: when a video is shown enlarged, an NVIDIA RTX graphics card reconstructs its detail. Off by default; turn it on in the settings. HDR videos are not processed.
-- **System integration**: dark and light themes, the Mica background, and the snap layouts of the Windows 11 maximize button are supported.
+- **System integration**: dark and light themes, the Mica background, controls made of glass that refracts what is behind them, and the snap layouts of the Windows 11 maximize button are supported.
 
 ## Supported formats
 
@@ -185,7 +185,7 @@ Click the gear button at the top right to open the settings. Most changes take e
 
 | Tab | Main settings |
 |---|---|
-| General | Interface language, theme, interface animations, always on top, behavior when opening another file, file order, history of viewed files and playback positions, file associations, the editor for each type of file |
+| General | Interface language, theme, glass effect, interface animations, always on top, behavior when opening another file, file order, history of viewed files and playback positions, file associations, the editor for each type of file |
 | Playback | Action when playback ends, step for skipping forward and back, functions of the mouse wheel and clicks, brightness and contrast, hardware decoding, deinterlacing |
 | Sound | Output device, ten-band equalizer, balance, voice enhancement, volume leveling, maximum volume (up to 200%), MIDI sound bank |
 | Subtitles | Preferred language; font, size, color, outline and background; position |

@@ -167,7 +167,9 @@ impl Films {
         }
         sync(&self.cells, cells);
         sync(&self.prints, prints);
-        ui.global::<Side>().set_film_x(-self.off);
+        let side = ui.global::<Side>();
+        side.set_film_x(-self.off);
+        side.set_film_w(long);
 
         let mut want: Vec<usize> = list
             .into_iter()

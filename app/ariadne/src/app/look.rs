@@ -749,13 +749,16 @@ impl App {
         let r = self.view.rect(s);
         let unit = f64::from(self.ui().window().scale_factor().max(0.1));
         let px = |v: f32| f64::from(v) * unit;
+        // 从标题栏、侧栏这些玻璃底下过的也看得见。
+        let [left, top, right, bottom] = crate::reader::past(&self.ui());
+        let win = (s.win.0 + left + right, s.win.1 + top + bottom);
         // 一张贴图放得下多少就多画多少。
         let most = |win: f32| ((f64::from(pixels::MAX_SIDE) / px(win) - 1.0) / 2.0).max(0.0);
         Part::seen(
             (px(r.w), px(r.h)),
-            (px(r.x), px(r.y)),
-            (px(s.win.0), px(s.win.1)),
-            (spare.0.min(most(s.win.0)), spare.1.min(most(s.win.1))),
+            (px(r.x + left), px(r.y + top)),
+            (px(win.0), px(win.1)),
+            (spare.0.min(most(win.0)), spare.1.min(most(win.1))),
         )
     }
 

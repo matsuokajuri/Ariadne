@@ -3977,6 +3977,14 @@ msgstr "Asosiasi file tidak dapat didaftarkan"
 msgid "未能完全移除文件关联"
 msgstr "Asosiasi file tidak dapat dihapus sepenuhnya"
 
+#: ariadne/src/app/options.rs
+msgid "Windows 的透明效果已关闭，当前为“{name}”"
+msgstr "Efek transparansi dinonaktifkan di Windows. Saat ini: “{name}”"
+
+#: ariadne/src/app/options.rs
+msgid "根据显卡性能自动选择，当前为“{name}”"
+msgstr "Dipilih otomatis berdasarkan kinerja kartu grafis. Saat ini: “{name}”"
+
 #: ariadne/src/app/outlet.rs
 msgid "“{old}”已断开，音频输出已切换到“{new}”"
 msgstr "“{old}” terputus. Output audio beralih ke “{new}”"
@@ -6675,6 +6683,26 @@ msgstr "Merekonstruksi detail dengan kartu grafis NVIDIA RTX saat video ditampil
 #: ariadne/src/settings.rs
 msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
 msgstr "Latar belakang yang kontras digunakan secara otomatis jika warna konten mirip dengan latar belakang yang dipilih"
+
+#: ariadne/src/settings.rs
+msgid "玻璃效果"
+msgstr "Efek kaca"
+
+#: ariadne/src/settings.rs
+msgid "按钮、菜单和面板的材质"
+msgstr "Material tombol, menu, dan panel"
+
+#: ariadne/src/settings.rs
+msgid "折射"
+msgstr "Pembiasan"
+
+#: ariadne/src/settings.rs
+msgid "毛玻璃"
+msgstr "Kaca buram"
+
+#: ariadne/src/settings.rs
+msgid "不透明"
+msgstr "Buram penuh"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"

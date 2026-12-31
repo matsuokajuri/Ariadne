@@ -95,7 +95,7 @@ Além disso, os controles de vídeo são exibidos sobre a imagem e ocultados qua
 - **Decodificação por hardware**: H.264, HEVC, AV1 e VP9 são decodificados pela placa de vídeo, com mudança automática para a decodificação por software quando a placa não oferece suporte a esses formatos.
 - **HDR**: quando o HDR está ativado no monitor, as fotos e os vídeos HDR são exibidos com o brilho real; caso contrário, são convertidos de acordo com o perfil de cores do monitor.
 - **Super-resolução de vídeo RTX**: quando um vídeo é exibido ampliado, uma placa de vídeo NVIDIA RTX reconstrói os detalhes. Desativada por padrão, pode ser ativada nas configurações; vídeos HDR não são processados.
-- **Integração com o sistema**: há suporte para os temas escuro e claro, o plano de fundo Mica e os layouts de ajuste do botão Maximizar do Windows 11.
+- **Integração com o sistema**: há suporte para os temas escuro e claro, o plano de fundo Mica, controles de vidro que refratam o que está atrás deles e os layouts de ajuste do botão Maximizar do Windows 11.
 
 ## Formatos compatíveis
 
@@ -185,7 +185,7 @@ Clique no botão de engrenagem no canto superior direito para abrir as configura
 
 | Guia | Principais configurações |
 |---|---|
-| Geral | Idioma da interface, tema, animações da interface, janela sempre visível, comportamento ao abrir outro arquivo, classificação dos arquivos, registro das posições de exibição e reprodução, associações de arquivo, software de edição para cada tipo de arquivo |
+| Geral | Idioma da interface, tema, efeito de vidro, animações da interface, janela sempre visível, comportamento ao abrir outro arquivo, classificação dos arquivos, registro das posições de exibição e reprodução, associações de arquivo, software de edição para cada tipo de arquivo |
 | Reprodução | Ação ao final da reprodução, intervalo de avanço e retrocesso, funções da roda e dos cliques do mouse, brilho e contraste, decodificação por hardware, desentrelaçamento |
 | Som | Dispositivo de saída, equalizador de dez bandas, balanço, realce de voz, nivelamento de volume, volume máximo (até 200%), banco de sons MIDI |
 | Legendas | Idioma preferencial; fonte, tamanho, cor, contorno e plano de fundo; posição |

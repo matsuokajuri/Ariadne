@@ -3977,6 +3977,14 @@ msgstr "फ़ाइल संबद्धताएँ पंजीकृत न
 msgid "未能完全移除文件关联"
 msgstr "फ़ाइल संबद्धताएँ पूरी तरह से हटाई नहीं जा सकीं"
 
+#: ariadne/src/app/options.rs
+msgid "Windows 的透明效果已关闭，当前为“{name}”"
+msgstr "Windows में पारदर्शिता प्रभाव बंद हैं। वर्तमान: “{name}”"
+
+#: ariadne/src/app/options.rs
+msgid "根据显卡性能自动选择，当前为“{name}”"
+msgstr "ग्राफ़िक्स कार्ड के प्रदर्शन के आधार पर अपने-आप चुना गया। वर्तमान: “{name}”"
+
 #: ariadne/src/app/outlet.rs
 msgid "“{old}”已断开，音频输出已切换到“{new}”"
 msgstr "“{old}” डिस्कनेक्ट हो गया है। ऑडियो आउटपुट अब “{new}” पर है"
@@ -6675,6 +6683,26 @@ msgstr "वीडियो बड़ा करके दिखाए जान�
 #: ariadne/src/settings.rs
 msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
 msgstr "जब सामग्री का रंग चुनी गई पृष्ठभूमि के करीब हो, तो विपरीत रंग की पृष्ठभूमि अपने आप उपयोग की जाती है"
+
+#: ariadne/src/settings.rs
+msgid "玻璃效果"
+msgstr "ग्लास प्रभाव"
+
+#: ariadne/src/settings.rs
+msgid "按钮、菜单和面板的材质"
+msgstr "बटन, मेनू और पैनल की सामग्री"
+
+#: ariadne/src/settings.rs
+msgid "折射"
+msgstr "अपवर्तन"
+
+#: ariadne/src/settings.rs
+msgid "毛玻璃"
+msgstr "फ्रॉस्टेड"
+
+#: ariadne/src/settings.rs
+msgid "不透明"
+msgstr "अपारदर्शी"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"

@@ -95,7 +95,7 @@ Darüber hinaus werden bei Videos die Bedienelemente über dem Bild eingeblendet
 - **Hardwaredecodierung**: H.264, HEVC, AV1 und VP9 werden von der Grafikkarte decodiert. Wenn die Grafikkarte ein Format nicht unterstützt, wird automatisch auf Softwaredecodierung umgeschaltet.
 - **HDR**: Wenn HDR für den Bildschirm eingeschaltet ist, werden HDR-Fotos und -Videos mit ihrer tatsächlichen Helligkeit angezeigt; andernfalls werden sie anhand des Farbprofils des Bildschirms umgerechnet.
 - **RTX-Videohochskalierung**: Wird ein Video vergrößert wiedergegeben, rekonstruiert eine NVIDIA-RTX-Grafikkarte die Details. Standardmäßig ausgeschaltet, in den Einstellungen einschaltbar; HDR-Videos werden nicht verarbeitet.
-- **Systemintegration**: Unterstützt werden dunkles und helles Design, der Mica-Hintergrund sowie die Andocklayouts der Schaltfläche „Maximieren“ in Windows 11.
+- **Systemintegration**: Unterstützt werden dunkles und helles Design, der Mica-Hintergrund, Bedienelemente aus Glas, das den Hintergrund bricht, sowie die Andocklayouts der Schaltfläche „Maximieren“ in Windows 11.
 
 ## Unterstützte Formate
 
@@ -185,7 +185,7 @@ Klicken Sie rechts oben auf die Schaltfläche mit dem Zahnrad, um die Einstellun
 
 | Registerkarte | Wichtigste Einstellungen |
 |---|---|
-| Allgemein | Sprache der Benutzeroberfläche, Design, Animationen der Oberfläche, Fenster immer im Vordergrund, Verhalten beim Öffnen einer weiteren Datei, Sortierung der Dateien, Verlauf der angezeigten Dateien und Wiedergabepositionen, Dateizuordnungen, Bearbeitungsprogramm für jeden Dateityp |
+| Allgemein | Sprache der Benutzeroberfläche, Design, Glaseffekt, Animationen der Oberfläche, Fenster immer im Vordergrund, Verhalten beim Öffnen einer weiteren Datei, Sortierung der Dateien, Verlauf der angezeigten Dateien und Wiedergabepositionen, Dateizuordnungen, Bearbeitungsprogramm für jeden Dateityp |
 | Wiedergabe | Aktion am Ende der Wiedergabe, Schrittweite beim Vor- und Zurückspringen, Funktionen von Mausrad und Mausklicks, Helligkeit und Kontrast, Hardwaredecodierung, Deinterlacing |
 | Sound | Ausgabegerät, Equalizer mit zehn Bändern, Balance, Sprachverstärkung, Lautstärkeangleichung, maximale Lautstärke (bis zu 200 %), MIDI-Soundbank |
 | Untertitel | Bevorzugte Sprache; Schriftart, Größe, Farbe, Kontur und Hintergrund; Position |

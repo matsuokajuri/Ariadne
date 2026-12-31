@@ -15,6 +15,8 @@
   （GPL-2.0，附字体例外条款），见 [`app/ariadne-read/components`](ariadne-read/components)；
 - draw.io 的图形库（Apache-2.0、CC BY 4.0），见
   [`library`](../crates/formats/specular-diagram/src/drawio/library)；
+- 玻璃材质和按钮、菜单的动画参照 Liquid Glass UI 及其所引的项目写成（MIT），见
+  [`liquid-glass.txt`](ariadne/licenses/liquid-glass.txt)；
 - 参照其他项目写成的部分：Publisher 参照 libmspub（MPL-2.0），PowerPoint 95 和 4.0 参照 libmwaw
   （MPL-2.0 或 LGPL-2.1-or-later），Project 参照 mpp-reader（LGPL-3.0-or-later），具体见各文件开头。
 

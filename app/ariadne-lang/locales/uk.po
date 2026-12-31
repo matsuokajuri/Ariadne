@@ -3977,6 +3977,14 @@ msgstr "Не вдалося зареєструвати зіставлення ф
 msgid "未能完全移除文件关联"
 msgstr "Не вдалося повністю видалити зіставлення файлів"
 
+#: ariadne/src/app/options.rs
+msgid "Windows 的透明效果已关闭，当前为“{name}”"
+msgstr "Ефекти прозорості вимкнено у Windows. Зараз: «{name}»"
+
+#: ariadne/src/app/options.rs
+msgid "根据显卡性能自动选择，当前为“{name}”"
+msgstr "Вибирається автоматично за продуктивністю відеокарти. Зараз: «{name}»"
+
 #: ariadne/src/app/outlet.rs
 msgid "“{old}”已断开，音频输出已切换到“{new}”"
 msgstr "Пристрій «{old}» від’єднано. Звук тепер виводиться на «{new}»"
@@ -6675,6 +6683,26 @@ msgstr "Відновлює деталі за допомогою відеокар
 #: ariadne/src/settings.rs
 msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
 msgstr "Якщо колір вмісту близький до вибраного тла, автоматично використовується контрастне тло"
+
+#: ariadne/src/settings.rs
+msgid "玻璃效果"
+msgstr "Ефект скла"
+
+#: ariadne/src/settings.rs
+msgid "按钮、菜单和面板的材质"
+msgstr "Матеріал кнопок, меню й панелей"
+
+#: ariadne/src/settings.rs
+msgid "折射"
+msgstr "Заломлення"
+
+#: ariadne/src/settings.rs
+msgid "毛玻璃"
+msgstr "Матове"
+
+#: ariadne/src/settings.rs
+msgid "不透明"
+msgstr "Непрозоре"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"

@@ -3977,6 +3977,14 @@ msgstr "파일 연결을 등록할 수 없습니다"
 msgid "未能完全移除文件关联"
 msgstr "파일 연결을 완전히 제거하지 못했습니다"
 
+#: ariadne/src/app/options.rs
+msgid "Windows 的透明效果已关闭，当前为“{name}”"
+msgstr "Windows의 투명 효과가 꺼져 있습니다. 현재: “{name}”"
+
+#: ariadne/src/app/options.rs
+msgid "根据显卡性能自动选择，当前为“{name}”"
+msgstr "그래픽 카드 성능에 따라 자동으로 선택됩니다. 현재: “{name}”"
+
 #: ariadne/src/app/outlet.rs
 msgid "“{old}”已断开，音频输出已切换到“{new}”"
 msgstr "“{old}” 연결이 끊어져 오디오 출력을 “{new}”(으)로 전환했습니다"
@@ -6675,6 +6683,26 @@ msgstr "비디오를 확대하여 재생할 때 NVIDIA RTX 그래픽 카드로 �
 #: ariadne/src/settings.rs
 msgid "内容与所选背景颜色相近时，自动改用对比明显的背景"
 msgstr "콘텐츠의 색이 선택한 배경과 비슷하면 대비가 뚜렷한 배경을 자동으로 사용합니다"
+
+#: ariadne/src/settings.rs
+msgid "玻璃效果"
+msgstr "유리 효과"
+
+#: ariadne/src/settings.rs
+msgid "按钮、菜单和面板的材质"
+msgstr "단추, 메뉴, 패널의 재질"
+
+#: ariadne/src/settings.rs
+msgid "折射"
+msgstr "굴절"
+
+#: ariadne/src/settings.rs
+msgid "毛玻璃"
+msgstr "반투명 유리"
+
+#: ariadne/src/settings.rs
+msgid "不透明"
+msgstr "불투명"
 
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
