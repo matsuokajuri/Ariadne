@@ -10,6 +10,7 @@ mod aloud;
 mod anew;
 mod app;
 mod axes;
+mod calm;
 mod cells;
 mod crash;
 mod cue;
@@ -497,7 +498,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             });
         }
         match e {
-            WindowEvent::DroppedFile(p) => hook.borrow_mut().dropped(p),
+            WindowEvent::DroppedFile(p) => {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_hovering(false);
+                }
+                hook.borrow_mut().dropped(p);
+            }
+            // 几个文件一起拖着，每个都报一次。
+            WindowEvent::HoveredFile(_) | WindowEvent::HoveredFileCancelled => {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_hovering(matches!(e, WindowEvent::HoveredFile(_)));
+                }
+            }
             WindowEvent::Resized(s) => {
                 // 要问系统的窗口：界面库自己记的那份，要等这里走完才更新，还是上一次的。
                 let (big, away) = w
@@ -543,6 +555,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             WindowEvent::Focused(true) => {
                 if let Some(ui) = weak.upgrade() {
                     ui.set_active(true);
+                    // 可能刚去系统设置里换过。
+                    ui.global::<P>().set_still(calm::still());
                 }
                 if let Ok(mut a) = hook.try_borrow_mut() {
                     a.look_for_reader();

@@ -5720,6 +5720,14 @@ msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
 msgstr "Цвета рабочего стола просвечивают через фон окна. Изменения вступят в силу после перезапуска Ariadne"
 
 #: ariadne/src/settings.rs
+msgid "界面动画"
+msgstr "Анимация интерфейса"
+
+#: ariadne/src/settings.rs
+msgid "切换页面和打开菜单时显示过渡动画。Windows 的动画效果关闭时始终不显示"
+msgstr "Показывать плавные переходы при смене страниц и открытии меню. Не показываются, если в Windows отключены эффекты анимации"
+
+#: ariadne/src/settings.rs
 msgid "显示按钮提示"
 msgstr "Показывать подсказки для кнопок"
 
@@ -7252,6 +7260,10 @@ msgstr "Неверный пароль. Повторите попытку"
 #: ariadne/ui/pages.slint
 msgid "无法打开此文件"
 msgstr "Не удаётся открыть этот файл"
+
+#: ariadne/ui/app.slint
+msgid "松开鼠标以打开文件"
+msgstr "Отпустите, чтобы открыть файл"
 
 #: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"

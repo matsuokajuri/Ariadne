@@ -185,7 +185,7 @@ Klik tombol roda gigi di kanan atas untuk membuka pengaturan. Sebagian besar per
 
 | Tab | Pengaturan utama |
 |---|---|
-| Umum | Bahasa antarmuka, tema, selalu di atas, perilaku saat membuka file lain, urutan file, riwayat file yang dilihat dan posisi pemutaran, asosiasi file, program pengeditan untuk setiap jenis file |
+| Umum | Bahasa antarmuka, tema, animasi antarmuka, selalu di atas, perilaku saat membuka file lain, urutan file, riwayat file yang dilihat dan posisi pemutaran, asosiasi file, program pengeditan untuk setiap jenis file |
 | Pemutaran | Tindakan setelah pemutaran selesai, interval maju dan mundur, fungsi roda dan klik mouse, kecerahan dan kontras, pendekodean perangkat keras, deinterlace |
 | Suara | Perangkat output, ekualiser sepuluh pita, keseimbangan, peningkatan vokal, perataan volume, volume maksimum (hingga 200%), bank suara MIDI |
 | Subtitel | Bahasa pilihan; font, ukuran, warna, garis tepi, dan latar belakang; posisi |

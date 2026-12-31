@@ -2,8 +2,9 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, Keycap, IconButton, Stepper, Here } from "parts.slint";
-import { Look } from "types.slint";
+import { P, Keys, Icons, Icon, Label, Keycap, IconButton, Stepper, Here, Slot, Float, Move } from "parts.slint";
+import { Look, Desk } from "types.slint";
+import { Kinds, Tile } from "kinds.slint";
 import { Caption, Captions } from "pages.slint";
 
 export enum OptKind { toggle, pick, list, step, ink, file, bands, button, said, key, sample, enter, chips }
@@ -108,13 +109,15 @@ component Switch inherits Rectangle {
     accessible-action-default => { root.flip(); }
     Here { here: root.here; landed => { root.landed(); } }
     Rectangle {
+        // 按住的时候拉长一点，松手滑过去
         property <length> side: ta.has-hover ? 14px : 12px;
-        x: root.on ? root.width - 10px - self.side / 2 : 10px - self.side / 2;
-        width: self.side;
+        property <length> long: ta.pressed ? 17px : self.side;
+        x: root.on ? root.width - 3px - (14px - self.side) / 2 - self.long : 3px + (14px - self.side) / 2;
+        width: self.long;
         height: self.side;
         border-radius: self.side / 2;
         background: root.on ? P.on-accent : P.ink2;
-        animate x, side { duration: P.quick; easing: ease-out; }
+        animate x, side, long { duration: P.glide; easing: ease-out-quint; }
     }
     ta := TouchArea { enabled: root.can; clicked => { root.flip(); } }
 }
@@ -131,16 +134,31 @@ component Picks inherits Rectangle {
     accessible-role: radio-group;
     accessible-label: root.label;
     accessible-description: root.note;
+    property <length> slot-x;
+    property <length> slot-w;
+    property <bool> glides;
     height: 32px;
     border-radius: 8px;
     background: P.hover;
+    Slot { x: root.slot-x; width: root.slot-w; glides: root.glides; }
     HorizontalLayout {
         padding: 2px;
         for n[i] in root.names: Rectangle {
+            property <bool> now: i == root.at;
+            function put(glides: bool) {
+                if (self.now) {
+                    root.glides = glides;
+                    root.slot-x = self.x;
+                    root.slot-w = self.width;
+                }
+            }
+            init => { self.put(false); }
+            changed now => { self.put(true); }
+            changed x => { self.put(false); }
+            changed width => { self.put(false); }
             border-radius: 6px;
-            background: i == root.at ? P.raised : one.has-hover ? P.hover : transparent;
-            border-width: i == root.at ? 1px : 0px;
-            border-color: P.line;
+            background: i != root.at && one.has-hover ? P.hover : transparent;
+            animate background { duration: P.quick; easing: ease-out; }
             accessible-role: radio-button;
             accessible-label: n;
             accessible-checkable: true;
@@ -441,12 +459,12 @@ component OptRow inherits VerticalLayout {
                 if root.item.kind == OptKind.said: Label { accessible-role: none; text: root.item.text; color: P.ink2; }
                 if root.item.kind == OptKind.file: HorizontalLayout {
                     spacing: 4px;
-                    if root.item.moved: IconButton { side: 32px; icon-size: 14px; icon: Icons.cross; tip: T.t("恢复自动选择"); clicked => { Options.restore(root.item.id); } }
+                    if root.item.moved: IconButton { side: 32px; icon-size: 14px; icon: Icons.cross; sheet: true; tip: T.t("恢复自动选择"); clicked => { Options.restore(root.item.id); } }
                     Push { text: root.item.text; label: root.item.name; note: root.item.note; here: root.here; landed => { Options.land(root.item.id, 0); } clicked => { Options.press(root.item.id); } }
                 }
                 if root.item.kind == OptKind.key: HorizontalLayout {
                     spacing: 4px;
-                    if root.item.moved && Options.waiting != root.item.id: IconButton { side: 28px; icon-size: 16px; icon: Icons.undo; tip: T.t("恢复默认快捷键"); clicked => { Options.restore(root.item.id); } }
+                    if root.item.moved && Options.waiting != root.item.id: IconButton { side: 28px; icon-size: 16px; icon: Icons.undo; sheet: true; tip: T.t("恢复默认快捷键"); clicked => { Options.restore(root.item.id); } }
                     Rectangle {
                         height: 28px;
                         border-radius: 8px;
@@ -500,7 +518,8 @@ component TabRow inherits Rectangle {
     callback clicked();
     height: 36px;
     border-radius: 8px;
-    background: ta.pressed ? P.press : root.on || ta.has-hover ? P.hover : transparent;
+    in property <color> tint;
+    background: ta.pressed ? P.press : !root.on && ta.has-hover ? P.hover : transparent;
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: tab;
     accessible-label: root.text;
@@ -510,20 +529,12 @@ component TabRow inherits Rectangle {
     accessible-item-count: root.count;
     Here { here: root.on && Options.aim == "#tabs"; landed => { Options.land("#tabs", root.index); } }
     accessible-action-default => { root.clicked(); }
-    Rectangle {
-        x: 0;
-        width: 3px;
-        height: root.on ? 16px : 0px;
-        border-radius: 1.5px;
-        background: P.accent;
-        animate height { duration: P.quick; easing: ease-out; }
-    }
     HorizontalLayout {
-        padding-left: 14px;
+        padding-left: 8px;
         padding-right: 8px;
-        spacing: 12px;
-        VerticalLayout { alignment: center; Icon { commands: root.icon; ink: root.on ? P.ink : P.ink2; } }
-        Label { text: root.text; horizontal-stretch: 1; overflow: elide; }
+        spacing: 10px;
+        VerticalLayout { alignment: center; Tile { size: 24px; icon: root.icon; tint: root.tint; } }
+        Label { text: root.text; font-weight: root.on ? 600 : 400; horizontal-stretch: 1; overflow: elide; }
     }
     ta := TouchArea { clicked => { root.clicked(); } }
     if root.on && Options.aim == "#tabs": Ring { width: 100%; height: 100%; border-radius: 8px; }
@@ -531,7 +542,14 @@ component TabRow inherits Rectangle {
 
 export struct Picked { id: string, at: int }
 
+// 悬浮窗里的内容：左边分类，右边选项。放在哪里、多大、怎么出来由 app 定
 export component SettingsPage inherits Rectangle {
+    callback shut();
+    // 看得见的一页有多高
+    out property <length> page-h: page.height;
+    // 窗口很矮时不写标题，分类才放得下
+    property <length> head: root.height < 430px ? 0px : 38px;
+    background: P.sheet-side;
     in property <image> picture;
     in property <bool> has-picture;
     callback leave-text();
@@ -547,12 +565,27 @@ export component SettingsPage inherits Rectangle {
     property <length> drop-right;
     property <length> drop-top;
     property <length> drop-h;
-    property <bool> tight: root.width < 860px;
+    property <bool> tight: root.width < 820px;
     // 侧栏按最长的一项定宽，各语言长短不一
-    property <length> side: max(root.tight ? 176px : 220px, min(root.tight ? 256px : 280px, sorts.preferred-width));
+    property <length> side: max(root.tight ? 176px : 212px, min(root.tight ? 256px : 272px, sorts.preferred-width));
     // 点进去以前看到哪里
     property <length> kept-y;
-    background: P.ground;
+    // 换了一类：新的一页浮上来
+    property <float> k: 1;
+    property <bool> snap;
+    animate k { duration: root.snap ? 0ms : P.glide; easing: ease-out-quint; }
+    function rise() {
+        root.snap = true;
+        root.k = 0;
+        root.snap = false;
+        root.k = 1;
+    }
+    pure function sort-icon(i: int) -> string {
+        i == 0 ? Icons.sliders : i == 1 ? Icons.movie : i == 2 ? Icons.sound : i == 3 ? Icons.subtitle : i == 4 ? Icons.picture : i == 5 ? Icons.document : i == 6 ? Icons.keyboard : Icons.info
+    }
+    pure function sort-tint(i: int) -> color {
+        i == 0 ? Kinds.tint(Desk.text) : i == 1 ? Kinds.tint(Desk.video) : i == 2 ? Kinds.tint(Desk.music) : i == 3 ? Kinds.tint(Desk.slides) : i == 4 ? Kinds.tint(Desk.picture) : i == 5 ? Kinds.tint(Desk.paper) : i == 6 ? Kinds.tint(Desk.font) : P.ink2
+    }
     // 不再停在哪一项上：焦点还给主窗口
     property <string> aim: Options.aim;
     changed aim => { if (root.aim == "" && !box.has-focus) { root.leave-text(); } }
@@ -569,6 +602,7 @@ export component SettingsPage inherits Rectangle {
     public function enter(in: bool) {
         root.dropped = "";
         if (in) { root.kept-y = page.content-y; page.content-y = 0px; } else { page.content-y = root.kept-y; }
+        root.rise();
     }
     // 单子拉开着就先收起它
     public function fold() -> bool {
@@ -593,6 +627,24 @@ export component SettingsPage inherits Rectangle {
 
     TouchArea { clicked => { root.leave-text(); } }
 
+    Rectangle {
+        x: root.side;
+        width: root.width - self.x;
+        background: P.sheet;
+    }
+    // 选中的那一类，换一个就滑过去
+    if Options.query == "": Rectangle {
+        property <length> to: 62px + root.head + Options.tab * 38px;
+        x: 16px;
+        y: self.to;
+        width: root.side - 24px;
+        height: 36px;
+        border-radius: 8px;
+        background: P.hover;
+        animate y { duration: P.glide; easing: ease-out-quint; }
+        Rectangle { x: 0; width: 3px; height: 16px; border-radius: 1.5px; background: P.accent; }
+    }
+
     sorts := VerticalLayout {
         x: 0;
         width: root.side;
@@ -600,12 +652,16 @@ export component SettingsPage inherits Rectangle {
         padding-right: 8px;
         spacing: 2px;
         alignment: start;
+        if root.head > 0px: Rectangle {
+            height: 36px;
+            Label { accessible-id: "role:heading"; x: 4px; y: 4px; text: T.t("设置"); font-size: 16px; font-weight: 600; }
+        }
         Rectangle {
             height: 32px;
             border-radius: 8px;
             border-width: 1px;
-            border-color: box.has-focus ? P.accent : P.line2;
-            background: P.surface;
+            border-color: box.has-focus ? P.accent : P.line;
+            background: P.hover;
             Icon { x: 9px; size: 14px; commands: Icons.search; ink: P.ink3; }
             box := TextInput {
                 x: 30px;
@@ -616,6 +672,7 @@ export component SettingsPage inherits Rectangle {
                 color: P.ink;
                 single-line: true;
                 selection-background-color: P.accent.with-alpha(40%);
+                selection-foreground-color: self.color;
                 text <=> Options.query;
                 accessible-label: T.t("搜索设置");
                 edited => { root.dropped = ""; Options.typed(); }
@@ -625,60 +682,105 @@ export component SettingsPage inherits Rectangle {
                         root.leave-text();
                         return accept;
                     }
+                    if (e.text == Key.Backtab || (e.text == Key.Tab && e.modifiers.shift)) { off.take(); return accept; }
                     if (e.text == Key.Return || e.text == Key.DownArrow || (e.text == Key.Tab && !e.modifiers.shift)) {
                         root.leave-text();
                         Options.dive();
                         return accept;
                     }
-                    reject
+                    Keys.chord(e) ? accept : reject
                 }
             }
             if box.text == "": Label { accessible-role: none; x: 30px; text: T.t("搜索设置"); color: P.ink3; }
-            if box.text != "": IconButton { x: parent.width - 28px; y: 3px; side: 26px; icon-size: 14px; icon: Icons.cross; tip: T.t("清除"); below: true; clicked => { Options.query = ""; Options.typed(); root.leave-text(); } }
+            if box.text != "": IconButton { x: parent.width - 28px; y: 3px; side: 26px; icon-size: 14px; icon: Icons.cross; sheet: true; tip: T.t("清除"); below: true; clicked => { Options.query = ""; Options.typed(); root.leave-text(); } }
         }
         Rectangle { height: 10px; }
         for t[i] in Options.tabs: TabRow {
             text: t;
             index: i;
             count: Options.tabs.length;
-            icon: i == 0 ? Icons.sliders : i == 1 ? Icons.movie : i == 2 ? Icons.sound : i == 3 ? Icons.subtitle : i == 4 ? Icons.picture : i == 5 ? Icons.document : i == 6 ? Icons.keyboard : Icons.info;
+            icon: root.sort-icon(i);
+            tint: root.sort-tint(i);
             on: Options.query == "" && i == Options.tab;
             clicked => { root.dropped = ""; root.leave-text(); Options.pick-tab(i); }
         }
     }
 
+    // 这一页叫什么，和关掉它的按钮；不跟着滚
+    Rectangle {
+        x: root.side;
+        y: 0;
+        width: root.width - self.x;
+        height: 64px;
+        HorizontalLayout {
+            padding-left: root.tight ? 20px : 28px;
+            padding-right: 60px;
+            spacing: 12px;
+            opacity: root.k;
+            if Options.inside == "": VerticalLayout { alignment: center; Tile { size: 32px; icon: Options.query != "" ? Icons.search : root.sort-icon(Options.tab); tint: Options.query != "" ? P.ink2 : root.sort-tint(Options.tab); } }
+            if Options.inside == "": Label { accessible-id: "role:heading"; text: Options.query != "" ? T.t("搜索设置") : Options.tabs[Options.tab]; font-size: 20px; font-weight: 600; horizontal-stretch: 1; overflow: elide; }
+            if Options.inside != "": HorizontalLayout {
+                spacing: 4px;
+                VerticalLayout { alignment: center; IconButton { side: 32px; icon-size: 16px; move: Move.back; icon: Icons.left; sheet: true; tip: T.t("返回"); keys: "Esc"; below: true; clicked => { root.dropped = ""; Options.close(); } } }
+                Label { text: Options.inside-of; color: P.ink2; }
+                VerticalLayout { alignment: center; Icon { size: 12px; commands: Icons.right; ink: P.ink3; } }
+                Label { accessible-id: "role:heading"; text: Options.inside; font-size: 16px; font-weight: 600; horizontal-stretch: 1; overflow: elide; }
+            }
+        }
+        off := IconButton {
+            x: parent.width - self.width - 14px;
+            y: 14px;
+            icon: Icons.cross;
+            icon-size: 16px;
+            sheet: true;
+            below: true;
+            tip: T.t("关闭设置");
+            keys: "Ctrl+,";
+            clicked => { root.shut(); }
+            // 悬浮窗里转着走，不走到后面的内容上去
+            uses(t) => {
+                if (t == Key.Tab) { box.focus(); return true; }
+                if (t == Key.Backtab) { root.leave-text(); Options.dive(); return true; }
+                false
+            }
+        }
+        // 往下滚了才画的线
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: P.line;
+            opacity: page.content-y < 0px ? 1 : 0;
+            animate opacity { duration: P.quick; easing: ease-out; }
+        }
+    }
+
     page := Flickable {
         x: root.side;
+        y: 64px;
         width: root.width - self.x;
-        height: root.height;
+        height: root.height - self.y;
         interactive: false;
         content-width: self.width;
         content-height: max(self.height, all.preferred-height);
         property <int> turn: Options.turn;
-        changed turn => { self.content-y = 0px; root.dropped = ""; }
+        changed turn => { self.content-y = 0px; root.dropped = ""; root.rise(); }
         flicked => { root.dropped = ""; }
         all := VerticalLayout {
             x: 0;
-            width: min(page.width, 808px);
-            padding-left: 16px;
-            padding-right: 32px;
-            padding-top: 16px;
-            padding-bottom: 32px;
+            width: page.width;
+            padding-left: root.tight ? 20px : 28px;
+            padding-right: 28px;
+            padding-top: 6px + 10px * (1 - root.k);
+            padding-bottom: 28px;
             spacing: 24px;
             alignment: start;
-            if Options.inside != "": HorizontalLayout {
-                spacing: 4px;
-                IconButton { side: 32px; icon-size: 16px; icon: Icons.left; tip: T.t("返回"); keys: "Esc"; below: true; clicked => { root.dropped = ""; Options.close(); } }
-                Label { text: Options.inside-of; color: P.ink2; }
-                VerticalLayout { alignment: center; Icon { size: 12px; commands: Icons.right; ink: P.ink3; } }
-                Label { accessible-id: "role:heading"; text: Options.inside; font-weight: 600; horizontal-stretch: 1; }
-            }
+            opacity: root.k;
             for g in Options.groups: VerticalLayout {
                 spacing: 8px;
                 accessible-role: groupbox;
                 accessible-label: g.name;
                 if g.name != "": HorizontalLayout {
-                    Label { accessible-id: "role:heading"; text: g.name; font-weight: 600; horizontal-stretch: 1; }
+                    Label { accessible-id: "role:heading"; text: g.name; font-weight: 600; color: P.ink2; horizontal-stretch: 1; }
                     // 一片格式一起开、一起关
                     if g.rows.length == 1 && g.rows[0].kind == OptKind.chips: Rectangle {
                         width: whole-text.preferred-width + 16px;
@@ -697,11 +799,11 @@ export component SettingsPage inherits Rectangle {
                 Rectangle {
                     border-radius: 12px;
                     border-width: 1px;
-                    border-color: P.line;
-                    background: P.surface;
+                    border-color: P.edge;
+                    background: P.sheet-card;
                     VerticalLayout {
                         for r[i] in g.rows: VerticalLayout {
-                            if i > 0 && r.kind != OptKind.bands: Rectangle { height: 1px; background: P.line; }
+                            if i > 0 && r.kind != OptKind.bands: Rectangle { height: 1px; Rectangle { x: 16px; width: parent.width - 32px; background: P.line; } }
                             OptRow {
                                 item: r;
                                 picture: root.picture;
@@ -732,7 +834,9 @@ export component SettingsPage inherits Rectangle {
         property <length> room: max(1px, page.height - self.knob - 8px);
         property <length> grip;
         x: root.width - 14px;
+        y: page.y;
         width: 14px;
+        height: page.height;
         Rectangle {
             x: parent.width - self.width - 3px;
             y: 4px + parent.room * (-page.content-y / max(1px, page.content-height - page.height));
@@ -756,19 +860,16 @@ export component SettingsPage inherits Rectangle {
         clicked => { root.dropped = ""; }
         scroll-event(e) => { accept }
     }
-    if root.dropped != "": Rectangle {
+    if root.dropped != "": Float {
+        property <bool> up;
+        init => { if (self.opacity == 0) { self.up = true; } }
+        opacity: self.up ? 1 : 0;
+        animate opacity { duration: P.quick; easing: ease-out; }
         x: max(8px, root.drop-right - self.width);
         // 下面放不下就往上开
         y: max(8px, min(root.height - self.height - 8px, root.drop-top + root.drop-h + 4px));
         width: max(260px, min(360px, gauge.preferred-width + 52px));
         height: root.drop-tall;
-        border-radius: 12px;
-        border-width: 1px;
-        border-color: P.line2;
-        background: P.raised;
-        drop-shadow-blur: 16px;
-        drop-shadow-offset-y: 4px;
-        drop-shadow-color: #00000038;
         TouchArea { }
         // 量一量最长的一项；字体这样的长单子不必量
         gauge := VerticalLayout {

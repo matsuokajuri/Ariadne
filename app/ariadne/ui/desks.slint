@@ -2,7 +2,7 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, Words, IconButton, Segments, Slider, MenuRow, MenuLine, Hint, Stop } from "parts.slint";
+import { P, Icons, Icon, Label, Words, IconButton, Segments, Slider, MenuRow, MenuLine, Hint, Stop, Float, Swap, Move } from "parts.slint";
 import { Choice, Coding, Leaf, Film, Fact, Desk, Side, Doc, Tune } from "types.slint";
 
 component FactRow inherits Rectangle {
@@ -89,9 +89,16 @@ export component Panel inherits Rectangle {
     callback pick-part(int);
     accessible-role: complementary;
     accessible-label: title.text;
+    // 从右边滑进来
+    property <bool> up;
+    property <float> k: root.up ? 1 : 0;
+    animate k { duration: P.glide; easing: ease-out-quint; }
+    init => { if (root.k == 0) { root.up = true; } }
+    property <length> off: 16px * (1 - root.k);
+    opacity: root.k;
     TouchArea { }
     title := Label {
-        x: 16px;
+        x: 16px + root.off;
         y: 0;
         height: 44px;
         font-weight: 600;
@@ -108,7 +115,7 @@ export component Panel inherits Rectangle {
         clicked => { Side.toggle-panel(Side.panel); }
     }
     if Side.panel == 1 && Side.histogram.width > 0: Rectangle {
-        x: 16px;
+        x: 16px + root.off;
         y: 48px;
         width: parent.width - 32px;
         height: 76px;
@@ -121,25 +128,31 @@ export component Panel inherits Rectangle {
     }
     if Side.panel == 1: ListView {
         property <length> top: Side.histogram.width > 0 ? 88px : 0px;
+        x: root.off;
+        width: root.width;
         y: 44px + self.top;
         height: parent.height - 48px - self.top;
         horizontal-scrollbar-policy: always-off;
         for f in Side.facts: FactRow { fact: f; }
     }
     if Side.panel == 2: ListView {
+        x: root.off;
+        width: root.width;
         y: 44px;
         height: parent.height - 48px;
         horizontal-scrollbar-policy: always-off;
         for w[i] in root.ways: WayRow { way: w; layers: root.desk != Desk.model; picked => { root.pick-way(i); } }
     }
     if Side.panel == 3: ListView {
+        x: root.off;
+        width: root.width;
         y: 44px;
         height: parent.height - 48px;
         horizontal-scrollbar-policy: always-off;
         for p[i] in root.parts: MenuRow { free: true; text: p.text; note: p.note; on: i == root.part-at; clicked => { root.pick-part(i); } }
     }
     if Side.panel == 4: VerticalLayout {
-        x: 0;
+        x: root.off;
         y: 44px;
         width: parent.width;
         alignment: start;
@@ -154,7 +167,7 @@ export component Panel inherits Rectangle {
         }
     }
     if Side.panel == 5: VerticalLayout {
-        x: 0;
+        x: root.off;
         y: 44px;
         width: parent.width;
         alignment: start;
@@ -200,7 +213,6 @@ export component Panel inherits Rectangle {
             Slider { x: 16px; y: 74px; width: parent.width - 32px; height: 24px; label: T.t("光源高度"); said: Side.light-height-text; value: Side.light-height; dragged(v) => { Side.set-lamp(Side.light-azimuth, v); } }
         }
     }
-    Rectangle { x: 0; width: 1px; background: P.line; }
 }
 
 component Tab inherits Rectangle {
@@ -225,7 +237,8 @@ component Tab inherits Rectangle {
         width: parent.width - 4px;
         height: parent.height - 8px;
         border-radius: 6px;
-        background: root.on ? P.accent.with-alpha(18%) : ta.has-hover ? P.hover : transparent;
+        background: root.on ? P.accent.with-alpha(16%) : ta.has-hover ? P.hover : transparent;
+        animate background { duration: P.quick; easing: ease-out; }
         name := Label {
             x: 12px;
             width: parent.width - 24px;
@@ -282,7 +295,6 @@ export component Foot inherits Rectangle {
         on: root.coding-on;
         clicked => { root.pick-coding(self.middle); }
     }
-    Rectangle { y: 0; height: 1px; background: P.line; }
 }
 
 // 模型自带的动画：停住、接着放，放到哪儿了
@@ -296,7 +308,7 @@ export component ActBar inherits Rectangle {
         spacing: 10px;
         VerticalLayout {
             alignment: center;
-            IconButton { filled: true; icon-size: 22px; tip: Side.acting ? T.t("暂停") : T.t("播放"); keys: "空格"; icon: Side.acting ? Icons.pause : Icons.play; clicked => { root.play(); } }
+            IconButton { filled: true; icon-size: 22px; tip: Side.acting ? T.t("暂停") : T.t("播放"); keys: "空格"; icon: Icons.play; other: Icons.pause; turned: Side.acting; clicked => { root.play(); } }
         }
         Label { accessible-role: none; text: Side.act-now; font-size: 12px; min-width: 36px; horizontal-alignment: right; }
         Slider {
@@ -325,7 +337,7 @@ export component Strip inherits Rectangle {
         x: Side.film-x;
         width: 1px;
         height: parent.height;
-        animate x { duration: 220ms; easing: ease-out; }
+        animate x { duration: P.glide; easing: ease-out-quint; }
         for f[i] in Side.films: Rectangle {
             x: f.x;
             y: 8px;
@@ -338,19 +350,26 @@ export component Strip inherits Rectangle {
             accessible-item-selected: f.on;
             accessible-action-default => { Side.pick-film(f.at); }
             Rectangle {
-                border-radius: 6px;
-                clip: true;
-                background: P.hover;
-                Image { width: 100%; height: 100%; source: Side.film-prints[i]; image-fit: cover; image-rendering: smooth; }
-            }
-            Rectangle {
-                x: f.on ? -2px : 0px;
-                y: self.x;
-                width: parent.width - 2 * self.x;
-                height: parent.height - 2 * self.y;
-                border-radius: f.on ? 8px : 6px;
-                border-width: f.on ? 2px : 1px;
-                border-color: f.on ? P.accent : film-ta.has-hover ? P.ink3 : P.line;
+                property <float> big: f.on ? 1 : film-ta.has-hover ? 0.94 : 0.86;
+                transform-scale: self.big;
+                animate transform-scale { duration: P.glide; easing: ease-out-quint; }
+                Rectangle {
+                    border-radius: 8px;
+                    clip: true;
+                    background: P.hover;
+                    Image { width: 100%; height: 100%; source: Side.film-prints[i]; image-fit: cover; image-rendering: smooth; opacity: f.on || film-ta.has-hover ? 1 : 0.82; }
+                }
+                Rectangle {
+                    x: -3px;
+                    y: -3px;
+                    width: parent.width + 6px;
+                    height: parent.height + 6px;
+                    border-radius: 11px;
+                    border-width: 2px;
+                    border-color: P.accent;
+                    opacity: f.on ? 1 : 0;
+                    animate opacity { duration: P.quick; easing: ease-out; }
+                }
             }
             film-ta := TouchArea {
                 clicked => { Side.pick-film(f.at); }
@@ -358,7 +377,6 @@ export component Strip inherits Rectangle {
             }
         }
     }
-    Rectangle { y: 0; height: 1px; background: P.line; }
 }
 
 // 讲者备注
@@ -390,7 +408,6 @@ export component Notes inherits Rectangle {
         }
     }
     if Doc.notes == "": Label { x: 46px; y: 10px; height: 20px; text: T.t("此幻灯片没有备注"); color: P.ink3; }
-    Rectangle { y: 0; height: 1px; background: P.line; }
 }
 
 // 画面两边的箭头：鼠标靠近才出来
@@ -402,13 +419,19 @@ export component EdgeArrow inherits Rectangle {
     width: 44px;
     height: 44px;
     border-radius: 22px;
-    background: ta.pressed ? #000000b0 : ta.has-hover ? #00000090 : #00000060;
-    opacity: root.near || ta.has-hover ? 1 : 0;
+    background: ta.pressed ? #17171bd0 : ta.has-hover ? #17171bb8 : #17171b80;
+    border-width: 1px;
+    border-color: #ffffff1a;
+    property <bool> there: root.near || ta.has-hover;
+    // 从那一边探出来
+    property <length> off: root.there ? 0px : root.right ? 10px : -10px;
+    animate off { duration: P.glide; easing: ease-out-quint; }
+    opacity: root.there ? 1 : 0;
     animate opacity, background { duration: P.quick; easing: ease-out; }
     accessible-role: button;
     accessible-label: root.tip;
     accessible-action-default => { root.clicked(); }
-    Icon { size: 24px; commands: root.right ? Icons.right : Icons.left; ink: white; }
+    Icon { x: (parent.width - self.width) / 2 + root.off; size: 24px; commands: root.right ? Icons.right : Icons.left; ink: white; }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
@@ -574,15 +597,12 @@ export component RulerLine inherits Rectangle {
     // 坐标和颜色写在画面的左下角；图纸的写在底边上
     in property <bool> reads;
     // 指着的像素自己的谱线，在坐标上面
-    if root.reads && Side.ruler && Side.curve.way != "" && root.height > 240px: Rectangle {
+    if root.reads && Side.ruler && Side.curve.way != "" && root.height > 240px: Float {
         x: 12px;
         y: root.height - self.height - 48px;
         width: 272px;
         height: 150px;
-        border-radius: 8px;
-        border-width: 1px;
-        border-color: P.line2;
-        background: P.raised;
+        border-radius: 10px;
         Path {
             x: 14px;
             y: 26px;
@@ -609,15 +629,13 @@ export component RulerLine inherits Rectangle {
         Label { x: parent.width - self.width - 14px; y: 130px; text: Side.curve.to; font-size: 11px; color: P.ink2; }
         Label { x: parent.width - self.width - 14px; y: 8px; text: Side.curve.low + " – " + Side.curve.high; font-size: 11px; color: P.ink2; }
     }
-    if root.reads && Side.ruler && Side.readout != "": Rectangle {
+    if root.reads && Side.ruler && Side.readout != "": Float {
         x: 12px;
         y: root.height - self.height - 12px;
         width: at.preferred-width + (Side.swatch-text != "" ? 44px : 20px);
         height: 28px;
         border-radius: 8px;
-        border-width: 1px;
-        border-color: P.line2;
-        background: P.raised;
+        lift: 16px;
         if Side.swatch-text != "": Rectangle {
             x: 8px;
             width: 16px;
@@ -650,15 +668,13 @@ export component RulerLine inherits Rectangle {
         border-color: P.accent;
         background: white;
     }
-    if Side.ruler-shown && Side.ruler-text != "": Rectangle {
+    if Side.ruler-shown && Side.ruler-text != "": Float {
         x: max(8px, min(root.width - self.width - 8px, (Side.ruler-line.x + Side.ruler-line.w) / 2 - self.width / 2));
         y: max(8px, min(root.height - self.height - 8px, (Side.ruler-line.y + Side.ruler-line.h) / 2 - self.height - 12px));
         width: said.preferred-width + 20px;
         height: 28px;
         border-radius: 8px;
-        border-width: 1px;
-        border-color: P.line2;
-        background: P.raised;
+        lift: 16px;
         said := Label { accessible-live-region: AccessibleLiveness.polite; text: Side.ruler-text; font-size: 12px; font-weight: 600; }
     }
 }
@@ -672,8 +688,8 @@ export component SpeedButton inherits Rectangle {
     out property <length> middle: self.absolute-position.x + self.width / 2;
     callback clicked();
     width: 48px;
-    height: 36px;
-    border-radius: 8px;
+    height: root.over ? 34px : 36px;
+    border-radius: root.over ? 17px : 8px;
     background: ta.pressed ? (root.over ? #ffffff30 : P.press) : ta.has-hover || root.on ? (root.over ? #ffffff20 : P.hover) : transparent;
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: button;
@@ -684,7 +700,7 @@ export component SpeedButton inherits Rectangle {
     accessible-expanded: root.on;
     accessible-action-default => { root.clicked(); }
     accessible-action-expand => { root.clicked(); }
-    Stop { on: root.enabled; over: root.over; press => { root.clicked(); } }
+    Stop { on: root.enabled; over: root.over; round: root.border-radius; press => { root.clicked(); } }
     // 不是正常速度时亮起来，免得忘了
     Label { text: root.speed; font-weight: 600; color: root.speed != "1×" ? (root.over ? P.accent-over : P.accent) : root.over ? P.ink-over : P.ink; }
     ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
@@ -708,6 +724,8 @@ export component Volume inherits HorizontalLayout {
         alignment: center;
         IconButton {
             over: root.over;
+            side: root.over ? 34px : 36px;
+            round: root.over ? 17px : 8px;
             tip: root.muted ? T.t("取消静音") : T.t("静音");
             keys: "M";
             icon: root.muted || root.value == 0 ? Icons.muted : Icons.sound;

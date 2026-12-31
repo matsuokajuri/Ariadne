@@ -185,7 +185,7 @@ Haga clic en el botón de engranaje de la esquina superior derecha para abrir la
 
 | Pestaña | Opciones principales |
 |---|---|
-| General | Idioma de la interfaz, tema, ventana siempre visible, comportamiento al abrir otro archivo, orden de los archivos, historial de archivos vistos y posiciones de reproducción, asociaciones de archivos, editor para cada tipo de archivo |
+| General | Idioma de la interfaz, tema, animaciones de la interfaz, ventana siempre visible, comportamiento al abrir otro archivo, orden de los archivos, historial de archivos vistos y posiciones de reproducción, asociaciones de archivos, editor para cada tipo de archivo |
 | Reproducción | Acción al finalizar la reproducción, intervalo de avance y retroceso, funciones de la rueda y los clics del mouse, brillo y contraste, decodificación por hardware, desentrelazado |
 | Sonido | Dispositivo de salida, ecualizador de diez bandas, balance, refuerzo de voz, volumen uniforme, volumen máximo (hasta el 200 %), banco de sonidos MIDI |
 | Subtítulos | Idioma preferido; fuente, tamaño, color, contorno y fondo; posición |

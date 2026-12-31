@@ -5720,6 +5720,14 @@ msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
 msgstr "I colori del desktop traspaiono dallo sfondo della finestra. L’impostazione avrà effetto dopo il riavvio di Ariadne"
 
 #: ariadne/src/settings.rs
+msgid "界面动画"
+msgstr "Animazioni dell’interfaccia"
+
+#: ariadne/src/settings.rs
+msgid "切换页面和打开菜单时显示过渡动画。Windows 的动画效果关闭时始终不显示"
+msgstr "Mostra le transizioni quando si cambia pagina e si aprono i menu. Non vengono mai mostrate se gli effetti di animazione di Windows sono disattivati"
+
+#: ariadne/src/settings.rs
 msgid "显示按钮提示"
 msgstr "Mostra descrizioni dei pulsanti"
 
@@ -7252,6 +7260,10 @@ msgstr "Password errata. Riprova"
 #: ariadne/ui/pages.slint
 msgid "无法打开此文件"
 msgstr "Impossibile aprire questo file"
+
+#: ariadne/ui/app.slint
+msgid "松开鼠标以打开文件"
+msgstr "Rilascia per aprire il file"
 
 #: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"

@@ -280,14 +280,14 @@ impl App {
         if self.show.is_some() {
             self.leave_show();
         }
-        if self.full {
-            self.set_full(false);
-        }
         self.options.open = true;
         // 别的窗口可能刚改过。
         self.options.known = opens::known();
         let ui = self.ui();
         ui.set_menu(0);
+        // 只有悬浮窗里的能停键盘；原来停在后面哪个按钮上，先收回来。
+        ui.global::<crate::Keys>().set_sheet(true);
+        ui.invoke_back_to_keys();
         let page = ui.global::<Page>();
         self.show_tabs();
         page.set_open(true);
@@ -313,6 +313,7 @@ impl App {
         self.watch_devices();
         let ui = self.ui();
         ui.global::<Page>().set_open(false);
+        ui.global::<crate::Keys>().set_sheet(false);
         ui.invoke_back_to_keys();
         self.layout();
     }
@@ -411,7 +412,7 @@ impl App {
         if (is(K::Return) || is(K::Space)) && self.choose_listed() {
             return true;
         }
-        let page = ui.get_area_h() * 0.85;
+        let page = ui.get_options_h() * 0.85;
         let plain = press.is_none_or(|p| !p.ctrl && !p.alt);
         // 拉开着单子就在单子里走；键盘停在哪一项上就从那一项走；都不是，滚页面。
         for (k, by, rows) in [
@@ -1447,6 +1448,7 @@ impl App {
         let set = settings::now();
         let ui = self.ui();
         ui.global::<P>().set_hints(set.hints);
+        ui.global::<P>().set_still(crate::calm::still());
         let look = ui.global::<Look>();
         look.set_sub_font(set.sub_font.as_str().into());
         look.set_sub_weight(set.sub_weight());

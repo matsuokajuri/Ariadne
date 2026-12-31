@@ -5720,6 +5720,14 @@ msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
 msgstr "Kolory pulpitu są widoczne przez tło okna. Zmiana zacznie obowiązywać po ponownym uruchomieniu programu Ariadne"
 
 #: ariadne/src/settings.rs
+msgid "界面动画"
+msgstr "Animacje interfejsu"
+
+#: ariadne/src/settings.rs
+msgid "切换页面和打开菜单时显示过渡动画。Windows 的动画效果关闭时始终不显示"
+msgstr "Pokazuje przejścia przy zmianie stron i otwieraniu menu. Nigdy nie są pokazywane, gdy efekty animacji w systemie Windows są wyłączone"
+
+#: ariadne/src/settings.rs
 msgid "显示按钮提示"
 msgstr "Pokazuj etykietki przycisków"
 
@@ -7252,6 +7260,10 @@ msgstr "Nieprawidłowe hasło. Spróbuj ponownie"
 #: ariadne/ui/pages.slint
 msgid "无法打开此文件"
 msgstr "Nie można otworzyć tego pliku"
+
+#: ariadne/ui/app.slint
+msgid "松开鼠标以打开文件"
+msgstr "Upuść, aby otworzyć plik"
 
 #: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"

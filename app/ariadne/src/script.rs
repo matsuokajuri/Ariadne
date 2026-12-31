@@ -141,6 +141,13 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
             crate::aloud::who::pretend(rest == "on");
             app.borrow_mut().look_for_reader();
         }
+        // 当作 Windows 的动画效果开着、关着。
+        "moves" => {
+            crate::calm::pretend(rest == "on");
+            ui.global::<crate::P>().set_still(crate::calm::still());
+        }
+        // 当作拖着文件停在窗口上。
+        "hover" => ui.set_hovering(rest == "on"),
         // 当作显卡驱动重置了。
         "reset" => crate::anew::lose(),
         // 之后的 down、move、up 当作手指（on）还是鼠标。

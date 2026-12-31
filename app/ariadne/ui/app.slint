@@ -4,9 +4,10 @@
 
 import { T } from "words.slint";
 import { ListView, Palette } from "std-widgets.slint";
-import { P, Keys, Icons, Icon, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments, Stop } from "parts.slint";
+import { P, Keys, Icons, Icon, Move, Float, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments, Stop } from "parts.slint";
 import { Desk, Choice, Coding, Leaf, Tick, Curve, Trail, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
 import { Track, Lyric, Caption, Picture, Piece, Captions, Song, Sung, TrackList, Welcome, Trouble, Unlock } from "pages.slint";
+import { Kinds, Tile } from "kinds.slint";
 import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
 import { SettingsPage, Options, Opt, OptGroup, OptKind, Band, Picked } from "settings.slint";
@@ -25,6 +26,15 @@ component Tool inherits IconButton {
     side: 32px;
     icon-size: 18px;
     below: true;
+}
+
+// 盖在画面上的一组按钮
+component Pill inherits Rectangle {
+    height: 40px;
+    border-radius: 20px;
+    background: #17171b99;
+    border-width: 1px;
+    border-color: #ffffff1a;
 }
 
 component Gap inherits Rectangle { width: 8px; Rectangle { width: 1px; height: 16px; background: P.line; } }
@@ -120,6 +130,8 @@ export component AppWindow inherits Window {
     in property <bool> idle;
     // 正在用的是不是这个窗口
     in property <bool> active: true;
+    // 正拖着文件停在窗口上
+    in property <bool> hovering;
 
     in property <string> speed: "1×";
     in property <[Choice]> speeds;
@@ -256,6 +268,7 @@ export component AppWindow inherits Window {
     public function take-keys() { if (Keys.lent) { Keys.lent = false; keys.focus(); } }
     public function take-find() { find-bar.take(); }
     public function scroll-options(by: length) { settings.scroll(by); }
+    out property <length> options-h: settings.page-h;
     public function search-options() { settings.take(); }
     // 收起设置页里拉开的单子；没有拉开的就返回 false
     public function fold-options() -> bool { settings.fold() }
@@ -318,9 +331,10 @@ export component AppWindow inherits Window {
     changed desk => { root.menu = 0; Side.rail-over = false; keys.focus(); }
     changed narrow => { Side.rail-over = false; }
 
-    // 设置页开着时，正看着的先收在后面，不停
+    // 设置开着时正看着的还在后面，只是屏幕阅读器不去念它
     Rectangle {
-    visible: !Options.open;
+    accessible-role: groupbox;
+    accessible-id: Options.open ? "role:behind" : "role:plain";
 
     stage := Rectangle {
         x: root.rail-w;
@@ -328,6 +342,11 @@ export component AppWindow inherits Window {
         width: root.width - root.rail-w - root.panel-w;
         height: root.height - self.y - root.foot-h;
         clip: true;
+        // 挨着窗框的角是圆的；挨着窗口边的，窗口自己有圆角
+        border-top-left-radius: root.bare ? 0px : 10px;
+        border-top-right-radius: self.border-top-left-radius;
+        border-bottom-left-radius: root.bare || root.foot-h == 0px ? 0px : 10px;
+        border-bottom-right-radius: self.border-bottom-left-radius;
         background: root.bare || root.desk == Desk.video || root.desk == Desk.scan ? black : P.ground;
         changed width => { root.resized(); }
         changed height => { root.resized(); }
@@ -566,15 +585,17 @@ export component AppWindow inherits Window {
         if root.full: Rectangle {
             y: 0;
             height: 96px;
-            visible: root.bar-shown;
+            opacity: root.bar-shown ? 1 : 0;
+            visible: self.opacity > 0;
+            animate opacity { duration: P.glide; easing: ease-out; }
             background: @linear-gradient(180deg, #000000c0 0%, #00000000 100%);
         }
         if root.desk == Desk.video && root.has-picture: Rectangle {
             y: parent.height - self.height;
             height: 148px;
             opacity: root.controls-shown ? 1 : 0;
-            animate opacity { duration: 220ms; easing: ease-out; }
-            background: @linear-gradient(0deg, #000000d8 0%, #00000098 50%, #00000000 100%);
+            animate opacity { duration: P.glide; easing: ease-out; }
+            background: @linear-gradient(0deg, #000000c4 0%, #00000078 50%, #00000000 100%);
         }
 
         // 字幕按画面露在外面的部分排，放大了也看得见
@@ -584,7 +605,7 @@ export component AppWindow inherits Window {
             width: min(stage.width, root.pic-x + root.pic-w) - self.x;
             height: min(stage.height, root.pic-y + root.pic-h) - self.y;
             below: Look.sub-below ? max(0px, stage.height - self.y - self.height) : 0px;
-            covered: root.controls-shown ? max(0px, self.y + self.height + self.below - (stage.height - 96px)) : 0px;
+            covered: root.controls-shown ? max(0px, self.y + self.height + self.below - (stage.height - 104px)) : 0px;
             bottom: root.caps-bottom;
             top: root.caps-top;
             free: root.caps-free;
@@ -603,18 +624,22 @@ export component AppWindow inherits Window {
 
         // 视频：控件盖在画面底下，看着看着自己就收起来
         if root.desk == Desk.video: Rectangle {
-            property <length> sides: 20px;
+            property <length> sides: 16px;
+            property <length> off: root.controls-shown ? 0px : 10px;
+            animate off { duration: P.glide; easing: ease-out-quint; }
             x: 0;
-            y: parent.height - self.height;
+            y: parent.height - self.height + self.off;
             width: parent.width;
-            height: 88px;
-            visible: root.controls-shown;
+            height: 96px;
+            opacity: root.controls-shown ? 1 : 0;
+            visible: self.opacity > 0;
+            animate opacity { duration: P.quick; easing: ease-out; }
             TouchArea { }
             Slider {
                 over: true;
-                x: parent.sides;
+                x: parent.sides + 4px;
                 y: 8px;
-                width: parent.width - 2 * parent.sides;
+                width: parent.width - 2 * self.x;
                 height: 28px;
                 label: T.t("进度");
                 said: root.time-now + " / " + root.time-total;
@@ -630,47 +655,62 @@ export component AppWindow inherits Window {
                 released(f) => { root.seek(f); }
             }
             HorizontalLayout {
-                x: parent.sides - 6px;
-                y: 38px;
+                x: parent.sides;
+                y: 42px;
                 height: 40px;
-                spacing: 6px;
+                spacing: 8px;
                 alignment: start;
-                IconButton {
-                    over: true;
-                    side: 40px;
-                    icon-size: 26px;
-                    filled: true;
-                    tip: root.playing ? T.t("暂停") : T.t("播放");
-                    keys: "空格";
-                    enabled: root.can-play;
-                    icon: root.playing ? Icons.pause : Icons.play;
-                    clicked => { root.act("play"); }
+                Pill {
+                    width: 40px;
+                    IconButton {
+                        over: true;
+                        side: 40px;
+                        round: 20px;
+                        icon-size: 24px;
+                        filled: true;
+                        tip: root.playing ? T.t("暂停") : T.t("播放");
+                        keys: "空格";
+                        enabled: root.can-play;
+                        icon: Icons.play;
+                        other: Icons.pause;
+                        turned: root.playing;
+                        clicked => { root.act("play"); }
+                    }
                 }
-                Volume { over: true; value: root.volume; muted: root.muted; mute => { root.act("mute"); } set(v) => { root.set-volume(v); } }
-                Rectangle { width: 8px; }
-                Label { accessible-role: none; text: root.time-now + " / " + root.time-total; font-size: 12px; color: P.ink-over; }
+                Pill {
+                    HorizontalLayout {
+                        padding-left: 3px;
+                        padding-right: 16px;
+                        spacing: 14px;
+                        Volume { over: true; value: root.volume; muted: root.muted; mute => { root.act("mute"); } set(v) => { root.set-volume(v); } }
+                        Label { accessible-role: none; text: root.time-now + " / " + root.time-total; font-size: 12px; color: P.ink-over; }
+                    }
+                }
             }
-            HorizontalLayout {
-                x: parent.width - self.width - parent.sides + 6px;
-                y: 38px;
-                width: self.preferred-width;
-                height: 40px;
-                spacing: 4px;
-                VerticalLayout {
-                    alignment: center;
-                    speed-of := SpeedButton { over: true; speed: root.speed; on: root.menu == 1; enabled: root.can-play; clicked => { root.open-menu(1, self.middle); } }
-                }
-                if root.voices.length > 0: VerticalLayout {
-                    alignment: center;
-                    IconButton { over: true; tip: T.t("音轨"); keys: "A"; icon: Icons.voice; on: root.menu == 3; clicked => { root.open-menu(3, self.middle); } }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    IconButton { over: true; tip: T.t("字幕"); keys: "V"; icon: Icons.subtitle; on: root.menu == 2; clicked => { root.open-menu(2, self.middle); } }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    IconButton { over: true; tip: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; icon: root.full ? Icons.shrink : Icons.expand; clicked => { root.act("full"); } }
+            Pill {
+                x: parent.width - self.width - parent.sides;
+                y: 42px;
+                width: more-of.preferred-width;
+                more-of := HorizontalLayout {
+                    padding-left: 3px;
+                    padding-right: 3px;
+                    spacing: 2px;
+                    VerticalLayout {
+                        alignment: center;
+                        speed-of := SpeedButton { over: true; speed: root.speed; on: root.menu == 1; enabled: root.can-play; clicked => { root.open-menu(1, self.middle); } }
+                    }
+                    if root.voices.length > 0: VerticalLayout {
+                        alignment: center;
+                        IconButton { over: true; round: 17px; side: 34px; tip: T.t("音轨"); keys: "A"; icon: Icons.voice; on: root.menu == 3; clicked => { root.open-menu(3, self.middle); } }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton { over: true; round: 17px; side: 34px; tip: T.t("字幕"); keys: "V"; icon: Icons.subtitle; on: root.menu == 2; clicked => { root.open-menu(2, self.middle); } }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton { over: true; round: 17px; side: 34px; tip: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; icon: Icons.expand; other: Icons.shrink; turned: root.full; clicked => { root.act("full"); } }
+                    }
                 }
             }
         }
@@ -728,15 +768,12 @@ export component AppWindow inherits Window {
         }
 
         // 模型自带的动画：全屏时浮在画面上，动一动鼠标才出来
-        if root.desk == Desk.model && Side.acts && root.bare && root.has-picture && !root.idle: Rectangle {
+        if root.desk == Desk.model && Side.acts && root.bare && root.has-picture && !root.idle: Float {
             x: (parent.width - self.width) / 2;
             y: parent.height - self.height - 16px;
             width: min(parent.width - 32px, 640px);
             height: 48px;
-            border-radius: 10px;
-            background: P.raised;
-            border-width: 1px;
-            border-color: P.line;
+            border-radius: 12px;
             ActBar { play => { root.act("play"); } }
         }
 
@@ -791,15 +828,13 @@ export component AppWindow inherits Window {
         }
 
         // 鼠标下面的链接去哪儿，点以前先看得见
-        if root.reads && Doc.address != "" && hand.has-hover && !root.idle: Rectangle {
+        if root.reads && Doc.address != "" && hand.has-hover && !root.idle: Float {
             x: 8px;
             y: parent.height - self.height - 8px;
             width: min(where.preferred-width + 20px, parent.width - 40px);
             height: 26px;
             border-radius: 8px;
-            border-width: 1px;
-            border-color: P.line2;
-            background: P.raised;
+            lift: 16px;
             where := Label { accessible-role: none;  x: 10px; width: parent.width - 20px; text: Doc.address; font-size: 12px; color: P.ink2; overflow: elide; }
         }
 
@@ -816,11 +851,13 @@ export component AppWindow inherits Window {
             height: stage.height - 16px;
             visible: root.list-shown;
             tracks: root.tracks;
+            playing: root.playing;
             at: root.track-at;
             play(i) => { root.play-track(i); }
         }
 
-        if root.desk == Desk.empty && root.message == "": Welcome { open => { root.act("open"); } }
+        // 有文件名就是正在打开：不先闪一下欢迎页
+        if root.desk == Desk.empty && root.message == "" && root.name == "": Welcome { width: stage.width; height: stage.height; open => { root.act("open"); } }
         if Lock.open: Unlock { }
         if root.failed && root.message != "" && !Lock.open: Trouble {
             x: 0;
@@ -876,7 +913,7 @@ export component AppWindow inherits Window {
         height: 44px;
         Rectangle {
             x: 12px;
-            y: 6px;
+            y: 4px;
             width: parent.width - 212px;
             height: 32px;
             border-radius: 8px;
@@ -893,12 +930,13 @@ export component AppWindow inherits Window {
                 color: P.ink;
                 single-line: true;
                 selection-background-color: P.accent.with-alpha(40%);
+                selection-foreground-color: self.color;
                 text <=> Doc.trial;
                 accessible-label: T.t("示例文本");
                 edited => { Doc.try-out(); }
                 key-pressed(e) => {
                     if (e.text == Key.Escape) { Doc.trial = ""; keys.focus(); return accept; }
-                    reject
+                    Keys.chord(e) ? accept : reject
                 }
             }
             if trial.text == "": Label { accessible-role: none; x: 12px; text: T.t("输入文字以预览此字体"); color: P.ink3; }
@@ -906,12 +944,15 @@ export component AppWindow inherits Window {
         }
         Label { accessible-role: none; x: parent.width - 188px; text: T.t("大小"); font-size: 12px; color: P.ink2; }
         Slider { x: parent.width - 152px; y: 8px; width: 132px; height: 28px; label: T.t("大小"); value: Doc.trial-size; dragged(v) => { Doc.trial-size = v; Doc.try-out(); } }
-        Rectangle { y: parent.height - 1px; height: 1px; background: P.line; }
     }
 
     find-bar := FindBar {
         x: stage.x + stage.width - self.width - 22px;
-        y: (root.bare ? 48px : stage.y) + 8px;
+        property <length> off: Find.open ? 0px : -10px;
+        animate off { duration: P.glide; easing: ease-out-quint; }
+        y: (root.bare ? 48px : stage.y) + 8px + self.off;
+        opacity: Find.open ? 1 : 0;
+        animate opacity { duration: Find.open ? P.quick : 0ms; easing: ease-out; }
         visible: Find.open;
     }
 
@@ -922,7 +963,6 @@ export component AppWindow inherits Window {
         y: root.height - root.foot-h;
         width: root.width - root.panel-w;
         height: 48px;
-        Rectangle { y: 0; height: 1px; background: P.line; }
         ActBar { play => { root.act("play"); } }
     }
     if root.foot-h > 0px && (root.desk == Desk.table || root.draws || (root.desk == Desk.model && Side.tabs.length > 0)): Foot {
@@ -953,14 +993,13 @@ export component AppWindow inherits Window {
         y: root.height - self.height;
         width: root.width;
         height: 56px;
-        Rectangle { y: 0; height: 1px; background: P.line; }
         HorizontalLayout {
             padding-left: 12px;
             padding-right: 12px;
             spacing: 10px;
             VerticalLayout {
                 alignment: center;
-                IconButton { filled: true; icon-size: 24px; tip: root.playing ? T.t("暂停") : T.t("播放"); keys: "空格"; enabled: root.can-play; icon: root.playing ? Icons.pause : Icons.play; clicked => { root.act("play"); } }
+                IconButton { filled: true; icon-size: 24px; tip: root.playing ? T.t("暂停") : T.t("播放"); keys: "空格"; enabled: root.can-play; icon: Icons.play; other: Icons.pause; turned: root.playing; clicked => { root.act("play"); } }
             }
             Label { accessible-role: none; text: root.time-now; font-size: 12px; min-width: 32px; horizontal-alignment: right; }
             Slider {
@@ -993,6 +1032,10 @@ export component AppWindow inherits Window {
         y: title-bar.height;
         height: root.height - title-bar.height;
         background: #00000050;
+        property <bool> up;
+        init => { if (self.opacity == 0) { self.up = true; } }
+        opacity: self.up ? 1 : 0;
+        animate opacity { duration: P.quick; easing: ease-out; }
         TouchArea {
             clicked => { Side.rail-over = false; }
             scroll-event(e) => { accept }
@@ -1000,7 +1043,12 @@ export component AppWindow inherits Window {
         Rectangle { width: root.rail-room; x: 0; background: P.raised; }
     }
     rail := Rail {
-        x: 0;
+        property <bool> there: self.width > 0px;
+        property <length> off: self.there ? 0px : -16px;
+        animate off { duration: self.there ? P.glide : 0ms; easing: ease-out-quint; }
+        x: self.off;
+        opacity: self.there ? 1 : 0;
+        animate opacity { duration: self.there ? P.glide : 0ms; easing: ease-out; }
         y: title-bar.height;
         width: root.rail-over ? root.rail-room : root.rail-w;
         height: root.height - title-bar.height;
@@ -1015,15 +1063,13 @@ export component AppWindow inherits Window {
     }
 
     // 放映时鼠标一动，右下角出来的一小块
-    if root.show: Rectangle {
+    if root.show: Float {
         x: root.width - self.width - 24px;
         y: root.height - self.height - 24px;
         width: show-row.preferred-width;
         height: 44px;
         border-radius: 22px;
-        background: #1d1e21e6;
-        border-width: 1px;
-        border-color: #ffffff24;
+        background: #1d1d21f0;
         opacity: root.idle ? 0 : 1;
         visible: self.opacity > 0;
         animate opacity { duration: P.quick; easing: ease-out; }
@@ -1034,37 +1080,28 @@ export component AppWindow inherits Window {
             IconButton { tip: T.t("上一张"); keys: "←"; exact: true; icon: Icons.left; clicked => { root.act("show-back"); } }
             Label { text: root.reads ? (Doc.page-real == "" ? Doc.page-no : Doc.page-real) + " / " + Doc.pages : root.place; min-width: 56px; horizontal-alignment: center; font-size: 12px; }
             IconButton { tip: T.t("下一张"); keys: "空格"; exact: true; icon: Icons.right; clicked => { root.act("show-next"); } }
-            if !root.reads: IconButton { tip: root.playing ? T.t("暂停自动放映") : T.t("继续自动放映"); icon: root.playing ? Icons.pause : Icons.play; filled: true; clicked => { root.act("show-hold"); } }
+            if !root.reads: IconButton { tip: root.playing ? T.t("暂停自动放映") : T.t("继续自动放映"); icon: Icons.play; other: Icons.pause; turned: root.playing; filled: true; clicked => { root.act("show-hold"); } }
             IconButton { tip: T.t("结束放映"); keys: "Esc"; exact: true; icon: Icons.cross; clicked => { root.act("show"); } }
         }
     }
 
     }
 
-    settings := SettingsPage {
-        y: title-bar.height;
-        width: root.width;
-        height: root.height - title-bar.height;
-        visible: Options.open;
-        picture: root.picture;
-        has-picture: root.has-picture && root.desk == Desk.video;
-        leave-text => { keys.focus(); }
-    }
-
     // 刚做了什么：音量、跳转、缩放
-    pill := Rectangle {
+    pill := Float {
+        property <bool> there: root.toast != "";
+        property <length> off: self.there ? 0px : -10px;
+        animate off { duration: P.glide; easing: ease-out-quint; }
         property <string> last;
         property <string> now: root.toast;
         changed now => { if (self.now != "") { self.last = self.now; } }
         x: stage.x + (stage.width - self.width) / 2;
-        y: (root.bare ? 56px : stage.y) + 20px;
+        y: (root.bare ? 56px : stage.y) + 20px + self.off;
         width: toast-row.preferred-width;
         height: 36px;
         border-radius: 18px;
-        border-width: 1px;
-        border-color: P.line2;
-        background: P.raised;
-        opacity: root.toast != "" ? 1 : 0;
+        lift: 20px;
+        opacity: self.there ? 1 : 0;
         visible: self.opacity > 0;
         animate opacity { duration: P.quick; easing: ease-out; }
         toast-row := HorizontalLayout {
@@ -1082,10 +1119,43 @@ export component AppWindow inherits Window {
                     accessible-role: button;
                     accessible-label: root.toast-button;
                     accessible-action-default => { root.act("restart"); }
-                    Stop { round: 14px; press => { root.act("restart"); } }
+                    Stop { round: 14px; sheet: Keys.sheet; press => { root.act("restart"); } }
                     again := Label { text: root.toast-button; color: P.accent; }
                     again-ta := TouchArea { clicked => { root.act("restart"); } }
                 }
+            }
+        }
+    }
+
+    // 拖着文件停在窗口上：松手就打开
+    if root.hovering: Rectangle {
+        property <bool> up;
+        property <float> k: self.up ? 1 : 0;
+        animate k { duration: P.glide; easing: ease-out-quint; }
+        init => { if (self.k == 0) { self.up = true; } }
+        opacity: self.k;
+        background: P.ground.with-alpha(40%);
+        Rectangle {
+            property <length> gap: 24px - 12px * parent.k;
+            x: self.gap;
+            y: self.gap;
+            width: parent.width - 2 * self.gap;
+            height: parent.height - 2 * self.gap;
+            border-radius: 14px;
+            border-width: 2px;
+            border-color: P.accent;
+            background: P.accent.with-alpha(8%);
+        }
+        Float {
+            width: here-words.preferred-width;
+            height: 44px;
+            border-radius: 22px;
+            here-words := HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 20px;
+                spacing: 10px;
+                VerticalLayout { alignment: center; Icon { size: 20px; commands: Icons.folder; ink: P.accent; } }
+                Label { text: T.t("松开鼠标以打开文件"); font-weight: 600; }
             }
         }
     }
@@ -1106,11 +1176,15 @@ export component AppWindow inherits Window {
     }
 
     title-bar := Rectangle {
+        property <length> off: root.bar-shown ? 0px : -8px;
+        animate off { duration: P.glide; easing: ease-out-quint; }
         x: 0;
-        y: 0;
+        y: self.off;
         width: root.width;
         height: 44px;
-        visible: root.bar-shown;
+        opacity: root.bar-shown ? 1 : 0;
+        visible: self.opacity > 0;
+        animate opacity { duration: P.quick; easing: ease-out; }
         accessible-role: banner;
         accessible-label: T.t("标题栏");
         WindowMoveArea {
@@ -1122,51 +1196,47 @@ export component AppWindow inherits Window {
         HorizontalLayout {
             x: 0;
             width: max(0px, tools.x - 8px);
-            padding-left: root.desk == Desk.empty && root.name == "" && !Options.open ? 14px : 6px;
-            spacing: 8px;
-            if Options.open: VerticalLayout { alignment: center; Tool { tip: T.t("返回"); keys: "Esc"; icon: Icons.left; clicked => { settings.fold(); Options.close(); } } }
-            if root.name == "" && !Options.open: VerticalLayout { alignment: center; Mark { } }
-            if root.name != "" && !Options.open: HorizontalLayout {
+            padding-left: root.desk == Desk.empty && root.name == "" ? 14px : 6px;
+            spacing: 10px;
+            if root.name == "": VerticalLayout { alignment: center; Mark { size: 20px; } }
+            if root.name != "": HorizontalLayout {
                 spacing: 0px;
-                VerticalLayout { alignment: center; Tool { tip: T.t("上一个文件"); keys: "Ctrl ←"; enabled: root.has-files; icon: Icons.left; clicked => { root.act("prev"); } } }
-                VerticalLayout { alignment: center; Tool { tip: T.t("下一个文件"); keys: "Ctrl →"; enabled: root.has-files; icon: Icons.right; clicked => { root.act("next"); } } }
+                VerticalLayout { alignment: center; Tool { tip: T.t("上一个文件"); keys: "Ctrl ←"; enabled: root.has-files; move: Move.back; icon: Icons.left; clicked => { root.act("prev"); } } }
+                VerticalLayout { alignment: center; Tool { tip: T.t("下一个文件"); keys: "Ctrl →"; enabled: root.has-files; move: Move.on; icon: Icons.right; clicked => { root.act("next"); } } }
                 if Side.has-rail: VerticalLayout {
                     alignment: center;
                     Tool { tip: Side.rail-tip; keys: "C"; icon: Icons.rail; lit: root.narrow ? Side.rail-over : Side.rail; clicked => { Side.toggle-rail(); } }
                 }
             }
-            if root.name != "" && !Options.open: VerticalLayout {
+            if root.name != "": VerticalLayout {
                 alignment: center;
-                Icon {
-                    ink: P.ink2;
-                    commands: root.desk == Desk.picture ? Icons.picture : root.desk == Desk.slides ? Icons.present
-                        : root.desk == Desk.paper ? Icons.document : root.desk == Desk.book ? Icons.page-two
-                        : root.desk == Desk.text ? Icons.code : root.desk == Desk.table ? Icons.table
-                        : root.desk == Desk.font ? Icons.letters : root.desk == Desk.model ? Icons.cube
-                        : root.desk == Desk.drawing ? Icons.plan : root.desk == Desk.map ? Icons.map
-                        : root.desk == Desk.scan ? Icons.scan : root.desk == Desk.music ? Icons.note
-                        : root.desk == Desk.midi ? Icons.keys : root.desk == Desk.video || root.desk == Desk.flash ? Icons.movie : Icons.document;
+                // 还没认出是哪一类时先空着位置，文件名不会跳
+                Tile {
+                    icon: Kinds.icon(root.desk);
+                    tint: Kinds.tint(root.desk);
+                    opacity: root.desk == Desk.empty ? 0 : 1;
+                    animate opacity { duration: P.quick; easing: ease-out; }
                 }
             }
-            Label { accessible-id: "role:heading"; text: Options.open ? T.t("设置") : root.name == "" ? "Ariadne" : root.name; font-weight: 600; overflow: elide; }
-            if root.lacks != "" && !Options.open: VerticalLayout { alignment: center; Lacks { text: root.lacks; on: Side.panel == 1; clicked => { Side.toggle-panel(1); } } }
-            if root.name != "" && !root.tight && !Options.open: Label { text: (root.has-files ? root.place + "    " : "") + root.note; font-size: 12px; color: root.faint; overflow: elide; horizontal-stretch: 1; }
-            Rectangle { horizontal-stretch: root.tight || Options.open ? 1 : 0; }
+            Label { accessible-id: "role:heading"; text: root.name == "" ? "Ariadne" : root.name; font-weight: 600; overflow: elide; }
+            if root.lacks != "": VerticalLayout { alignment: center; Lacks { text: root.lacks; on: Side.panel == 1; clicked => { Side.toggle-panel(1); } } }
+            if root.name != "" && !root.tight: Label { text: (root.has-files ? root.place + "    " : "") + root.note; font-size: 12px; color: root.faint; overflow: elide; horizontal-stretch: 1; }
+            Rectangle { horizontal-stretch: root.tight ? 1 : 0; }
         }
 
         // 右边：这一类内容自己的工具，然后是对谁都一样的几个
         tools := HorizontalLayout {
             x: parent.width - self.width;
             width: self.preferred-width;
-            if !Options.open: HorizontalLayout {
+            HorizontalLayout {
                 padding-top: 6px;
                 padding-bottom: 6px;
                 padding-right: 2px;
                 spacing: 2px;
 
-                if (root.desk == Desk.picture || root.desk == Desk.scan) && root.can-play: Tool { tip: root.playing ? T.t("暂停") : root.desk == Desk.scan ? T.t("逐层播放") : root.has-clip ? T.t("播放动态照片") : T.t("继续播放"); keys: "空格"; filled: true; icon: root.playing ? Icons.pause : Icons.play; clicked => { root.act("play"); } }
+                if (root.desk == Desk.picture || root.desk == Desk.scan) && root.can-play: Tool { tip: root.playing ? T.t("暂停") : root.desk == Desk.scan ? T.t("逐层播放") : root.has-clip ? T.t("播放动态照片") : T.t("继续播放"); keys: "空格"; filled: true; icon: Icons.play; other: Icons.pause; turned: root.playing; clicked => { root.act("play"); } }
                 if root.desk == Desk.picture: Tool { tip: T.t("放映此文件夹中的图片"); keys: "F5"; enabled: Side.has-strip; icon: Icons.present; clicked => { root.act("show"); } }
-                if root.turnable && root.desk != Desk.video: Tool { tip: T.t("旋转 90 度"); keys: "R"; icon: Icons.rotate; clicked => { root.act("rotate"); } }
+                if root.turnable && root.desk != Desk.video: Tool { tip: T.t("旋转 90 度"); keys: "R"; move: Move.turn; icon: Icons.rotate; clicked => { root.act("rotate"); } }
                 if root.desk == Desk.picture && Side.has-strip && !root.full: Tool { tip: T.t("胶片条"); keys: "C"; icon: Icons.film; lit: Side.strip; clicked => { root.act("strip"); } }
                 if root.desk == Desk.picture && root.parts.length > 1 && !root.full: Tool { tip: T.t("图层和尺寸"); keys: "L"; icon: Icons.layers; lit: Side.panel == 3; clicked => { Side.toggle-panel(3); } }
 
@@ -1176,7 +1246,7 @@ export component AppWindow inherits Window {
 
                 if root.desk == Desk.flash: HorizontalLayout {
                     spacing: 2px;
-                    Tool { tip: root.playing ? T.t("暂停") : T.t("播放"); keys: "空格"; filled: true; enabled: root.can-play; icon: root.playing ? Icons.pause : Icons.play; clicked => { root.act("play"); } }
+                    Tool { tip: root.playing ? T.t("暂停") : T.t("播放"); keys: "空格"; filled: true; enabled: root.can-play; icon: Icons.play; other: Icons.pause; turned: root.playing; clicked => { root.act("play"); } }
                     Tool { tip: T.t("从头播放"); keys: "Home"; enabled: root.can-play; icon: Icons.prev; clicked => { root.act("again"); } }
                     Tool { tip: T.t("键盘操作动画"); keys: "K"; enabled: root.can-play; icon: Icons.keyboard; lit: Side.keyed; clicked => { root.act("keyed"); } }
                     if root.cramped: Tool { tip: root.muted ? T.t("取消静音") : T.t("静音"); keys: "M"; icon: root.muted || root.volume == 0 ? Icons.muted : Icons.sound; clicked => { root.act("mute"); } }
@@ -1188,7 +1258,7 @@ export component AppWindow inherits Window {
                 if root.desk == Desk.model && Side.acts: Tool { tip: T.t("自动旋转"); icon: Icons.spin; lit: Side.spinning; clicked => { root.act("spin"); } }
                 if root.desk == Desk.model && root.ways.length > 0 && !root.full: Tool { tip: T.t("视角和显示方式"); keys: "L"; icon: Icons.cube; lit: Side.panel == 2; clicked => { Side.toggle-panel(2); } }
 
-                if root.measures: Tool { tip: T.t("测量"); keys: "D"; icon: Icons.ruler; lit: Side.ruler; clicked => { root.act("ruler"); } }
+                if root.measures: Tool { tip: T.t("测量"); keys: "D"; move: Move.tilt; icon: Icons.ruler; lit: Side.ruler; clicked => { root.act("ruler"); } }
                 if root.draws && root.ways.length > 0 && !root.full: Tool { tip: T.t("图层"); keys: "L"; icon: Icons.layers; lit: Side.panel == 2; clicked => { Side.toggle-panel(2); } }
 
                 if root.desk == Desk.midi && root.ways.length > 0 && !root.full: Tool { tip: T.t("声部"); keys: "L"; icon: Icons.layers; lit: Side.panel == 2; clicked => { Side.toggle-panel(2); } }
@@ -1221,13 +1291,14 @@ export component AppWindow inherits Window {
 
                 if root.name != "": Gap { }
                 if root.name != "" && !root.cramped: HorizontalLayout {
-                    Tool { tip: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开"); keys: "Ctrl+E"; icon: Icons.pencil; clicked => { root.menu = 0; root.act("edit"); } }
+                    Tool { tip: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开"); keys: "Ctrl+E"; move: Move.tilt; icon: Icons.pencil; clicked => { root.menu = 0; root.act("edit"); } }
                     IconButton {
                         width: 16px;
                         height: 32px;
                         icon-size: 12px;
                         below: true;
                         tip: T.t("选择编辑软件");
+                        move: Move.down;
                         icon: Icons.down;
                         on: root.menu == 9;
                         clicked => { root.edit-menu(); }
@@ -1236,7 +1307,7 @@ export component AppWindow inherits Window {
                     }
                 }
                 if root.desk != Desk.empty && !root.full && !root.cramped: Tool { tip: T.t("信息"); keys: "I"; icon: Icons.info; lit: Side.panel == 1; clicked => { Side.toggle-panel(1); } }
-                if root.desk != Desk.empty && root.desk != Desk.video && !root.cramped: Tool { tip: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; icon: root.full ? Icons.shrink : Icons.expand; clicked => { root.act("full"); } }
+                if root.desk != Desk.empty && root.desk != Desk.video && !root.cramped: Tool { tip: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; icon: Icons.expand; other: Icons.shrink; turned: root.full; clicked => { root.act("full"); } }
                 if !root.cramped || root.name == "": Tool { tip: T.t("打开文件"); keys: "Ctrl+O"; icon: Icons.folder; clicked => { root.act("open"); } }
                 if root.cramped && root.name != "": Tool {
                     tip: T.t("更多");
@@ -1252,7 +1323,7 @@ export component AppWindow inherits Window {
                 padding-top: 6px;
                 padding-bottom: 6px;
                 padding-right: root.full ? 10px : 6px;
-                Tool { tip: Options.open ? T.t("关闭设置") : T.t("设置"); keys: "Ctrl+,"; icon: Icons.gear; lit: Options.open; clicked => { root.act("settings"); } }
+                Tool { tip: Options.open ? T.t("关闭设置") : T.t("设置"); keys: "Ctrl+,"; move: Move.turn; icon: Icons.gear; lit: Options.open; clicked => { root.act("settings"); } }
             }
             if !root.full: CaptionButton { label: T.t("最小化"); icon: "M0 5h10"; clicked => { root.act("minimize"); } }
             if !root.full: CaptionButton {
@@ -1264,12 +1335,65 @@ export component AppWindow inherits Window {
             }
             if !root.full: CaptionButton { label: T.t("关闭"); danger: true; icon: "M.5.5l9 9M9.500.5l-9 9"; clicked => { root.act("close"); } }
         }
-        if !root.full: Rectangle { y: parent.height - 1px; height: 1px; background: P.line; }
+    }
+
+    // 设置：浮在内容上面，后面的压暗；点外面就关上。窗口小就铺满标题栏以下
+    veil := Rectangle {
+        property <float> k: Options.open ? 1 : 0;
+        animate k { duration: Options.open ? P.glide : P.quick; easing: ease-out-quint; }
+        property <length> bar: root.full ? 0px : title-bar.height;
+        property <bool> fills: root.width < 820px || root.height < 560px;
+        visible: self.k > 0;
+        function leave() { if (!settings.fold()) { root.act("settings"); } }
+        Rectangle { background: P.scrim; opacity: parent.k; }
+        // 标题栏上照样拖得动窗口；最小化那几个按钮让出来
+        if !root.full && Options.open: Rectangle {
+            x: 0;
+            y: 0;
+            width: root.width - 138px;
+            height: veil.bar;
+            WindowMoveArea {
+                TouchArea {
+                    clicked => { veil.leave(); }
+                    double-clicked => { root.act("maximize"); }
+                    scroll-event(e) => { accept }
+                }
+            }
+        }
+        TouchArea {
+            y: veil.bar;
+            height: parent.height - self.y;
+            enabled: Options.open;
+            clicked => { veil.leave(); }
+            scroll-event(e) => { accept }
+        }
+        Rectangle {
+            width: veil.fills ? root.width : min(960px, root.width - 96px);
+            height: veil.fills ? root.height - veil.bar : min(760px, root.height - veil.bar - 56px);
+            x: (root.width - self.width) / 2;
+            y: veil.bar + (root.height - veil.bar - self.height) / 2 + 18px * (1 - veil.k);
+            opacity: veil.k;
+            accessible-role: groupbox;
+            accessible-id: "role:dialog";
+            accessible-label: T.t("设置");
+            if !veil.fills: Float { width: 100%; height: 100%; border-radius: 14px; lift: 48px; background: P.sheet; }
+            settings := SettingsPage {
+                width: 100%;
+                height: 100%;
+                border-radius: veil.fills ? 0px : 14px;
+                clip: true;
+                picture: root.picture;
+                has-picture: root.has-picture && root.desk == Desk.video;
+                leave-text => { keys.focus(); }
+                shut => { root.act("settings"); }
+            }
+            if !veil.fills: Rectangle { width: 100%; height: 100%; border-radius: 14px; border-width: 1px; border-color: P.edge; }
+        }
     }
 
     // 从下面的控件往上弹的菜单放在哪儿
     function above(height: length) -> length {
-        max(title-bar.height + 4px, (root.desk == Desk.music ? stage.y + stage.height - 4px - 64px : root.desk == Desk.midi ? root.height - 52px : root.height - 56px) - height)
+        max(title-bar.height + 4px, (root.desk == Desk.music ? stage.y + stage.height - 4px - 64px : root.desk == Desk.midi ? root.height - 52px : root.height - 62px) - height)
     }
 
     // 菜单里的单子多高：放不下时露出半行，看得出下面还有
@@ -1278,6 +1402,7 @@ export component AppWindow inherits Window {
     }
 
     if root.menu == 1: Menu {
+        from: root.at-point ? -6px : 6px;
         label: T.t("播放速度");
         middle: root.menu-left(self.width);
         width: max(216px, speed-rows.preferred-width);
@@ -1293,9 +1418,10 @@ export component AppWindow inherits Window {
                 clicked => { root.menu = 0; root.pick-speed(i); }
             }
             MenuLine { }
-            if root.desk == Desk.video: MenuRow { text: T.t("上一帧"); keys: ","; clicked => { Tune.act("frame-back"); } }
-            if root.desk == Desk.video: MenuRow { text: T.t("下一帧"); keys: "."; clicked => { Tune.act("frame-next"); } }
+            if root.desk == Desk.video: MenuRow { icon: Icons.frame-back; text: T.t("上一帧"); keys: ","; clicked => { Tune.act("frame-back"); } }
+            if root.desk == Desk.video: MenuRow { icon: Icons.frame-next; text: T.t("下一帧"); keys: "."; clicked => { Tune.act("frame-next"); } }
             MenuRow {
+                icon: Icons.repeat;
                 text: Tune.from < 0 ? T.t("A-B 循环：设置起点") : Tune.to < 0 ? T.t("A-B 循环：设置终点") : T.t("取消 A-B 循环");
                 keys: "B";
                 on: Tune.from >= 0;
@@ -1304,6 +1430,7 @@ export component AppWindow inherits Window {
         }
     }
     if root.menu == 2: Menu {
+        from: root.at-point ? -6px : 6px;
         label: T.t("字幕");
         middle: root.menu-left(self.width);
         width: max(320px, min(root.width - 16px, min(480px, max(sub-rows.preferred-width, sub-names.preferred-width))));
@@ -1351,10 +1478,11 @@ export component AppWindow inherits Window {
                 tip-more: T.t("增大");
                 step(by) => { Tune.set("sub-size", by); }
             }
-            MenuRow { text: T.t("选择字幕文件…"); clicked => { root.menu = 0; root.act("sub-file"); } }
+            MenuRow { icon: Icons.folder; text: T.t("选择字幕文件…"); clicked => { root.menu = 0; root.act("sub-file"); } }
         }
     }
     if root.menu == 3: Menu {
+        from: root.at-point ? -6px : 6px;
         label: T.t("音轨");
         middle: root.menu-left(self.width);
         width: max(320px, min(root.width - 16px, min(480px, max(voice-rows.preferred-width, voice-names.preferred-width))));
@@ -1396,17 +1524,17 @@ export component AppWindow inherits Window {
         page-rows := VerticalLayout {
             padding-top: 4px;
             padding-bottom: 4px;
-            if Find.menu-link != "": MenuRow { text: T.t("打开链接"); clicked => { root.menu = 0; Find.picked("link"); } }
-            if Find.menu-link != "": MenuRow { text: T.t("复制链接地址"); clicked => { root.menu = 0; Find.picked("copy-link"); } }
+            if Find.menu-link != "": MenuRow { icon: Icons.link; text: T.t("打开链接"); clicked => { root.menu = 0; Find.picked("link"); } }
+            if Find.menu-link != "": MenuRow { icon: Icons.copy; text: T.t("复制链接地址"); clicked => { root.menu = 0; Find.picked("copy-link"); } }
             if Find.menu-link != "": MenuLine { }
-            MenuRow { text: T.t("复制"); keys: "Ctrl+C"; dim: !Find.menu-chosen; clicked => { root.menu = 0; Find.picked("copy"); } }
-            MenuRow { text: T.t("全选"); keys: "Ctrl+A"; clicked => { root.menu = 0; Find.picked("all"); } }
+            MenuRow { icon: Icons.copy; text: T.t("复制"); keys: "Ctrl+C"; dim: !Find.menu-chosen; clicked => { root.menu = 0; Find.picked("copy"); } }
+            MenuRow { icon: Icons.all; text: T.t("全选"); keys: "Ctrl+A"; clicked => { root.menu = 0; Find.picked("all"); } }
             MenuLine { }
-            MenuRow { text: T.t("查找…"); keys: "Ctrl+F"; clicked => { root.menu = 0; Find.picked("find"); } }
-            if Coding.shown: MenuRow { text: T.t("文字编码"); note: Coding.name; more: true; clicked => { root.deeper(12); } }
+            MenuRow { icon: Icons.search; text: T.t("查找…"); keys: "Ctrl+F"; clicked => { root.menu = 0; Find.picked("find"); } }
+            if Coding.shown: MenuRow { icon: Icons.encoding; text: T.t("文字编码"); note: Coding.name; more: true; clicked => { root.deeper(12); } }
             MenuLine { }
-            MenuRow { text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
-            MenuRow { text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
+            MenuRow { icon: Icons.pencil; text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
+            MenuRow { icon: Icons.reveal; text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
         }
     }
     if root.menu == 11: Menu {
@@ -1419,48 +1547,50 @@ export component AppWindow inherits Window {
         media-rows := VerticalLayout {
             padding-top: 4px;
             padding-bottom: 4px;
-            if root.draws && Find.menu-link != "": MenuRow { text: T.t("打开链接"); clicked => { root.menu = 0; Find.picked("link"); } }
-            if root.draws && Find.menu-link != "": MenuRow { text: T.t("复制链接地址"); clicked => { root.menu = 0; Find.picked("copy-link"); } }
-            if root.draws && Find.menu-word != "": MenuRow { text: T.t("复制文字"); note: Find.menu-word; clicked => { root.menu = 0; Find.picked("copy-word"); } }
-            if root.draws: MenuRow { text: T.t("查找…"); keys: "Ctrl+F"; clicked => { root.menu = 0; Find.picked("find"); } }
+            if root.draws && Find.menu-link != "": MenuRow { icon: Icons.link; text: T.t("打开链接"); clicked => { root.menu = 0; Find.picked("link"); } }
+            if root.draws && Find.menu-link != "": MenuRow { icon: Icons.copy; text: T.t("复制链接地址"); clicked => { root.menu = 0; Find.picked("copy-link"); } }
+            if root.draws && Find.menu-word != "": MenuRow { icon: Icons.copy; text: T.t("复制文字"); note: Find.menu-word; clicked => { root.menu = 0; Find.picked("copy-word"); } }
+            if root.draws: MenuRow { icon: Icons.search; text: T.t("查找…"); keys: "Ctrl+F"; clicked => { root.menu = 0; Find.picked("find"); } }
             if root.draws: MenuLine { }
-            if root.desk == Desk.model && Side.acts: MenuRow { text: Side.acting ? T.t("暂停") : T.t("播放"); keys: "空格"; clicked => { root.menu = 0; root.act("play"); } }
-            if root.desk == Desk.model && Side.acts: MenuRow { text: T.t("自动旋转"); on: Side.spinning; clicked => { root.menu = 0; root.act("spin"); } }
+            if root.desk == Desk.model && Side.acts: MenuRow { icon: Side.acting ? Icons.pause : Icons.play; text: Side.acting ? T.t("暂停") : T.t("播放"); keys: "空格"; clicked => { root.menu = 0; root.act("play"); } }
+            if root.desk == Desk.model && Side.acts: MenuRow { icon: Icons.spin; text: T.t("自动旋转"); on: Side.spinning; clicked => { root.menu = 0; root.act("spin"); } }
             if root.can-play || (root.desk == Desk.model && !Side.acts): MenuRow {
+                icon: root.desk == Desk.model ? Icons.spin : root.playing ? Icons.pause : Icons.play;
                 text: root.desk == Desk.model ? T.t("自动旋转") : root.playing ? T.t("暂停") : root.desk == Desk.scan ? T.t("逐层播放") : tuned || root.desk == Desk.flash ? T.t("播放") : root.has-clip ? T.t("播放动态照片") : T.t("继续播放");
                 keys: "空格";
                 on: root.desk == Desk.model && Side.spinning;
                 clicked => { root.menu = 0; root.act("play"); }
             }
-            if root.desk == Desk.flash && root.can-play: MenuRow { text: T.t("从头播放"); keys: "Home"; clicked => { root.menu = 0; root.act("again"); } }
-            if root.desk == Desk.flash && root.can-play: MenuRow { text: T.t("上一帧"); keys: ","; clicked => { root.menu = 0; root.act("frame-back"); } }
-            if root.desk == Desk.flash && root.can-play: MenuRow { text: T.t("下一帧"); keys: "."; clicked => { root.menu = 0; root.act("frame-next"); } }
-            if root.desk == Desk.flash && root.can-play: MenuRow { text: T.t("键盘操作动画"); keys: "K"; on: Side.keyed; clicked => { root.menu = 0; root.act("keyed"); } }
+            if root.desk == Desk.flash && root.can-play: MenuRow { icon: Icons.prev; text: T.t("从头播放"); keys: "Home"; clicked => { root.menu = 0; root.act("again"); } }
+            if root.desk == Desk.flash && root.can-play: MenuRow { icon: Icons.frame-back; text: T.t("上一帧"); keys: ","; clicked => { root.menu = 0; root.act("frame-back"); } }
+            if root.desk == Desk.flash && root.can-play: MenuRow { icon: Icons.frame-next; text: T.t("下一帧"); keys: "."; clicked => { root.menu = 0; root.act("frame-next"); } }
+            if root.desk == Desk.flash && root.can-play: MenuRow { icon: Icons.keyboard; text: T.t("键盘操作动画"); keys: "K"; on: Side.keyed; clicked => { root.menu = 0; root.act("keyed"); } }
             if root.desk == Desk.flash && root.can-play: MenuLine { }
-            if root.desk == Desk.music && (root.tracks.length > 1 || root.pieces): MenuRow { text: T.t("上一首"); clicked => { root.menu = 0; root.act("song-prev"); } }
-            if root.desk == Desk.music && (root.tracks.length > 1 || root.pieces): MenuRow { text: T.t("下一首"); clicked => { root.menu = 0; root.act("song-next"); } }
+            if root.desk == Desk.music && (root.tracks.length > 1 || root.pieces): MenuRow { icon: Icons.prev; text: T.t("上一首"); clicked => { root.menu = 0; root.act("song-prev"); } }
+            if root.desk == Desk.music && (root.tracks.length > 1 || root.pieces): MenuRow { icon: Icons.next; text: T.t("下一首"); clicked => { root.menu = 0; root.act("song-next"); } }
             if tuned && root.can-play: MenuLine { }
-            if tuned && root.can-play: MenuRow { text: T.t("播放速度"); note: root.speed; more: true; clicked => { root.deeper(1); } }
-            if root.voices.length > (root.desk == Desk.video ? 0 : 1): MenuRow { text: T.t("音轨"); more: true; clicked => { root.deeper(3); } }
-            if root.desk == Desk.video: MenuRow { text: T.t("字幕"); more: true; clicked => { root.deeper(2); } }
-            if tuned || root.desk == Desk.flash: MenuRow { text: T.t("静音"); keys: "M"; on: root.muted; clicked => { root.menu = 0; root.act("mute"); } }
-            if root.turnable: MenuRow { text: T.t("旋转 90 度"); keys: "R"; clicked => { root.menu = 0; root.act("rotate"); } }
-            if !tuned && root.zoom != "" && root.desk != Desk.table: MenuRow { text: T.t("适应窗口"); keys: "0"; clicked => { root.menu = 0; root.act("fit"); } }
-            if root.desk == Desk.picture || root.desk == Desk.scan: MenuRow { text: root.goes-wide ? T.t("适合宽度") : T.t("原始大小"); keys: "1"; clicked => { root.menu = 0; root.act("actual"); } }
-            if root.desk == Desk.picture && Side.has-strip: MenuRow { text: T.t("放映此文件夹中的图片"); keys: "F5"; clicked => { root.menu = 0; root.act("show"); } }
-            if root.measures: MenuRow { text: T.t("测量"); keys: "D"; on: Side.ruler; clicked => { root.menu = 0; root.act("ruler"); } }
-            if root.measures && Side.ruler && Side.swatch-text != "": MenuRow { text: T.t("复制颜色值"); note: Side.swatch-text; clicked => { root.menu = 0; root.act("copy-color"); } }
+            if tuned && root.can-play: MenuRow { icon: Icons.speed; text: T.t("播放速度"); note: root.speed; more: true; clicked => { root.deeper(1); } }
+            if root.voices.length > (root.desk == Desk.video ? 0 : 1): MenuRow { icon: Icons.voice; text: T.t("音轨"); more: true; clicked => { root.deeper(3); } }
+            if root.desk == Desk.video: MenuRow { icon: Icons.subtitle; text: T.t("字幕"); more: true; clicked => { root.deeper(2); } }
+            if tuned || root.desk == Desk.flash: MenuRow { icon: Icons.muted; text: T.t("静音"); keys: "M"; on: root.muted; clicked => { root.menu = 0; root.act("mute"); } }
+            if root.turnable: MenuRow { icon: Icons.rotate; text: T.t("旋转 90 度"); keys: "R"; clicked => { root.menu = 0; root.act("rotate"); } }
+            if !tuned && root.zoom != "" && root.desk != Desk.table: MenuRow { icon: Icons.fit; text: T.t("适应窗口"); keys: "0"; clicked => { root.menu = 0; root.act("fit"); } }
+            if root.desk == Desk.picture || root.desk == Desk.scan: MenuRow { icon: root.goes-wide ? Icons.fit : Icons.actual; text: root.goes-wide ? T.t("适合宽度") : T.t("原始大小"); keys: "1"; clicked => { root.menu = 0; root.act("actual"); } }
+            if root.desk == Desk.picture && Side.has-strip: MenuRow { icon: Icons.present; text: T.t("放映此文件夹中的图片"); keys: "F5"; clicked => { root.menu = 0; root.act("show"); } }
+            if root.measures: MenuRow { icon: Icons.ruler; text: T.t("测量"); keys: "D"; on: Side.ruler; clicked => { root.menu = 0; root.act("ruler"); } }
+            if root.measures && Side.ruler && Side.swatch-text != "": MenuRow { icon: Icons.swatch; text: T.t("复制颜色值"); note: Side.swatch-text; clicked => { root.menu = 0; root.act("copy-color"); } }
             MenuLine { }
-            if root.copies && root.has-picture: MenuRow { text: root.desk == Desk.video || root.desk == Desk.flash ? T.t("复制当前画面") : T.t("复制图片"); keys: "Ctrl+C"; clicked => { root.menu = 0; root.act("copy"); } }
-            if !root.full: MenuRow { text: T.t("信息"); keys: "I"; on: Side.panel == 1; clicked => { root.menu = 0; Side.toggle-panel(1); } }
-            MenuRow { text: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; clicked => { root.menu = 0; root.act("full"); } }
+            if root.copies && root.has-picture: MenuRow { icon: Icons.copy; text: root.desk == Desk.video || root.desk == Desk.flash ? T.t("复制当前画面") : T.t("复制图片"); keys: "Ctrl+C"; clicked => { root.menu = 0; root.act("copy"); } }
+            if !root.full: MenuRow { icon: Icons.info; text: T.t("信息"); keys: "I"; on: Side.panel == 1; clicked => { root.menu = 0; Side.toggle-panel(1); } }
+            MenuRow { icon: root.full ? Icons.shrink : Icons.expand; text: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; clicked => { root.menu = 0; root.act("full"); } }
             MenuLine { }
-            MenuRow { text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
-            MenuRow { text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
+            MenuRow { icon: Icons.pencil; text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
+            MenuRow { icon: Icons.reveal; text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
         }
     }
     // 按什么编码读
     if root.menu == 12: Menu {
+        from: !root.at-point && root.coding-up ? 6px : -6px;
         label: T.t("文字编码");
         middle: root.menu-left(self.width);
         width: 300px;
@@ -1493,13 +1623,13 @@ export component AppWindow inherits Window {
         more-rows := VerticalLayout {
             padding-top: 4px;
             padding-bottom: 4px;
-            MenuRow { text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
-            MenuRow { text: T.t("选择编辑软件…"); clicked => { root.menu = 9; } }
-            if root.desk != Desk.empty: MenuRow { text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
+            MenuRow { icon: Icons.pencil; text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
+            MenuRow { icon: Icons.sliders; text: T.t("选择编辑软件…"); clicked => { root.menu = 9; } }
+            if root.desk != Desk.empty: MenuRow { icon: Icons.reveal; text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
             MenuLine { }
-            if root.desk != Desk.empty: MenuRow { text: T.t("信息"); keys: "I"; on: Side.panel == 1; clicked => { root.menu = 0; Side.toggle-panel(1); } }
-            if root.desk != Desk.empty: MenuRow { text: T.t("全屏"); keys: "F"; clicked => { root.menu = 0; root.act("full"); } }
-            MenuRow { text: T.t("打开文件…"); keys: "Ctrl+O"; clicked => { root.menu = 0; root.act("open"); } }
+            if root.desk != Desk.empty: MenuRow { icon: Icons.info; text: T.t("信息"); keys: "I"; on: Side.panel == 1; clicked => { root.menu = 0; Side.toggle-panel(1); } }
+            if root.desk != Desk.empty: MenuRow { icon: Icons.expand; text: T.t("全屏"); keys: "F"; clicked => { root.menu = 0; root.act("full"); } }
+            MenuRow { icon: Icons.folder; text: T.t("打开文件…"); keys: "Ctrl+O"; clicked => { root.menu = 0; root.act("open"); } }
         }
     }
     // 用什么编辑
@@ -1538,8 +1668,8 @@ export component AppWindow inherits Window {
                 }
             }
             MenuLine { }
-            MenuRow { text: T.t("选择其他程序…"); clicked => { root.menu = 0; Edit.other(); } }
-            if Edit.own: MenuRow { text: T.t("恢复自动选择"); clicked => { root.menu = 0; Edit.usual(); } }
+            MenuRow { icon: Icons.folder; text: T.t("选择其他程序…"); clicked => { root.menu = 0; Edit.other(); } }
+            if Edit.own: MenuRow { icon: Icons.undo; text: T.t("恢复自动选择"); clicked => { root.menu = 0; Edit.usual(); } }
         }
     }
     // 文档怎么翻
@@ -1552,9 +1682,9 @@ export component AppWindow inherits Window {
         flow-rows := VerticalLayout {
             padding-top: 4px;
             padding-bottom: 8px;
-            MenuRow { text: T.t("连续滚动"); on: Doc.flow == 0; clicked => { Doc.set-flow(0); } }
-            MenuRow { text: T.t("单页"); on: Doc.flow == 1; clicked => { Doc.set-flow(1); } }
-            MenuRow { text: T.t("双页"); on: Doc.flow == 2; clicked => { Doc.set-flow(2); } }
+            MenuRow { icon: Icons.pages-flow; text: T.t("连续滚动"); on: Doc.flow == 0; clicked => { Doc.set-flow(0); } }
+            MenuRow { icon: Icons.page-one; text: T.t("单页"); on: Doc.flow == 1; clicked => { Doc.set-flow(1); } }
+            MenuRow { icon: Icons.page-two; text: T.t("双页"); on: Doc.flow == 2; clicked => { Doc.set-flow(2); } }
             MenuLine { }
             MenuRow { text: T.t("适合宽度"); keys: "1"; on: Doc.fit == 0; clicked => { Doc.set-fit(0); } }
             MenuRow { text: T.t("适合整页"); keys: "0"; on: Doc.fit == 1; clicked => { Doc.set-fit(1); } }
@@ -1566,7 +1696,7 @@ export component AppWindow inherits Window {
             }
             if Coding.shown: Rectangle { height: 8px; }
             if Coding.shown: MenuLine { }
-            if Coding.shown: MenuRow { text: T.t("文字编码"); note: Coding.name; more: true; clicked => { root.drop-coding(); } }
+            if Coding.shown: MenuRow { icon: Icons.encoding; text: T.t("文字编码"); note: Coding.name; more: true; clicked => { root.drop-coding(); } }
         }
     }
     // 书和文字：字号、纸色
@@ -1599,7 +1729,7 @@ export component AppWindow inherits Window {
             }
             Segments { menu: true; label: T.t("页面颜色"); names: [T.t("白色"), T.t("米黄"), T.t("夜间")]; at: Doc.tone; picked(i) => { Doc.set-tone(i); } }
             if root.desk == Desk.book: Segments { menu: true; label: T.t("翻页方式"); names: [T.t("连续"), T.t("单页"), T.t("双页")]; at: Doc.flow; picked(i) => { Doc.set-flow(i); } }
-            if Coding.shown: MenuRow { text: T.t("文字编码"); note: Coding.name; more: true; clicked => { root.drop-coding(); } }
+            if Coding.shown: MenuRow { icon: Icons.encoding; text: T.t("文字编码"); note: Coding.name; more: true; clicked => { root.drop-coding(); } }
         }
     }
 }

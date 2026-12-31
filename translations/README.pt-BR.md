@@ -185,7 +185,7 @@ Clique no botão de engrenagem no canto superior direito para abrir as configura
 
 | Guia | Principais configurações |
 |---|---|
-| Geral | Idioma da interface, tema, janela sempre visível, comportamento ao abrir outro arquivo, classificação dos arquivos, registro das posições de exibição e reprodução, associações de arquivo, software de edição para cada tipo de arquivo |
+| Geral | Idioma da interface, tema, animações da interface, janela sempre visível, comportamento ao abrir outro arquivo, classificação dos arquivos, registro das posições de exibição e reprodução, associações de arquivo, software de edição para cada tipo de arquivo |
 | Reprodução | Ação ao final da reprodução, intervalo de avanço e retrocesso, funções da roda e dos cliques do mouse, brilho e contraste, decodificação por hardware, desentrelaçamento |
 | Som | Dispositivo de saída, equalizador de dez bandas, balanço, realce de voz, nivelamento de volume, volume máximo (até 200%), banco de sons MIDI |
 | Legendas | Idioma preferencial; fonte, tamanho, cor, contorno e plano de fundo; posição |

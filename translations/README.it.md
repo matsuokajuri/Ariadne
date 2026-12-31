@@ -185,7 +185,7 @@ Per aprire le impostazioni, fare clic sul pulsante a forma di ingranaggio in alt
 
 | Scheda | Impostazioni principali |
 |---|---|
-| Generale | Lingua dell’interfaccia, tema, finestra sempre in primo piano, comportamento all’apertura di un altro file, ordinamento dei file, memorizzazione delle posizioni di visualizzazione e riproduzione, associazioni di file, programma di modifica per ogni tipo di file |
+| Generale | Lingua dell’interfaccia, tema, animazioni dell’interfaccia, finestra sempre in primo piano, comportamento all’apertura di un altro file, ordinamento dei file, memorizzazione delle posizioni di visualizzazione e riproduzione, associazioni di file, programma di modifica per ogni tipo di file |
 | Riproduzione | Azione al termine della riproduzione, intervallo di avanzamento e riavvolgimento, funzioni della rotellina e del clic del mouse, luminosità e contrasto, decodifica hardware, deinterlacciamento |
 | Audio | Dispositivo di output, equalizzatore a dieci bande, bilanciamento, ottimizzazione della voce, livellamento del volume, volume massimo (fino al 200%), banco di suoni MIDI |
 | Sottotitoli | Lingua preferita; tipo di carattere, dimensioni, colore, contorno e sfondo; posizione |

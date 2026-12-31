@@ -5720,6 +5720,14 @@ msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
 msgstr "창 배경에 바탕 화면 색이 비쳐 보입니다. Ariadne를 다시 시작하면 적용됩니다"
 
 #: ariadne/src/settings.rs
+msgid "界面动画"
+msgstr "인터페이스 애니메이션"
+
+#: ariadne/src/settings.rs
+msgid "切换页面和打开菜单时显示过渡动画。Windows 的动画效果关闭时始终不显示"
+msgstr "페이지를 전환하거나 메뉴를 열 때 전환 애니메이션을 표시합니다. Windows의 애니메이션 효과가 꺼져 있으면 항상 표시하지 않습니다"
+
+#: ariadne/src/settings.rs
 msgid "显示按钮提示"
 msgstr "버튼 설명 표시"
 
@@ -7252,6 +7260,10 @@ msgstr "암호가 올바르지 않습니다. 다시 시도하세요"
 #: ariadne/ui/pages.slint
 msgid "无法打开此文件"
 msgstr "이 파일을 열 수 없습니다"
+
+#: ariadne/ui/app.slint
+msgid "松开鼠标以打开文件"
+msgstr "마우스를 놓으면 파일이 열립니다"
 
 #: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"

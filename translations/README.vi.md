@@ -185,7 +185,7 @@ Bấm vào nút hình bánh răng ở góc trên bên phải để mở phần c
 
 | Tab | Cài đặt chính |
 |---|---|
-| Chung | Ngôn ngữ giao diện, chủ đề, luôn ở trên cùng, cách hoạt động khi mở tệp khác, thứ tự sắp xếp tệp, lịch sử xem tệp và vị trí phát, liên kết tệp, phần mềm chỉnh sửa cho từng loại tệp |
+| Chung | Ngôn ngữ giao diện, chủ đề, hoạt ảnh giao diện, luôn ở trên cùng, cách hoạt động khi mở tệp khác, thứ tự sắp xếp tệp, lịch sử xem tệp và vị trí phát, liên kết tệp, phần mềm chỉnh sửa cho từng loại tệp |
 | Phát | Hành động khi phát xong, bước tua tới và tua lại, chức năng của con lăn chuột và thao tác bấm chuột, độ sáng và độ tương phản, giải mã bằng phần cứng, khử xen kẽ |
 | Âm thanh | Thiết bị đầu ra, bộ cân bằng âm mười dải, cân bằng trái/phải, tăng cường giọng nói, cân bằng âm lượng, âm lượng tối đa (lên đến 200%), ngân hàng âm thanh MIDI |
 | Phụ đề | Ngôn ngữ ưu tiên; phông chữ, cỡ chữ, màu sắc, viền chữ và nền; vị trí hiển thị |

@@ -45,7 +45,7 @@ diff --git a/Cargo.toml b/Cargo.toml
 diff --git a/accesskit.rs b/accesskit.rs
 --- a/accesskit.rs
 +++ b/accesskit.rs
-@@ -18,7 +18,7 @@
+@@ -18,7 +18,7 @@ use i_slint_core::accessibility::{
  use i_slint_core::api::Window;
  use i_slint_core::input::FocusReason;
  use i_slint_core::item_tree::{ItemTreeRc, ItemTreeRef, ItemTreeWeak};
@@ -54,7 +54,7 @@ diff --git a/accesskit.rs b/accesskit.rs
  use i_slint_core::lengths::{LogicalPoint, ScaleFactor};
  use i_slint_core::window::{PopupWindowLocation, WindowInner};
  use i_slint_core::{properties::PropertyTracker, window::WindowAdapter};
-@@ -51,6 +51,8 @@
+@@ -51,6 +51,8 @@ pub struct AccessKitAdapter {
      global_property_tracker: Pin<Box<AccessibilityPropertyTracker>>,
      pending_update: bool,
      initial_tree_sent: bool,
@@ -63,7 +63,7 @@ diff --git a/accesskit.rs b/accesskit.rs
  }
  
  impl AccessKitAdapter {
-@@ -80,6 +82,8 @@
+@@ -80,6 +82,8 @@ impl AccessKitAdapter {
                      },
                  )),
                  text_state: Default::default(),
@@ -72,7 +72,7 @@ diff --git a/accesskit.rs b/accesskit.rs
              },
              global_property_tracker: Box::pin(PropertyTracker::new_with_dirty_handler(
                  AccessibilityPropertyDirtyHandler {
-@@ -88,6 +92,52 @@
+@@ -88,6 +92,52 @@ impl AccessKitAdapter {
              )),
              pending_update: false,
              initial_tree_sent: false,
@@ -125,7 +125,7 @@ diff --git a/accesskit.rs b/accesskit.rs
          }
      }
  
-@@ -109,18 +159,15 @@
+@@ -109,18 +159,15 @@ impl AccessKitAdapter {
      ) -> Option<DeferredAccessKitAction> {
          match window_event {
              accesskit_winit::WindowEvent::InitialTreeRequested => {
@@ -147,7 +147,7 @@ diff --git a/accesskit.rs b/accesskit.rs
                  self.nodes.text_state.clear_all();
                  None
              }
-@@ -147,6 +194,9 @@
+@@ -147,6 +194,9 @@ impl AccessKitAdapter {
      }
  
      fn handle_request(&self, request: ActionRequest) -> Option<DeferredAccessKitAction> {
@@ -157,7 +157,7 @@ diff --git a/accesskit.rs b/accesskit.rs
          let a = match request.action {
              Action::Click => AccessibilityAction::Default,
              Action::Focus => {
-@@ -215,9 +265,10 @@
+@@ -215,9 +265,10 @@ impl AccessKitAdapter {
              let mut self_ = self_cell.borrow_mut();
              let self_ = &mut *self_;
              self_.pending_update = false;
@@ -171,7 +171,7 @@ diff --git a/accesskit.rs b/accesskit.rs
          });
      }
  
-@@ -380,6 +431,9 @@
+@@ -380,6 +431,9 @@ struct NodeCollection {
      text_state: i_slint_core::item_rendering::ItemCache<
          i_slint_core::textlayout::sharedparley::CachedTextInputAccessibilityState,
      >,
@@ -181,7 +181,7 @@ diff --git a/accesskit.rs b/accesskit.rs
  }
  
  impl NodeCollection {
-@@ -413,6 +467,8 @@
+@@ -413,6 +467,8 @@ impl NodeCollection {
                      .or_else(|| window_inner.try_component().map(ItemRc::new_root))
                      .map(|focus_item| self.find_node_id_by_item_rc(focus_item))
              })
@@ -190,7 +190,7 @@ diff --git a/accesskit.rs b/accesskit.rs
              .unwrap_or(self.root_node_id)
      }
  
-@@ -511,7 +567,20 @@
+@@ -511,7 +567,20 @@ impl NodeCollection {
              })
              .collect::<Vec<_>>();
  
@@ -211,7 +211,7 @@ diff --git a/accesskit.rs b/accesskit.rs
              .map(|child| {
                  self.build_node_for_item_recursively(
                      child,
-@@ -660,6 +729,7 @@
+@@ -660,6 +729,7 @@ impl NodeCollection {
              .collect::<Vec<_>>();
  
          self.all_nodes.clear();
@@ -219,7 +219,7 @@ diff --git a/accesskit.rs b/accesskit.rs
          let mut nodes = Vec::new();
  
          let root_id = property_tracker.evaluate_as_dependency_root(|| {
-@@ -698,7 +768,8 @@
+@@ -698,7 +768,8 @@ impl NodeCollection {
          } else {
              (
                  match item.accessible_role() {
@@ -229,7 +229,7 @@ diff --git a/accesskit.rs b/accesskit.rs
                      i_slint_core::items::AccessibleRole::Button => Role::Button,
                      i_slint_core::items::AccessibleRole::Checkbox => Role::CheckBox,
                      i_slint_core::items::AccessibleRole::Combobox => Role::ComboBox,
-@@ -773,7 +844,12 @@
+@@ -773,7 +844,12 @@ impl NodeCollection {
              node.set_disabled();
          }
  
@@ -243,7 +243,7 @@ diff --git a/accesskit.rs b/accesskit.rs
              node.set_hidden();
          }
  
-@@ -807,7 +883,31 @@
+@@ -807,7 +883,34 @@ impl NodeCollection {
          }
  
          if let Some(id) = item.accessible_string_property(AccessibleStringProperty::Id) {
@@ -263,6 +263,9 @@ diff --git a/accesskit.rs b/accesskit.rs
 +                });
 +            } else if let Some(role) = refined_role(&id) {
 +                node.set_role(role);
++                if id == BEHIND {
++                    node.set_hidden();
++                }
 +                // A text is named by its value; anything else by its label.
 +                if role != Role::Label
 +                    && let Some(text) = node.value().map(str::to_owned)
@@ -276,7 +279,7 @@ diff --git a/accesskit.rs b/accesskit.rs
          }
  
          if item
-@@ -829,9 +929,11 @@
+@@ -829,9 +932,11 @@ impl NodeCollection {
                  | Role::MultilineTextInput
                  | Role::NumberInput
                  | Role::PasswordInput
@@ -288,12 +291,10 @@ diff --git a/accesskit.rs b/accesskit.rs
                  | Role::Tab
                  | Role::TextInput
          ) {
-@@ -948,6 +1050,39 @@
- 
-         node
+@@ -950,6 +1055,44 @@ impl NodeCollection {
      }
-+}
-+
+ }
+ 
 +/// Whether the label of `item` already says what the texts and images in it show.
 +fn speaks_for_children(item: &ItemRc) -> bool {
 +    matches!(
@@ -313,6 +314,9 @@ diff --git a/accesskit.rs b/accesskit.rs
 +    )
 +}
 +
++/// What a dialog in the window covers: still drawn, but not to be read or reached.
++const BEHIND: &str = "role:behind";
++
 +/// The roles Slint has no name for, asked for with an accessible-id.
 +fn refined_role(id: &str) -> Option<Role> {
 +    Some(match id {
@@ -323,12 +327,16 @@ diff --git a/accesskit.rs b/accesskit.rs
 +        "role:heading" => Role::Heading,
 +        "role:toolbar" => Role::Toolbar,
 +        "role:status" => Role::Status,
++        // Only groups its children for the application; see [`BEHIND`].
++        "role:plain" | BEHIND => Role::GenericContainer,
 +        _ => return None,
 +    })
- }
- 
++}
++
  type AccessibilityPropertyTracker = PropertyTracker<true, AccessibilityPropertyDirtyHandler>;
-@@ -1003,17 +1138,23 @@
+ 
+ struct AccessibilityPropertyDirtyHandler {
+@@ -1003,18 +1146,24 @@ impl From<accesskit_winit::Event> for SlintEvent {
  pub enum DeferredAccessKitAction {
      SetFocus(ItemRc),
      InvokeAccessibleAction(ItemRc, AccessibilityAction),
@@ -346,14 +354,15 @@ diff --git a/accesskit.rs b/accesskit.rs
              }
              DeferredAccessKitAction::InvokeAccessibleAction(item, accessibility_action) => {
                  item.accessible_action(accessibility_action);
-+            }
+             }
 +            DeferredAccessKitAction::Content(request) => {
 +                if let Some(content) = crate::content::installed() {
 +                    content.act(request.clone());
 +                }
-             }
++            }
          }
      }
+ }
 diff --git a/content.rs b/content.rs
 new file mode 100644
 --- /dev/null

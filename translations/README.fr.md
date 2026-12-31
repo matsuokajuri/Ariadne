@@ -185,7 +185,7 @@ Cliquez sur le bouton en forme d’engrenage en haut à droite pour ouvrir les p
 
 | Onglet | Principaux paramètres |
 |---|---|
-| Général | Langue de l’interface, thème, fenêtre toujours au premier plan, comportement à l’ouverture d’un autre fichier, ordre des fichiers, historique des fichiers consultés et des positions de lecture, associations de fichiers, éditeur pour chaque type de fichier |
+| Général | Langue de l’interface, thème, animations de l’interface, fenêtre toujours au premier plan, comportement à l’ouverture d’un autre fichier, ordre des fichiers, historique des fichiers consultés et des positions de lecture, associations de fichiers, éditeur pour chaque type de fichier |
 | Lecture | Action à la fin de la lecture, pas d’avance et de recul, fonctions de la molette et des clics de souris, luminosité et contraste, décodage matériel, désentrelacement |
 | Son | Périphérique de sortie, égaliseur à dix bandes, balance, renforcement des voix, nivellement du volume, volume maximal (jusqu’à 200 %), banque de sons MIDI |
 | Sous-titres | Langue préférée ; police, taille, couleur, contour et arrière-plan ; position |

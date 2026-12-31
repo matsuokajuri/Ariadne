@@ -5720,6 +5720,14 @@ msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
 msgstr "Los colores del escritorio se ven a través del fondo de la ventana. Surte efecto después de reiniciar Ariadne"
 
 #: ariadne/src/settings.rs
+msgid "界面动画"
+msgstr "Animaciones de la interfaz"
+
+#: ariadne/src/settings.rs
+msgid "切换页面和打开菜单时显示过渡动画。Windows 的动画效果关闭时始终不显示"
+msgstr "Muestra transiciones al cambiar de página y abrir menús. Nunca se muestran si los efectos de animación de Windows están desactivados"
+
+#: ariadne/src/settings.rs
 msgid "显示按钮提示"
 msgstr "Mostrar información sobre los botones"
 
@@ -7252,6 +7260,10 @@ msgstr "Contraseña incorrecta. Inténtalo de nuevo"
 #: ariadne/ui/pages.slint
 msgid "无法打开此文件"
 msgstr "No se puede abrir este archivo"
+
+#: ariadne/ui/app.slint
+msgid "松开鼠标以打开文件"
+msgstr "Suelte para abrir el archivo"
 
 #: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"

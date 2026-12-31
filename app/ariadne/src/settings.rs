@@ -36,6 +36,8 @@ pub struct Settings {
     /// 0 跟随系统，1 浅色，2 深色。
     pub theme: u8,
     pub mica: bool,
+    /// 界面的动画；系统关了动画效果，开着也没有。
+    pub moves: bool,
     pub hints: bool,
     /// 0 和上次一样大，1 平常的大小。
     pub window: u8,
@@ -175,6 +177,7 @@ impl Default for Settings {
             lang: String::new(),
             theme: 0,
             mica: true,
+            moves: true,
             hints: true,
             window: 0,
             top: 0,
@@ -676,6 +679,14 @@ pub const TABS: &[Tab] = &[
                         key!("窗口透明效果"),
                         key!("窗口背景透出桌面颜色。重新启动 Ariadne 后生效"),
                         Switch(Own(|s| &mut s.mica)),
+                    ),
+                    row(
+                        "moves",
+                        key!("界面动画"),
+                        key!(
+                            "切换页面和打开菜单时显示过渡动画。Windows 的动画效果关闭时始终不显示"
+                        ),
+                        Switch(Own(|s| &mut s.moves)),
                     ),
                     row(
                         "hints",

@@ -5720,6 +5720,14 @@ msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
 msgstr "Warna desktop terlihat melalui latar belakang jendela. Berlaku setelah Ariadne dimulai ulang"
 
 #: ariadne/src/settings.rs
+msgid "界面动画"
+msgstr "Animasi antarmuka"
+
+#: ariadne/src/settings.rs
+msgid "切换页面和打开菜单时显示过渡动画。Windows 的动画效果关闭时始终不显示"
+msgstr "Menampilkan transisi saat berpindah halaman dan membuka menu. Tidak pernah ditampilkan jika efek animasi Windows dinonaktifkan"
+
+#: ariadne/src/settings.rs
 msgid "显示按钮提示"
 msgstr "Tampilkan tips tombol"
 
@@ -7252,6 +7260,10 @@ msgstr "Kata sandi salah. Coba lagi"
 #: ariadne/ui/pages.slint
 msgid "无法打开此文件"
 msgstr "File ini tidak dapat dibuka"
+
+#: ariadne/ui/app.slint
+msgid "松开鼠标以打开文件"
+msgstr "Lepaskan untuk membuka file"
 
 #: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"

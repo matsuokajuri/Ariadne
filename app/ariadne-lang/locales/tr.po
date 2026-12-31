@@ -5720,6 +5720,14 @@ msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
 msgstr "Masaüstü renkleri pencerenin arka planından görünür. Ariadne yeniden başlatıldıktan sonra geçerli olur"
 
 #: ariadne/src/settings.rs
+msgid "界面动画"
+msgstr "Arayüz animasyonları"
+
+#: ariadne/src/settings.rs
+msgid "切换页面和打开菜单时显示过渡动画。Windows 的动画效果关闭时始终不显示"
+msgstr "Sayfa değiştirirken ve menüleri açarken geçişleri gösterir. Windows’ta animasyon efektleri kapalıysa hiçbir zaman gösterilmez"
+
+#: ariadne/src/settings.rs
 msgid "显示按钮提示"
 msgstr "Düğme ipuçlarını göster"
 
@@ -7252,6 +7260,10 @@ msgstr "Parola yanlış. Yeniden deneyin"
 #: ariadne/ui/pages.slint
 msgid "无法打开此文件"
 msgstr "Bu dosya açılamıyor"
+
+#: ariadne/ui/app.slint
+msgid "松开鼠标以打开文件"
+msgstr "Dosyayı açmak için bırakın"
 
 #: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"

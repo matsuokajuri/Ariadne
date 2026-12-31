@@ -2,7 +2,7 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, IconButton, Segments, Scroller, MenuRow, RowStop } from "parts.slint";
+import { P, Keys, Icons, Icon, Label, IconButton, Segments, Scroller, MenuRow, RowStop, Float, Move } from "parts.slint";
 import { Leaf, Fault, Thumb, Choice, Doc, Side, Desk, Find, NoteRow, NoteSpot, Remarks } from "types.slint";
 
 component Sheet inherits Rectangle {
@@ -33,14 +33,10 @@ component Sheet inherits Rectangle {
         image-fit: fill;
         image-rendering: smooth;
     }
-    if !root.joined: Rectangle {
-        x: -1px;
-        y: -1px;
-        width: parent.width + 2px;
-        height: parent.height + 2px;
-        border-width: 1px;
-        border-color: P.dark ? #00000066 : #00000024;
-    }
+    // 纸边的影子。真的影子要按页的大小另存一张图，放大缩小时太费事，用几圈淡淡的边代替
+    if !root.joined: Rectangle { x: -1px; y: -1px; width: parent.width + 2px; height: parent.height + 2px; border-radius: 1px; border-width: 1px; border-color: P.dark ? #00000080 : #2b211926; }
+    if !root.joined: Rectangle { x: -3px; y: -2px; width: parent.width + 6px; height: parent.height + 6px; border-radius: 3px; border-width: 2px; border-color: P.dark ? #00000040 : #2b211910; }
+    if !root.joined: Rectangle { x: -6px; y: -4px; width: parent.width + 12px; height: parent.height + 12px; border-radius: 6px; border-width: 3px; border-color: P.dark ? #00000026 : #2b211909; }
 }
 
 component Spot inherits Rectangle {
@@ -123,13 +119,9 @@ export component Reader inherits Rectangle {
 }
 
 // 查找框：浮在内容右上角，不挤动内容
-export component FindBar inherits Rectangle {
+export component FindBar inherits Float {
     width: 440px;
     height: 44px;
-    border-radius: 12px;
-    border-width: 1px;
-    border-color: P.line2;
-    background: P.raised;
     accessible-role: search;
     accessible-label: T.t("查找");
     public function take() { input.focus(); input.select-all(); }
@@ -147,6 +139,7 @@ export component FindBar inherits Rectangle {
         color: P.ink;
         single-line: true;
         selection-background-color: P.accent.with-alpha(40%);
+        selection-foreground-color: self.color;
         text <=> Find.text;
         accessible-label: T.t("查找内容");
         edited => { Find.typed(self.text); }
@@ -159,7 +152,7 @@ export component FindBar inherits Rectangle {
             if (e.modifiers.alt && (e.text == "c" || e.text == "C")) { root.turn-cased(); return accept; }
             if (e.modifiers.alt && (e.text == "w" || e.text == "W")) { root.turn-whole(); return accept; }
             if (e.modifiers.control && (e.text == "f" || e.text == "F")) { self.select-all(); return accept; }
-            reject
+            Keys.chord(e) ? accept : reject
         }
     }
     count := Label {
@@ -176,8 +169,8 @@ export component FindBar inherits Rectangle {
         height: 32px;
         IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("区分大小写"); keys: "Alt+C"; exact: true; lit: Find.cased; icon: Icons.cased; clicked => { root.turn-cased(); } }
         IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("全字匹配"); keys: "Alt+W"; exact: true; lit: Find.whole; icon: Icons.whole; clicked => { root.turn-whole(); } }
-        IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("上一个匹配项"); keys: "Shift+Enter"; enabled: Find.found; icon: Icons.up; clicked => { Find.step(false); } }
-        IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("下一个匹配项"); keys: "Enter"; enabled: Find.found; icon: Icons.down; clicked => { Find.step(true); } }
+        IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("上一个匹配项"); keys: "Shift+Enter"; enabled: Find.found; move: Move.up; icon: Icons.up; clicked => { Find.step(false); } }
+        IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("下一个匹配项"); keys: "Enter"; enabled: Find.found; move: Move.down; icon: Icons.down; clicked => { Find.step(true); } }
         IconButton { side: 32px; icon-size: 18px; below: true; tip: T.t("关闭"); keys: "Esc"; icon: Icons.cross; clicked => { Find.close(); } }
     }
 }
@@ -213,15 +206,21 @@ component ThumbCell inherits Rectangle {
             width: max(1px, root.k * root.thumb.aspect * 1px);
             height: max(1px, root.k * 1px);
             background: Doc.paper;
+            drop-shadow-blur: 8px;
+            drop-shadow-offset-y: 2px;
+            drop-shadow-color: P.dark ? #00000060 : #2b21192e;
             Image { width: 100%; height: 100%; source: root.thumb.print; image-fit: fill; image-rendering: smooth; opacity: root.thumb.hidden ? 0.4 : 1; }
             if root.thumb.broken: Icon { size: 22px; commands: Icons.broken; ink: Doc.paper-ink.with-alpha(45%); }
         }
         Rectangle {
-            width: frame.width + (root.current ? 6px : 2px);
-            height: frame.height + (root.current ? 6px : 2px);
-            border-radius: root.current ? 3px : 0px;
-            border-width: root.current ? 2px : 1px;
-            border-color: root.current ? P.accent : ta.has-hover ? P.ink3 : P.line2;
+            property <length> out: root.current ? 4px : ta.has-hover ? 3px : 0px;
+            animate out { duration: P.glide; easing: ease-out-quint; }
+            width: frame.width + 2 * self.out;
+            height: frame.height + 2 * self.out;
+            border-radius: self.out;
+            border-width: 2px;
+            border-color: root.current ? P.accent : ta.has-hover ? P.ink3.with-alpha(60%) : transparent;
+            animate border-color { duration: P.quick; easing: ease-out; }
         }
     }
     Label {
@@ -268,7 +267,8 @@ component ContentsRow inherits Rectangle {
         width: parent.width - 12px;
         border-radius: 8px;
         background: ta.pressed ? P.press : root.current ? P.accent.with-alpha(ta.has-hover ? 24% : 16%) : ta.has-hover ? P.hover : transparent;
-        if root.current: Rectangle { x: 0; width: 3px; height: 16px; border-radius: 1.5px; background: P.accent; }
+        animate background { duration: P.quick; easing: ease-out; }
+        Rectangle { x: 0; width: 3px; height: root.current ? 16px : 0px; border-radius: 1.5px; background: P.accent; animate height { duration: P.glide; easing: ease-out-quint; } }
         HorizontalLayout {
             padding-left: 12px;
             padding-right: 10px;
@@ -342,7 +342,7 @@ export component NoteCard inherits Rectangle {
 }
 
 // 鼠标停在记号上时出来的一块：贴在它下面，放不下就放上面
-export component Said inherits Rectangle {
+export component Said inherits Float {
     in property <length> room-w;
     in property <length> room-h;
     property <length> below: Remarks.said-by.y + Remarks.said-by.h + 8px;
@@ -351,9 +351,6 @@ export component Said inherits Rectangle {
     width: min(320px, root.room-w - 32px);
     height: min(cards.preferred-height + 6px, max(80px, root.room-h * 60%));
     border-radius: 10px;
-    border-width: 1px;
-    border-color: P.line2;
-    background: P.raised;
     clip: true;
     cards := VerticalLayout {
         y: 3px;
@@ -502,7 +499,6 @@ export component Rail inherits Rectangle {
             copied => { Remarks.copy(i); }
         }
     }
-    Rectangle { x: parent.width - 1px; width: 1px; background: P.line; }
 }
 
 // 写页码的格子：点一下就能改
@@ -524,6 +520,7 @@ export component PageField inherits Rectangle {
             font-size: 12px;
             color: P.ink;
             selection-background-color: P.accent.with-alpha(40%);
+            selection-foreground-color: self.color;
             vertical-alignment: center;
             horizontal-alignment: right;
             single-line: true;
@@ -531,7 +528,7 @@ export component PageField inherits Rectangle {
             accepted => { Doc.go(self.text); root.left(); }
             key-pressed(e) => {
                 if (e.text == Key.Escape) { root.left(); return accept; }
-                reject
+                Keys.chord(e) ? accept : reject
             }
             // 走开以后写着的又是正看的这一页
             changed has-focus => {

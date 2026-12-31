@@ -1,7 +1,7 @@
 // 看表格：列标行号钉在边上，冻结的行列不动，点哪格上面就写着哪格的内容。
 
 import { T } from "words.slint";
-import { P, Icons, Icon, Label, Words, Scroller, Stop } from "parts.slint";
+import { P, Icons, Icon, Label, Words, Scroller, Stop, Float } from "parts.slint";
 import { Leaf, Head, Cells, Side, Find } from "types.slint";
 
 component Pane inherits Rectangle {
@@ -153,7 +153,7 @@ export component Table inherits Rectangle {
     }
 
     // 批注：贴在格子右边，放不下就放左边
-    if Cells.note != "": Rectangle {
+    if Cells.note != "": Float {
         property <length> from: Cells.turned ? root.width - Cells.note-by.x - Cells.note-by.w : Cells.note-by.x;
         property <length> right: self.from + Cells.note-by.w + 8px;
         x: self.right + self.width + 16px < root.width ? self.right : max((Cells.turned ? 0px : root.left) + 8px, self.from - self.width - 8px);
@@ -161,9 +161,6 @@ export component Table inherits Rectangle {
         width: min(300px, said.preferred-width + 24px);
         height: min(root.height - root.up - 24px, said.preferred-height + 16px);
         border-radius: 8px;
-        border-width: 1px;
-        border-color: P.line2;
-        background: P.raised;
         clip: true;
         Rectangle { x: 0; width: 3px; background: #d63031; }
         said := Text { x: 13px; y: 8px; width: parent.width - 24px; text: Cells.note; wrap: word-wrap; font-size: 12px; color: P.ink; }
@@ -308,5 +305,4 @@ export component SpotBar inherits Rectangle {
         Icon { size: 16px; commands: Cells.tall ? "M7 14l5-5 5 5" : "M7 10l5 5 5-5"; ink: P.ink2; }
         more := TouchArea { clicked => { Cells.tall = !Cells.tall; } }
     }
-    Rectangle { y: parent.height - 1px; height: 1px; background: P.line; }
 }

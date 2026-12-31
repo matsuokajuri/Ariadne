@@ -185,7 +185,7 @@ Ayarları açmak için sağ üstteki dişli düğmesine tıklayın. Değişiklik
 
 | Sekme | Başlıca ayarlar |
 |---|---|
-| Genel | Arabirim dili, tema, her zaman üstte tutma, başka bir dosya açıldığındaki davranış, dosya sıralaması, görüntüleme geçmişi ve oynatma konumları, dosya ilişkilendirmeleri, her dosya türü için düzenleyici |
+| Genel | Arabirim dili, tema, arayüz animasyonları, her zaman üstte tutma, başka bir dosya açıldığındaki davranış, dosya sıralaması, görüntüleme geçmişi ve oynatma konumları, dosya ilişkilendirmeleri, her dosya türü için düzenleyici |
 | Oynatma | Oynatma bittiğinde yapılacak işlem, ileri ve geri sarma adımı, fare tekerleğinin ve tıklamaların işlevleri, parlaklık ve karşıtlık, donanımla kod çözme, geçmeli tarama giderme |
 | Ses | Çıkış cihazı, on bantlı ekolayzer, denge, konuşma iyileştirme, ses düzeyi dengeleme, en yüksek ses düzeyi (en fazla %200), MIDI ses bankası |
 | Altyazı | Tercih edilen dil; yazı tipi, boyut, renk, anahat ve arka plan; ekrandaki konum |

@@ -1,0 +1,54 @@
+// 每一类内容的图标和颜色：标题栏里的小牌子、出错页都从这里取。
+//
+// 颜色的明暗和浓淡都一样，只是色相不同，放在一起不打架；只给小块的图标用，不拿来铺底。
+
+import { P, Icons, Icon } from "parts.slint";
+import { Desk } from "types.slint";
+
+export global Kinds {
+    pure public function tint(desk: Desk) -> color {
+        desk == Desk.picture ? (P.dark ? #77d3ad : #00885f)
+            : desk == Desk.video ? (P.dark ? #c2b0fb : #7860b2)
+            : desk == Desk.music ? (P.dark ? #f5a1bd : #a94f71)
+            : desk == Desk.midi ? (P.dark ? #e0a6e3 : #955599)
+            : desk == Desk.slides ? (P.dark ? #f2ac7b : #a85a19)
+            : desk == Desk.book ? (P.dark ? #e0b76c : #8f6b20)
+            : desk == Desk.text ? (P.dark ? #8fc1ff : #3a73b9)
+            : desk == Desk.table ? (P.dark ? #8bd19a : #2e8548)
+            : desk == Desk.font ? (P.dark ? #aab9ff : #5d69ba)
+            : desk == Desk.model ? (P.dark ? #62cfe8 : #008096)
+            : desk == Desk.drawing ? (P.dark ? #79c8fa : #007ab1)
+            : desk == Desk.map ? (P.dark ? #aeca7e : #617d1d)
+            : desk == Desk.scan ? (P.dark ? #5ed3d3 : #008384)
+            : desk == Desk.flash ? (P.dark ? #faa2a4 : #ae4f55)
+            : (P.dark ? #faa592 : #ae523f)
+    }
+    pure public function icon(desk: Desk) -> string {
+        desk == Desk.picture ? Icons.picture
+            : desk == Desk.slides ? Icons.present
+            : desk == Desk.book ? Icons.page-two
+            : desk == Desk.text ? Icons.code
+            : desk == Desk.table ? Icons.table
+            : desk == Desk.font ? Icons.letters
+            : desk == Desk.model ? Icons.cube
+            : desk == Desk.drawing ? Icons.plan
+            : desk == Desk.map ? Icons.map
+            : desk == Desk.scan ? Icons.scan
+            : desk == Desk.music ? Icons.note
+            : desk == Desk.midi ? Icons.keys
+            : desk == Desk.video || desk == Desk.flash ? Icons.movie
+            : Icons.document
+    }
+}
+
+// 图标垫一块自己颜色的底
+export component Tile inherits Rectangle {
+    in property <string> icon;
+    in property <color> tint;
+    in property <length> size: 26px;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size * 0.27;
+    background: root.tint.with-alpha(P.dark ? 17% : 13%);
+    Icon { size: root.size * 0.64; commands: root.icon; ink: root.tint; }
+}

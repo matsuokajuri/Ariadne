@@ -5720,6 +5720,14 @@ msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
 msgstr "Màu của màn hình nền hiện qua nền cửa sổ. Có hiệu lực sau khi khởi động lại Ariadne"
 
 #: ariadne/src/settings.rs
+msgid "界面动画"
+msgstr "Hoạt ảnh giao diện"
+
+#: ariadne/src/settings.rs
+msgid "切换页面和打开菜单时显示过渡动画。Windows 的动画效果关闭时始终不显示"
+msgstr "Hiển thị hiệu ứng chuyển tiếp khi đổi trang và mở menu. Không bao giờ hiển thị khi hiệu ứng hoạt ảnh của Windows bị tắt"
+
+#: ariadne/src/settings.rs
 msgid "显示按钮提示"
 msgstr "Hiện chú giải nút"
 
@@ -7252,6 +7260,10 @@ msgstr "Mật khẩu không đúng. Hãy thử lại"
 #: ariadne/ui/pages.slint
 msgid "无法打开此文件"
 msgstr "Không thể mở tệp này"
+
+#: ariadne/ui/app.slint
+msgid "松开鼠标以打开文件"
+msgstr "Thả ra để mở tệp"
 
 #: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"

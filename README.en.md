@@ -185,7 +185,7 @@ Click the gear button at the top right to open the settings. Most changes take e
 
 | Tab | Main settings |
 |---|---|
-| General | Interface language, theme, always on top, behavior when opening another file, file order, history of viewed files and playback positions, file associations, the editor for each type of file |
+| General | Interface language, theme, interface animations, always on top, behavior when opening another file, file order, history of viewed files and playback positions, file associations, the editor for each type of file |
 | Playback | Action when playback ends, step for skipping forward and back, functions of the mouse wheel and clicks, brightness and contrast, hardware decoding, deinterlacing |
 | Sound | Output device, ten-band equalizer, balance, voice enhancement, volume leveling, maximum volume (up to 200%), MIDI sound bank |
 | Subtitles | Preferred language; font, size, color, outline and background; position |

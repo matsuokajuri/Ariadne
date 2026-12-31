@@ -185,7 +185,7 @@ Klicken Sie rechts oben auf die Schaltfläche mit dem Zahnrad, um die Einstellun
 
 | Registerkarte | Wichtigste Einstellungen |
 |---|---|
-| Allgemein | Sprache der Benutzeroberfläche, Design, Fenster immer im Vordergrund, Verhalten beim Öffnen einer weiteren Datei, Sortierung der Dateien, Verlauf der angezeigten Dateien und Wiedergabepositionen, Dateizuordnungen, Bearbeitungsprogramm für jeden Dateityp |
+| Allgemein | Sprache der Benutzeroberfläche, Design, Animationen der Oberfläche, Fenster immer im Vordergrund, Verhalten beim Öffnen einer weiteren Datei, Sortierung der Dateien, Verlauf der angezeigten Dateien und Wiedergabepositionen, Dateizuordnungen, Bearbeitungsprogramm für jeden Dateityp |
 | Wiedergabe | Aktion am Ende der Wiedergabe, Schrittweite beim Vor- und Zurückspringen, Funktionen von Mausrad und Mausklicks, Helligkeit und Kontrast, Hardwaredecodierung, Deinterlacing |
 | Sound | Ausgabegerät, Equalizer mit zehn Bändern, Balance, Sprachverstärkung, Lautstärkeangleichung, maximale Lautstärke (bis zu 200 %), MIDI-Soundbank |
 | Untertitel | Bevorzugte Sprache; Schriftart, Größe, Farbe, Kontur und Hintergrund; Position |

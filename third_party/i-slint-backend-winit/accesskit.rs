@@ -898,6 +898,9 @@ impl NodeCollection {
                 });
             } else if let Some(role) = refined_role(&id) {
                 node.set_role(role);
+                if id == BEHIND {
+                    node.set_hidden();
+                }
                 // A text is named by its value; anything else by its label.
                 if role != Role::Label
                     && let Some(text) = node.value().map(str::to_owned)
@@ -1071,6 +1074,9 @@ fn speaks_for_children(item: &ItemRc) -> bool {
     )
 }
 
+/// What a dialog in the window covers: still drawn, but not to be read or reached.
+const BEHIND: &str = "role:behind";
+
 /// The roles Slint has no name for, asked for with an accessible-id.
 fn refined_role(id: &str) -> Option<Role> {
     Some(match id {
@@ -1081,6 +1087,8 @@ fn refined_role(id: &str) -> Option<Role> {
         "role:heading" => Role::Heading,
         "role:toolbar" => Role::Toolbar,
         "role:status" => Role::Status,
+        // Only groups its children for the application; see [`BEHIND`].
+        "role:plain" | BEHIND => Role::GenericContainer,
         _ => return None,
     })
 }

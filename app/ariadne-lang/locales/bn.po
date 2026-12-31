@@ -5720,6 +5720,14 @@ msgid "窗口背景透出桌面颜色。重新启动 Ariadne 后生效"
 msgstr "উইন্ডোর পটভূমির মধ্য দিয়ে ডেস্কটপের রং দেখা যায়। Ariadne পুনরায় চালু করার পর কার্যকর হবে"
 
 #: ariadne/src/settings.rs
+msgid "界面动画"
+msgstr "ইন্টারফেসের অ্যানিমেশন"
+
+#: ariadne/src/settings.rs
+msgid "切换页面和打开菜单时显示过渡动画。Windows 的动画效果关闭时始终不显示"
+msgstr "পৃষ্ঠা বদলানো ও মেনু খোলার সময় রূপান্তর দেখায়। Windows-এর অ্যানিমেশন প্রভাব বন্ধ থাকলে কখনও দেখানো হয় না"
+
+#: ariadne/src/settings.rs
 msgid "显示按钮提示"
 msgstr "বোতামের টুলটিপ দেখান"
 
@@ -7252,6 +7260,10 @@ msgstr "পাসওয়ার্ড ভুল। আবার চেষ্ট
 #: ariadne/ui/pages.slint
 msgid "无法打开此文件"
 msgstr "এই ফাইলটি খোলা যাচ্ছে না"
+
+#: ariadne/ui/app.slint
+msgid "松开鼠标以打开文件"
+msgstr "ফাইল খুলতে ছেড়ে দিন"
 
 #: ariadne/ui/pages.slint
 msgid "将文件拖放到此处"

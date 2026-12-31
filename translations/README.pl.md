@@ -185,7 +185,7 @@ Kliknij przycisk koła zębatego w prawym górnym rogu, aby otworzyć ustawienia
 
 | Karta | Główne ustawienia |
 |---|---|
-| Ogólne | Język interfejsu, motyw, okno zawsze na wierzchu, działanie przy otwieraniu kolejnego pliku, sposób sortowania plików, zapamiętywanie pozycji przeglądania i odtwarzania, skojarzenia plików, program do edycji dla każdego typu plików |
+| Ogólne | Język interfejsu, motyw, animacje interfejsu, okno zawsze na wierzchu, działanie przy otwieraniu kolejnego pliku, sposób sortowania plików, zapamiętywanie pozycji przeglądania i odtwarzania, skojarzenia plików, program do edycji dla każdego typu plików |
 | Odtwarzanie | Czynność po zakończeniu odtwarzania, krok przewijania, funkcje kółka i kliknięcia myszy, jasność i kontrast, dekodowanie sprzętowe, usuwanie przeplotu |
 | Dźwięk | Urządzenie wyjściowe, dziesięciopasmowy korektor, balans, wzmocnienie głosu, wyrównywanie głośności, maksymalna głośność (do 200%), bank dźwięków MIDI |
 | Napisy | Preferowany język; czcionka, rozmiar, kolor, kontur i tło; położenie |
