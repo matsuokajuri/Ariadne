@@ -1,9 +1,9 @@
 diff --git a/glass.rs b/glass.rs
 new file mode 100644
-index 00000000..9c66a28d
+index 00000000..6764d321
 --- /dev/null
 +++ b/glass.rs
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,81 @@
 +// Added by Ariadne (see patches/ariadne-glass.patch), under the crate's licence.
 +// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
 +
@@ -27,8 +27,11 @@ index 00000000..9c66a28d
 +    pub kind: f32,
 +    /// Left, top, width and height.
 +    pub place: [f32; 4],
-+    /// Top left, top right, bottom right, bottom left.
-+    pub radius: [f32; 4],
++    /// Of every corner: the top left one of the element.
++    pub radius: f32,
++    /// The radii of the other corners, in logical pixels: glass is alike at all of them, which
++    /// leaves these to tell [`Glass::draw`] something else.
++    pub more: [f32; 3],
 +    /// Device pixels per logical pixel, the scaling of the element included.
 +    pub scale: f32,
 +    pub opacity: f32,
@@ -83,7 +86,7 @@ index 00000000..9c66a28d
 +    GLASS.with(|g| g.borrow_mut().as_mut()?.draw(device, queue, target, panes))
 +}
 diff --git a/itemrenderer.rs b/itemrenderer.rs
-index c151079a..4e69c56d 100644
+index c151079a..0b6d1013 100644
 --- a/itemrenderer.rs
 +++ b/itemrenderer.rs
 @@ -31,6 +31,7 @@ use i_slint_core::{Brush, Color, ImageInner, SharedString};
@@ -319,7 +322,7 @@ index c151079a..4e69c56d 100644
          let sigma = (backdrop_blur.blur() * self.scale_factor).get();
          if sigma <= 0. {
              return;
-@@ -1379,9 +1475,70 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
+@@ -1379,9 +1475,69 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
              backdrop_blur.logical_border_radius() * self.scale_factor,
          );
          // Errors leave the target untouched, so the backdrop just stays sharp.
@@ -341,7 +344,6 @@ index c151079a..4e69c56d 100644
 +            return;
 +        }
 +        let size = size * self.scale_factor;
-+        let radius = radius * self.scale_factor;
 +        let clip = state.scissor * self.scale_factor;
 +        let place = [x, y, size.width * a, size.height * d];
 +        let clip = [
@@ -357,8 +359,8 @@ index c151079a..4e69c56d 100644
 +        let pane = Pane {
 +            kind,
 +            place,
-+            radius: [radius.top_left, radius.top_right, radius.bottom_right, radius.bottom_left]
-+                .map(|r| r * scale),
++            radius: radius.top_left * self.scale_factor.get() * scale,
++            more: [radius.top_right, radius.bottom_right, radius.bottom_left],
 +            scale: self.scale_factor.get() * scale,
 +            opacity: state.global_alpha,
 +            clip,
@@ -390,7 +392,7 @@ index c151079a..4e69c56d 100644
      fn render_and_blend_layer(&mut self, alpha_tint: f32, item_rc: &ItemRc) -> RenderingResult {
          if let Some((layer_origin, layer_image)) =
              i_slint_core::item_rendering::render_layer(self, item_rc)
-@@ -1393,6 +1550,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
+@@ -1393,6 +1549,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
              let layer_image_paint =
                  layer_image.as_paint_with_alpha(alpha_tint).with_anti_alias(false);
  
@@ -398,7 +400,7 @@ index c151079a..4e69c56d 100644
              self.canvas.borrow_mut().save_with(|canvas| {
                  canvas.translate(layer_origin.x, layer_origin.y);
                  layer_path.rect(0., 0., layer_size.width as _, layer_size.height as _);
-@@ -1496,6 +1654,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
+@@ -1496,6 +1653,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
              return;
          }
  

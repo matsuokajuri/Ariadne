@@ -1493,7 +1493,6 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
             return;
         }
         let size = size * self.scale_factor;
-        let radius = radius * self.scale_factor;
         let clip = state.scissor * self.scale_factor;
         let place = [x, y, size.width * a, size.height * d];
         let clip = [
@@ -1509,8 +1508,8 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
         let pane = Pane {
             kind,
             place,
-            radius: [radius.top_left, radius.top_right, radius.bottom_right, radius.bottom_left]
-                .map(|r| r * scale),
+            radius: radius.top_left * self.scale_factor.get() * scale,
+            more: [radius.top_right, radius.bottom_right, radius.bottom_left],
             scale: self.scale_factor.get() * scale,
             opacity: state.global_alpha,
             clip,

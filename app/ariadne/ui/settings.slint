@@ -82,7 +82,7 @@ export global Options {
 component Ring inherits Rectangle {
     border-width: 2px;
     border-color: P.accent;
-    border-radius: 10px;
+    border-radius: P.r-small;
 }
 
 component Switch inherits Rectangle {
@@ -93,7 +93,7 @@ component Switch inherits Rectangle {
     in property <bool> here;
     callback flip();
     callback landed();
-    width: 48px;
+    width: 50px;
     height: 22px;
     accessible-role: switch;
     accessible-enabled: root.can;
@@ -104,13 +104,13 @@ component Switch inherits Rectangle {
     accessible-action-default => { root.flip(); }
     Here { here: root.here; landed => { root.landed(); } }
     // 滑块走到了几分之几：拖着就跟着手，松手弹到该去的一边；走的时候、按着的时候鼓成一片镜子
-    property <float> carried: max(0, min(1, (root.on ? 1 : 0) + (ta.mouse-x - ta.pressed-x) / 16px));
+    property <float> carried: max(0, min(1, (root.on ? 1 : 0) + (ta.mouse-x - ta.pressed-x) / 17px));
     property <bool> dragged: ta.pressed && abs(ta.mouse-x - ta.pressed-x) > 3px;
     property <bool> late;
     at := Spring { to: root.dragged ? root.carried : root.on ? 1 : 0; speed: root.dragged ? 40 : 15; damp: root.dragged ? 1 : 0.7; }
     push := Spring { to: ta.pressed || abs(at.now - at.to) > 0.08 ? 1 : 0; }
-    property <float> held: P.liquid && P.bends ? push.now : 0;
-    property <length> middle: 16px + 16px * at.now;
+    property <float> held: P.liquid && P.bends ? max(0, push.now) : 0;
+    property <length> middle: 16.5px + 17px * at.now;
     Rectangle {
         border-radius: 11px;
         background: P.track;
@@ -118,20 +118,22 @@ component Switch inherits Rectangle {
     }
     Rectangle {
         x: root.middle - self.width / 2;
-        width: 28px * (1 + 0.55 * root.held);
-        height: 18px * (1 + 0.55 * root.held);
+        width: 30px;
+        height: 19px;
         border-radius: self.height / 2;
         background: #ffffff;
-        opacity: 1 - max(0, min(1, root.held));
+        visible: root.held <= 0.01;
         drop-shadow-blur: 3px;
         drop-shadow-offset-y: 1px;
         drop-shadow-color: #00000040;
     }
     Lens {
+        was: 2;
         x: root.middle - self.width / 2;
-        width: 28px * (1 + 0.55 * root.held);
-        height: 18px * (1 + 0.55 * root.held);
+        width: 30px * (1 + 0.55 * root.held);
+        height: 19px * (1 + 0.55 * root.held);
         swell: root.held;
+        cover: 1 - root.held * 1.3;
     }
     ta := TouchArea {
         enabled: root.can;
@@ -359,7 +361,7 @@ component OptRow inherits VerticalLayout {
             y: 4px;
             width: parent.width - 8px;
             height: parent.height - 8px;
-            border-radius: 8px;
+            border-radius: P.r-card - 4px;
             background: into.pressed ? P.press : into.has-hover ? P.hover : transparent;
             animate background { duration: P.quick; easing: ease-out; }
             accessible-role: button;
@@ -370,7 +372,7 @@ component OptRow inherits VerticalLayout {
             Here { here: root.here; landed => { Options.land(root.item.id, 0); } }
             into := TouchArea { clicked => { Options.press(root.item.id); } }
         }
-        if root.part >= 0: Ring { x: 3px; y: 3px; width: parent.width - 6px; height: parent.height - 6px; }
+        if root.part >= 0: Ring { x: 3px; y: 3px; width: parent.width - 6px; height: parent.height - 6px; border-radius: P.r-card - 3px; }
         HorizontalLayout {
             padding-left: 16px;
             padding-right: 16px;
@@ -437,7 +439,7 @@ component OptRow inherits VerticalLayout {
                     if root.item.moved && Options.waiting != root.item.id: IconButton { side: 28px; icon-size: 16px; icon: Icons.undo; sheet: true; tip: T.t("恢复默认快捷键"); clicked => { Options.restore(root.item.id); } }
                     Rectangle {
                         height: 28px;
-                        border-radius: 8px;
+                        border-radius: self.height / 2;
                         border-width: Options.waiting == root.item.id ? 1px : 0px;
                         border-color: P.accent;
                         background: key-ta.pressed ? P.press : key-ta.has-hover ? P.hover : transparent;
@@ -489,7 +491,7 @@ component TabRow inherits Rectangle {
     // 按在这一行上，手在往下多远；松手了是负的
     callback held(length);
     height: 36px;
-    border-radius: 12px;
+    border-radius: P.r-card;
     in property <color> tint;
     background: !root.on && ta.has-hover && !ta.pressed ? P.hover : transparent;
     animate background { duration: P.quick; easing: ease-out; }
@@ -514,7 +516,7 @@ component TabRow inherits Rectangle {
             if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.held(-1px); }
         }
     }
-    if root.on && Options.aim == "#tabs": Ring { width: 100%; height: 100%; border-radius: 12px; }
+    if root.on && Options.aim == "#tabs": Ring { width: 100%; height: 100%; border-radius: P.r-card; }
 }
 
 export struct Picked { id: string, at: int }
@@ -544,7 +546,7 @@ export component SettingsPage inherits Rectangle {
     property <int> drop-on;
     property <Picked> taken;
     property <length> drop-y;
-    property <length> drop-tall: min(max(120px, root.height - 32px), min(360px, root.drop-names.length * 32px + 8px));
+    property <length> drop-tall: min(max(120px, root.height - 32px), min(360px, root.drop-names.length * 32px + 16px));
     property <length> drop-right;
     property <length> drop-w: 120px;
     // 刚收起来，还在往回缩
@@ -603,8 +605,8 @@ export component SettingsPage inherits Rectangle {
     public function walk(by: int) -> bool {
         if (root.dropped == "") { return false; }
         root.drop-on = max(0, min(root.drop-names.length - 1, root.drop-on + by));
-        root.drop-y = min(-(root.drop-on * 32px - (root.drop-tall - 8px) + 32px), max(-(root.drop-on * 32px), root.drop-y));
-        root.drop-y = min(0px, max(root.drop-tall - 8px - root.drop-names.length * 32px, root.drop-y));
+        root.drop-y = min(-(root.drop-on * 32px - (root.drop-tall - 16px) + 32px), max(-(root.drop-on * 32px), root.drop-y));
+        root.drop-y = min(0px, max(root.drop-tall - 16px - root.drop-names.length * 32px, root.drop-y));
         true
     }
     // 收起单子，说出选的是哪项的第几个；没拉开就是空的。由 app 去改，这里不能回头叫它
@@ -643,8 +645,7 @@ export component SettingsPage inherits Rectangle {
         y: at.now * 1px;
         width: root.side - 24px;
         height: 36px;
-        Rectangle { border-radius: 12px; background: P.press; opacity: 1 - max(0, min(1, tab-slot.swell)); }
-        Rectangle { x: 0; width: 3px; height: 16px; border-radius: 1.5px; background: P.accent; opacity: 1 - max(0, min(1, tab-slot.swell)); }
+        Rectangle { border-radius: P.r-card; background: P.press; opacity: 1 - max(0, min(1, tab-slot.swell)); }
     }
 
     sorts := VerticalLayout {
@@ -718,7 +719,7 @@ export component SettingsPage inherits Rectangle {
         height: (tab-slot.height + 10px * self.swell) * (1 + tab-slot.rush);
         x: tab-slot.x + (tab-slot.width - self.width) / 2;
         y: tab-slot.y + (tab-slot.height - self.height) / 2;
-        border-radius: 12px + 5px * self.swell;
+        border-radius: P.r-card + 5px * self.swell;
     }
 
     // 这一页叫什么，和关掉它的按钮；不跟着滚
@@ -799,7 +800,7 @@ export component SettingsPage inherits Rectangle {
                     // 一片格式一起开、一起关
                     if g.rows.length == 1 && g.rows[0].kind == OptKind.chips: Rectangle {
                         width: whole-text.preferred-width + 16px;
-                        border-radius: 6px;
+                        border-radius: self.height / 2;
                         background: whole.has-hover ? P.hover : transparent;
                         accessible-role: button;
                         accessible-label: whole-text.text;
@@ -808,11 +809,11 @@ export component SettingsPage inherits Rectangle {
                         Here { here: Options.aim == g.rows[0].id && Options.part == 0; landed => { Options.land(g.rows[0].id, 0); } }
                         whole-text := Label { text: g.rows[0].on ? T.t("全部停用") : T.t("全部启用"); font-size: 12px; color: P.accent; }
                         whole := TouchArea { clicked => { Options.press(g.rows[0].id); } }
-                        if Options.aim == g.rows[0].id && Options.part == 0: Ring { x: -2px; y: -4px; width: parent.width + 4px; height: parent.height + 8px; border-radius: 8px; }
+                        if Options.aim == g.rows[0].id && Options.part == 0: Ring { x: -2px; y: -4px; width: parent.width + 4px; height: parent.height + 8px; border-radius: self.height / 2; }
                     }
                 }
                 Rectangle {
-                    border-radius: 16px;
+                    border-radius: P.r-card;
                     border-width: P.liquid ? 0px : 1px;
                     border-color: P.edge;
                     background: P.sheet-card;
@@ -885,7 +886,7 @@ export component SettingsPage inherits Rectangle {
         x: max(8px, root.drop-right - self.width);
         // 下面放不下就往上开
         y: max(8px, min(root.height - self.height - 8px, root.drop-top + root.drop-h + 4px));
-        width: max(260px, min(360px, gauge.preferred-width + 52px));
+        width: max(260px, min(360px, gauge.preferred-width + 60px));
         height: root.drop-tall;
         // 量一量最长的一项；字体这样的长单子不必量
         gauge := VerticalLayout {
@@ -894,10 +895,10 @@ export component SettingsPage inherits Rectangle {
         }
         names := ListView {
             accessible-role: list;
-            x: 4px;
-            y: 4px;
-            width: parent.width - 8px;
-            height: parent.height - 8px;
+            x: 8px;
+            y: 8px;
+            width: parent.width - 16px;
+            height: parent.height - 16px;
             content-y <=> root.drop-y;
             // 选中的那个露在中间
             init => {
@@ -913,7 +914,7 @@ export component SettingsPage inherits Rectangle {
                 accessible-item-selected: i == root.drop-at;
                 accessible-action-default => { Options.set(root.dropped, i); root.dropped = ""; }
                 Here { here: i == root.drop-on; landed => { root.drop-on = i; } }
-                Rectangle { border-radius: 12px; background: one.pressed ? P.press : i == root.drop-on ? P.hover : transparent; }
+                Rectangle { border-radius: P.r-card; background: one.pressed ? P.press : i == root.drop-on ? P.hover : transparent; }
                 if i == root.drop-at: Icon { x: 9px; size: 16px; commands: Icons.check; ink: P.accent; }
                 Label { x: 34px; width: parent.width - 44px; text: n; overflow: elide; }
                 one := TouchArea {

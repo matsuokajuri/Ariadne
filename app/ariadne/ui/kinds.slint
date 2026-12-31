@@ -48,7 +48,7 @@ export component Tile inherits Rectangle {
     in property <length> size: 26px;
     width: root.size;
     height: root.size;
-    border-radius: root.size * 0.27;
+    border-radius: root.size / 3;
     background: root.tint.with-alpha(P.dark ? 17% : 13%);
     Icon { size: root.size * 0.64; commands: root.icon; ink: root.tint; }
 }

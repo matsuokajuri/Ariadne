@@ -371,7 +371,7 @@ export component AppWindow inherits Window {
         // 纸和窗口一样大，没有边
         property <bool> joined: root.desk == Desk.text || root.desk == Desk.book;
         // 不铺到边的，挨着窗框的角是圆的；挨着窗口边的，窗口自己有圆角
-        property <length> round: root.bare || root.bleeds ? 0px : 10px;
+        property <length> round: root.bare || root.bleeds ? 0px : P.r-small;
         x: stage.x - root.past-left;
         y: stage.y - root.past-top;
         width: stage.width + root.past-left + root.past-right;
@@ -493,7 +493,7 @@ export component AppWindow inherits Window {
 
     stage := Rectangle {
         // 表格、试写的字体自己带着底，角也要圆
-        property <length> round: !root.bare && (root.desk == Desk.table || root.desk == Desk.font) ? 10px : 0px;
+        property <length> round: !root.bare && (root.desk == Desk.table || root.desk == Desk.font) ? P.r-small : 0px;
         x: root.rail-w;
         y: root.bare ? 0px : title-bar.height + root.head-h;
         width: root.width - root.rail-w - root.panel-w;
@@ -683,7 +683,7 @@ export component AppWindow inherits Window {
             height: self.slim ? 88px : 52px;
             visible: root.desk == Desk.video && play-come.now > 0.01;
             TouchArea { }
-            Glass { width: 100%; height: 100%; over: true; border-radius: 26px; }
+            Glass { width: 100%; height: 100%; over: true; border-radius: play-bar.slim ? P.r-board : self.height / 2; }
             left-of := HorizontalLayout {
                 x: 8px;
                 y: parent.height - 44px;
@@ -800,7 +800,6 @@ export component AppWindow inherits Window {
             y: parent.height - self.height - 16px;
             width: min(parent.width - 32px, 640px);
             height: 48px;
-            border-radius: 24px;
             ActBar { play => { root.act("play"); } }
         }
 
@@ -816,7 +815,7 @@ export component AppWindow inherits Window {
             y: parent.height - self.height - (Side.ruler && Side.readout != "" ? 48px : root.desk == Desk.scan && Side.window-text != "" ? 34px : 12px);
             width: max(Side.scale-w, bar.preferred-width) + 16px;
             height: 32px;
-            border-radius: 6px;
+            border-radius: P.r-small;
             background: #00000090;
             bar := Label { x: (parent.width - self.width) / 2; y: 4px; height: 15px; text: Side.scale-text; font-size: 11px; color: white; }
             Rectangle { x: (parent.width - self.width) / 2; y: 22px; width: Side.scale-w; height: 3px; background: white; }
@@ -1082,7 +1081,7 @@ export component AppWindow inherits Window {
         height: rail.height;
         kind: sheet;
         lights: false;
-        border-radius: 16px;
+        border-radius: P.r-board;
         opacity: rail.opacity;
     }
     rail := Rail {
@@ -1184,7 +1183,7 @@ export component AppWindow inherits Window {
             y: self.gap;
             width: parent.width - 2 * self.gap;
             height: parent.height - 2 * self.gap;
-            border-radius: 14px;
+            border-radius: P.r-card;
             border-width: 2px;
             border-color: P.accent;
             background: P.accent.with-alpha(8%);
@@ -1432,11 +1431,11 @@ export component AppWindow inherits Window {
             accessible-id: "role:dialog";
             accessible-label: T.t("设置");
             if veil.fills: Rectangle { background: P.sheet; opacity: veil.k; }
-            if !veil.fills: Glass { width: 100%; height: 100%; kind: dialog; deep: 2; border-radius: 24px; lift: 48px; opacity: veil.k; }
+            if !veil.fills: Glass { width: 100%; height: 100%; kind: dialog; deep: 2; border-radius: P.r-dialog; lift: 48px; opacity: veil.k; }
             settings := SettingsPage {
                 width: 100%;
                 height: 100%;
-                round: veil.fills ? 0px : 24px;
+                round: veil.fills ? 0px : P.r-dialog;
                 opacity: veil.k;
                 // 弹着的时候整页当一张图来放大，不一遍遍重画字
                 cache-rendering-hint: abs(pop.now - pop.to) > 0.002;
@@ -1469,8 +1468,8 @@ export component AppWindow inherits Window {
         height: speed-rows.preferred-height;
         y: root.menu-top(self.height);
         speed-rows := VerticalLayout {
-            padding-top: 4px;
-            padding-bottom: 4px;
+            padding-top: 8px;
+            padding-bottom: 8px;
             for s[i] in root.speeds: MenuRow {
                 text: s.text;
                 keys: s.note;
@@ -1505,8 +1504,8 @@ export component AppWindow inherits Window {
             for s in root.subs: MenuRow { text: s.text; note: s.note; }
         }
         sub-rows := VerticalLayout {
-            padding-top: 4px;
-            padding-bottom: 4px;
+            padding-top: 8px;
+            padding-bottom: 8px;
             MenuRow {
                 text: T.t("关闭字幕");
                 keys: "V";
@@ -1559,8 +1558,8 @@ export component AppWindow inherits Window {
             for v in root.voices: MenuRow { text: v.text; note: v.note; }
         }
         voice-rows := VerticalLayout {
-            padding-top: 4px;
-            padding-bottom: 4px;
+            padding-top: 8px;
+            padding-bottom: 8px;
             ListView {
                 height: root.list-tall(root.voices.length, root.height - 220px);
                 horizontal-scrollbar-policy: always-off;
@@ -1591,8 +1590,8 @@ export component AppWindow inherits Window {
         width: max(232px, min(420px, page-rows.preferred-width));
         height: page-rows.preferred-height;
         page-rows := VerticalLayout {
-            padding-top: 4px;
-            padding-bottom: 4px;
+            padding-top: 8px;
+            padding-bottom: 8px;
             if Find.menu-link != "": MenuRow { icon: Icons.link; text: T.t("打开链接"); clicked => { root.menu = 0; Find.picked("link"); } }
             if Find.menu-link != "": MenuRow { icon: Icons.copy; text: T.t("复制链接地址"); clicked => { root.menu = 0; Find.picked("copy-link"); } }
             if Find.menu-link != "": MenuLine { }
@@ -1617,8 +1616,8 @@ export component AppWindow inherits Window {
         height: media-rows.preferred-height;
         property <bool> tuned: root.desk == Desk.video || root.desk == Desk.music || root.desk == Desk.midi;
         media-rows := VerticalLayout {
-            padding-top: 4px;
-            padding-bottom: 4px;
+            padding-top: 8px;
+            padding-bottom: 8px;
             if root.draws && Find.menu-link != "": MenuRow { icon: Icons.link; text: T.t("打开链接"); clicked => { root.menu = 0; Find.picked("link"); } }
             if root.draws && Find.menu-link != "": MenuRow { icon: Icons.copy; text: T.t("复制链接地址"); clicked => { root.menu = 0; Find.picked("copy-link"); } }
             if root.draws && Find.menu-word != "": MenuRow { icon: Icons.copy; text: T.t("复制文字"); note: Find.menu-word; clicked => { root.menu = 0; Find.picked("copy-word"); } }
@@ -1672,8 +1671,8 @@ export component AppWindow inherits Window {
         height: coding-rows.preferred-height;
         y: root.at-point ? root.menu-top(self.height) : root.coding-up ? max(title-bar.height + 4px, root.height - root.foot-h - 4px - self.height) : title-bar.height + 4px;
         coding-rows := VerticalLayout {
-            padding-top: 4px;
-            padding-bottom: 4px;
+            padding-top: 8px;
+            padding-bottom: 8px;
             MenuRow { text: T.t("自动检测"); note: Coding.auto ? Coding.name : ""; on: Coding.auto; clicked => { root.menu = 0; Coding.pick(-1); } }
             MenuLine { }
             ListView {
@@ -1697,8 +1696,8 @@ export component AppWindow inherits Window {
         width: max(232px, min(420px, more-rows.preferred-width));
         height: more-rows.preferred-height;
         more-rows := VerticalLayout {
-            padding-top: 4px;
-            padding-bottom: 4px;
+            padding-top: 8px;
+            padding-bottom: 8px;
             MenuRow { icon: Icons.pencil; text: Edit.name != "" ? T.f("使用“{name}”编辑", Edit.name) : T.t("使用编辑软件打开…"); keys: "Ctrl+E"; clicked => { root.menu = 0; root.act("edit"); } }
             MenuRow { icon: Icons.sliders; text: T.t("选择编辑软件…"); clicked => { root.menu = 9; } }
             if root.desk != Desk.empty: MenuRow { icon: Icons.reveal; text: T.t("打开文件所在位置"); keys: "Ctrl+Enter"; clicked => { root.menu = 0; root.act("reveal"); } }
@@ -1717,11 +1716,11 @@ export component AppWindow inherits Window {
         width: 300px;
         height: editor-rows.preferred-height;
         editor-rows := VerticalLayout {
-            padding-top: 4px;
-            padding-bottom: 4px;
+            padding-top: 8px;
+            padding-bottom: 8px;
             HorizontalLayout {
-                padding-left: 13px;
-                padding-right: 13px;
+                padding-left: 18px;
+                padding-right: 18px;
                 padding-top: 6px;
                 padding-bottom: 6px;
                 Label {
@@ -1758,7 +1757,7 @@ export component AppWindow inherits Window {
         width: max(232px, flow-rows.preferred-width);
         height: flow-rows.preferred-height;
         flow-rows := VerticalLayout {
-            padding-top: 4px;
+            padding-top: 8px;
             padding-bottom: 8px;
             MenuRow { icon: Icons.pages-flow; text: T.t("连续滚动"); on: Doc.flow == 0; clicked => { Doc.set-flow(0); } }
             MenuRow { icon: Icons.page-one; text: T.t("单页"); on: Doc.flow == 1; clicked => { Doc.set-flow(1); } }
@@ -1786,21 +1785,21 @@ export component AppWindow inherits Window {
         width: max(264px, letter-rows.preferred-width);
         height: letter-rows.preferred-height;
         letter-rows := VerticalLayout {
-            padding: 12px;
-            spacing: 12px;
+            padding: 8px;
+            spacing: 8px;
             HorizontalLayout {
                 height: 36px;
                 alignment: space-between;
                 IconButton { menu: true; tip: T.t("减小字号"); icon: Icons.minus; clicked => { Doc.set-letters(-1); } }
                 Rectangle {
                     width: 96px;
-                    border-radius: 8px;
+                    border-radius: self.height / 2;
                     background: same.has-hover ? P.hover : transparent;
                     accessible-role: button;
                     accessible-label: T.f("字号 {n}", Doc.letters);
                     accessible-description: T.t("还原");
                     accessible-action-default => { Doc.set-letters(0); }
-                    Stop { menu: true; press => { Doc.set-letters(0); } }
+                    Stop { menu: true; round: parent.height / 2; press => { Doc.set-letters(0); } }
                     Label { text: T.f("字号 {n}", Doc.letters); }
                     same := TouchArea { clicked => { Doc.set-letters(0); } }
                 }

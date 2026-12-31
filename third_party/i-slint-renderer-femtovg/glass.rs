@@ -21,8 +21,11 @@ pub struct Pane {
     pub kind: f32,
     /// Left, top, width and height.
     pub place: [f32; 4],
-    /// Top left, top right, bottom right, bottom left.
-    pub radius: [f32; 4],
+    /// Of every corner: the top left one of the element.
+    pub radius: f32,
+    /// The radii of the other corners, in logical pixels: glass is alike at all of them, which
+    /// leaves these to tell [`Glass::draw`] something else.
+    pub more: [f32; 3],
     /// Device pixels per logical pixel, the scaling of the element included.
     pub scale: f32,
     pub opacity: f32,

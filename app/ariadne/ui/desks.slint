@@ -232,13 +232,13 @@ component Tab inherits Rectangle {
     accessible-item-selectable: true;
     accessible-item-selected: root.on;
     accessible-action-default => { root.clicked(); }
-    Stop { round: 12px; press => { root.clicked(); } }
+    Stop { round: self.height / 2; press => { root.clicked(); } }
     Rectangle {
         x: 2px;
         y: 4px;
         width: parent.width - 4px;
         height: parent.height - 8px;
-        border-radius: 12px;
+        border-radius: self.height / 2;
         background: root.on ? P.accent.with-alpha(16%) : ta.has-hover ? P.hover : transparent;
         animate background { duration: P.quick; easing: ease-out; }
         name := Label {
@@ -328,14 +328,14 @@ export component ActBar inherits Rectangle {
 
 // 同一个文件夹里的图，排成一条
 export component Strip inherits Rectangle {
-    height: 78px;
+    height: 80px;
     accessible-role: list;
     accessible-label: T.t("胶片条");
     // 几张就多宽；放不下的铺满，两头在玻璃里面裁掉
     property <length> left: max(8px, Side.film-x);
     property <length> right: min(root.width - 8px, Side.film-x + Side.film-w);
     animate left, right { duration: P.glide; easing: ease-out-quint; }
-    Glass { x: root.left; width: max(0px, root.right - root.left); height: 100%; border-radius: 18px; lights: false; }
+    Glass { x: root.left; width: max(0px, root.right - root.left); height: 100%; border-radius: P.r-board; lights: false; }
     TouchArea {
         scroll-event(e) => { Side.film-wheel(e.delta-y + e.delta-x); accept }
     }
@@ -351,7 +351,7 @@ export component Strip inherits Rectangle {
         animate x { duration: P.glide; easing: ease-out-quint; }
         for f[i] in Side.films: Rectangle {
             x: f.x;
-            y: 7px;
+            y: 8px;
             width: 64px;
             height: 64px;
             visible: f.shown;
@@ -365,7 +365,7 @@ export component Strip inherits Rectangle {
                 transform-scale: self.big;
                 animate transform-scale { duration: P.glide; easing: ease-out-quint; }
                 Rectangle {
-                    border-radius: 8px;
+                    border-radius: P.r-card;
                     clip: true;
                     background: P.hover;
                     Image { width: 100%; height: 100%; source: Side.film-prints[i]; image-fit: cover; image-rendering: smooth; opacity: f.on || film-ta.has-hover ? 1 : 0.82; }
@@ -375,7 +375,7 @@ export component Strip inherits Rectangle {
                     y: -3px;
                     width: parent.width + 6px;
                     height: parent.height + 6px;
-                    border-radius: 11px;
+                    border-radius: P.r-card + 3px;
                     border-width: 2px;
                     border-color: P.accent;
                     opacity: f.on ? 1 : 0;
@@ -512,7 +512,7 @@ export component Overlay inherits Rectangle {
         y: n.y - self.height / 2;
         width: max(22px, letter.preferred-width + 10px);
         height: 22px;
-        border-radius: 5px;
+        border-radius: P.r-mark;
         background: #00000070;
         letter := Label { x: (parent.width - self.width) / 2; text: n.text; font-size: 14px; font-weight: 600; color: white; }
     }
@@ -612,7 +612,6 @@ export component RulerLine inherits Rectangle {
         y: root.height - self.height - 48px;
         width: 272px;
         height: 150px;
-        border-radius: 16px;
         Path {
             x: 14px;
             y: 26px;
@@ -650,7 +649,7 @@ export component RulerLine inherits Rectangle {
             x: 8px;
             width: 16px;
             height: 16px;
-            border-radius: 4px;
+            border-radius: self.height / 2;
             border-width: 1px;
             border-color: P.line2;
             background: Side.swatch;

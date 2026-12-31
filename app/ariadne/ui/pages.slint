@@ -268,7 +268,7 @@ component LyricLine inherits Rectangle {
     accessible-checked: root.current;
     accessible-action-default => { if (root.timed) { root.picked(); } }
     Rectangle {
-        border-radius: 8px;
+        border-radius: P.r-card;
         background: !root.timed ? transparent : ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
         animate background { duration: P.quick; easing: ease-out; }
     }
@@ -401,19 +401,19 @@ component Cover inherits Rectangle {
     transform-scale: root.playing ? 1 : 0.94;
     animate transform-scale { duration: P.slow; easing: ease-out-quint; }
     Rectangle {
-        border-radius: 14px;
+        border-radius: P.r-card;
         background: P.card;
         drop-shadow-blur: 44px;
         drop-shadow-offset-y: 16px;
         drop-shadow-color: P.dark ? #00000090 : #2b211950;
     }
     Rectangle {
-        border-radius: 14px;
+        border-radius: P.r-card;
         clip: true;
         if face.bare: Icon { size: 88px; commands: Icons.note; ink: Kinds.tint(Desk.music); }
         face := Blend { width: 100%; height: 100%; picture: root.cover; }
     }
-    Rectangle { border-radius: 14px; border-width: 1px; border-color: P.dark ? #ffffff1a : #1c1b1f1a; }
+    Rectangle { border-radius: P.r-card; border-width: 1px; border-color: P.dark ? #ffffff1a : #1c1b1f1a; }
 }
 
 // 音乐页：封面、歌名、歌手、专辑，背后是化开的封面；有歌词时排在右边
@@ -624,18 +624,18 @@ component TrackRow inherits Rectangle {
     accessible-item-selected: root.current;
     accessible-action-default => { root.play(); }
     Rectangle {
-        x: 6px;
+        x: 8px;
         y: 2px;
-        width: parent.width - 12px;
+        width: parent.width - 16px;
         height: parent.height - 4px;
-        border-radius: 10px;
+        border-radius: P.r-card;
         background: ta.pressed ? P.press
             : root.current ? P.accent.with-alpha(ta.has-hover ? 24% : 16%)
             : ta.has-hover ? P.hover : transparent;
         animate background { duration: P.quick; easing: ease-out; }
         if root.current: Beats { x: parent.width - self.width - 14px; playing: root.playing; }
         VerticalLayout {
-            padding-left: 14px;
+            padding-left: 12px;
             padding-right: root.current ? 40px : 12px;
             alignment: center;
             spacing: 2px;
@@ -652,7 +652,7 @@ export component TrackList inherits Rectangle {
     in property <int> at;
     in property <bool> playing;
     callback play(int);
-    Glass { width: 100%; height: 100%; kind: sheet; lights: false; border-radius: 16px; lift: 16px; }
+    Glass { width: 100%; height: 100%; kind: sheet; lights: false; border-radius: P.r-board; lift: 16px; }
     // 挡住点击，别变成播放和暂停
     TouchArea { }
     // 后面几首也露出来，知道接着是什么
@@ -673,7 +673,7 @@ export component TrackList inherits Rectangle {
         x: 0;
         y: 44px;
         width: parent.width;
-        height: parent.height - 50px;
+        height: parent.height - 52px;
         horizontal-scrollbar-policy: always-off;
         accessible-role: AccessibleRole.list;
         accessible-label: T.t("曲目");

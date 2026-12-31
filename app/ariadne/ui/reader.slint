@@ -264,12 +264,11 @@ component ContentsRow inherits Rectangle {
     accessible-item-selected: root.current;
     accessible-action-default => { root.picked(); }
     Rectangle {
-        x: 6px;
-        width: parent.width - 12px;
-        border-radius: 10px;
+        x: 8px;
+        width: parent.width - 16px;
+        border-radius: P.r-card;
         background: ta.pressed ? P.press : root.current ? P.accent.with-alpha(ta.has-hover ? 24% : 16%) : ta.has-hover ? P.hover : transparent;
         animate background { duration: P.quick; easing: ease-out; }
-        Rectangle { x: 0; width: 3px; height: root.current ? 16px : 0px; border-radius: 1.5px; background: P.accent; animate height { duration: P.glide; easing: ease-out-quint; } }
         HorizontalLayout {
             padding-left: 12px;
             padding-right: 10px;
@@ -306,9 +305,9 @@ export component NoteCard inherits Rectangle {
     accessible-item-selected: root.current;
     accessible-action-default => { root.picked(); }
     Rectangle {
-        x: root.still ? 0px : 6px;
+        x: root.still ? 4px : 8px;
         width: parent.width - 2 * self.x;
-        border-radius: 8px;
+        border-radius: P.r-card;
         background: root.still ? transparent : ta.pressed ? P.press : root.current ? P.accent.with-alpha(ta.has-hover ? 24% : 16%) : ta.has-hover ? P.hover : transparent;
         Rectangle { x: 8px + root.indent; y: 9px; width: 3px; height: parent.height - 18px; border-radius: 1.5px; background: root.note.tint; }
         lines := VerticalLayout {
@@ -368,7 +367,7 @@ export component Rail inherits Rectangle {
     property <length> box-w: root.slides ? max(40px, root.width - 56px) : 112px;
     property <length> box-h: min(180px, root.box-w * min(1.5, Doc.thumb-aspect));
     property <length> row-h: root.slides ? root.box-h + 16px : root.box-h + 38px;
-    property <length> top: Side.rail-names.length > 1 ? 48px : 4px;
+    property <length> top: Side.rail-names.length > 1 ? 48px : 8px;
     property <length> notes-top: Remarks.changes > 0 ? root.top + 40px : root.top;
     TouchArea { }
     // 正看的这一页总露在外面
@@ -432,7 +431,7 @@ export component Rail inherits Rectangle {
         x: 0;
         y: root.top;
         width: parent.width;
-        height: parent.height - root.top;
+        height: parent.height - root.top - 8px;
         visible: root.chapters.length > 0 && Side.rail-tab == 1;
         accessible-role: list;
         accessible-label: T.t("目录");
@@ -471,7 +470,7 @@ export component Rail inherits Rectangle {
         x: 0;
         y: root.notes-top;
         width: parent.width;
-        height: parent.height - self.y;
+        height: parent.height - self.y - 8px;
         visible: Side.rail-tab == 2;
         accessible-role: list;
         accessible-label: T.t("批注");

@@ -158,12 +158,12 @@ export component Table inherits Rectangle {
         property <length> right: self.from + Cells.note-by.w + 8px;
         x: self.right + self.width + 16px < root.width ? self.right : max((Cells.turned ? 0px : root.left) + 8px, self.from - self.width - 8px);
         y: max(root.up + 4px, min(Cells.note-by.y, root.height - self.height - 20px));
-        width: min(300px, said.preferred-width + 24px);
+        width: min(300px, said.preferred-width + 32px);
         height: min(root.height - root.up - 24px, said.preferred-height + 16px);
-        border-radius: 8px;
+        border-radius: min(P.r-card, self.height / 2);
         clip: true;
-        Rectangle { x: 0; width: 3px; background: #d63031; }
-        said := Text { x: 13px; y: 8px; width: parent.width - 24px; text: Cells.note; wrap: word-wrap; font-size: 12px; color: P.ink; }
+        Rectangle { x: 10px; y: 8px; width: 3px; height: parent.height - 16px; border-radius: 1.5px; background: #d63031; }
+        said := Text { x: 20px; y: 8px; width: parent.width - 32px; text: Cells.note; wrap: word-wrap; font-size: 12px; color: P.ink; }
     }
 
     Rectangle {
@@ -266,7 +266,7 @@ export component SpotBar inherits Rectangle {
         y: 4px;
         width: 84px;
         height: 28px;
-        border-radius: 6px;
+        border-radius: self.height / 2;
         background: P.hover;
         Label { accessible-description: T.t("当前单元格"); text: Cells.spot; font-size: 12px; font-weight: 600; }
     }
@@ -293,7 +293,7 @@ export component SpotBar inherits Rectangle {
         y: 4px;
         width: 28px;
         height: 28px;
-        border-radius: 6px;
+        border-radius: self.height / 2;
         background: more.pressed ? P.press : more.has-hover ? P.hover : transparent;
         accessible-role: button;
         accessible-label: Cells.tall ? T.t("收起单元格内容") : T.t("展开单元格内容");
@@ -301,7 +301,7 @@ export component SpotBar inherits Rectangle {
         accessible-expanded: Cells.tall;
         accessible-action-default => { Cells.tall = !Cells.tall; }
         accessible-action-expand => { Cells.tall = true; }
-        Stop { round: 6px; press => { Cells.tall = !Cells.tall; } }
+        Stop { round: self.height / 2; press => { Cells.tall = !Cells.tall; } }
         Icon { size: 16px; commands: Cells.tall ? "M7 14l5-5 5 5" : "M7 10l5 5 5-5"; ink: P.ink2; }
         more := TouchArea { clicked => { Cells.tall = !Cells.tall; } }
     }

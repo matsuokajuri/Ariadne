@@ -14,8 +14,10 @@ use slint::wgpu_30::wgpu;
 /// 小图是大图的几分之一：要折射的细一些；只磨砂的粗一倍，显卡要算的少得多，看不出差别。
 const FINER: u32 = 4;
 const COARSER: u32 = 8;
-/// 周围多远的颜色会映到边上来，逻辑像素。
+/// 周围多远的颜色会映到边上来、按下的光漏出去多远，逻辑像素。
 const AROUND: f32 = 60.0;
+/// 磨砂的标准差，逻辑像素。都一样，几块才能一起磨。
+const FROST: f32 = 10.0;
 /// 贴图按这个数的倍数开，拖动窗口边的时候不用一直重开。
 const STEP: u32 = 256;
 
@@ -98,9 +100,9 @@ pub fn uninstall() {
 /// 哪一种玻璃。
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Kind {
-    /// 按钮和工具
+    /// 按钮和工具：透明的，边上弯得深
     Control,
-    /// 菜单、提示、面板：上面有字，染得浓一些
+    /// 菜单、提示、面板：上面有字，磨砂、染得浓一些
     Sheet,
     /// 透明的镜片：滑块、选中的标记动着的时候
     Lens,
@@ -108,33 +110,55 @@ enum Kind {
     Accent,
     /// 设置：一整块，后面只剩颜色
     Dialog,
+    /// 只把底下的磨砂：菜单里的字刚出来的时候
+    Veil,
 }
 
-/// `backdrop-blur` 里写的数拆开，见 `parts.slint` 的 `Glass`。
+/// 镜片原来是什么，尺寸和弯折照它的来。
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Was {
+    /// 几选一里选中的那一块
+    Slot,
+    /// 进度条、音量的滑块
+    Thumb,
+    /// 开关的圆点
+    Knob,
+}
+
+/// `backdrop-blur` 和多出来的三个圆角里写的数拆开，见 `parts.slint` 的 `Glass`。
 struct Told {
     kind: Kind,
     /// 不管主题，一律深色。
     over: bool,
-    /// 亮起来多少；镜片是鼓起来多少。
+    /// 按着多少；镜片是鼓起来多少，会冲过头一点。
     lit: f32,
     /// 从哪儿亮起：横着、竖着各走了几分之几。
     spot: [f32; 2],
+    /// 底下亮起来多少、多远（逻辑像素）。
+    glow: [f32; 2],
+    /// 各种玻璃自己的一个数：按钮是底下有多少字；菜单是还有几分像按钮；镜片是盖着几分本色，
+    /// 每多 2 换一种；只磨砂的是磨多少。
+    own: f32,
 }
 
-fn told(v: f32) -> Told {
+fn told(v: f32, more: [f32; 3]) -> Told {
     let v = v.round() as u32;
     let part = |by: u32| (v >> by & 63) as f32 / 63.0;
+    let kind = match v >> 19 {
+        2 => Kind::Sheet,
+        3 => Kind::Lens,
+        4 => Kind::Accent,
+        5 => Kind::Dialog,
+        6 => Kind::Veil,
+        _ => Kind::Control,
+    };
     Told {
-        kind: match v >> 19 {
-            2 => Kind::Sheet,
-            3 => Kind::Lens,
-            4 => Kind::Accent,
-            5 => Kind::Dialog,
-            _ => Kind::Control,
-        },
+        kind,
         over: v >> 18 & 1 == 1,
-        lit: part(12),
+        lit: part(12) * if kind == Kind::Lens { 1.25 } else { 1.0 },
         spot: [part(6), part(0)],
+        glow: [more[0], more[1]],
+        own: more[2],
     }
 }
 
@@ -148,21 +172,124 @@ struct Uniforms {
     tint: [f32; 4],
     base: [f32; 4],
     tone: [f32; 4],
-    light: [f32; 4],
+    frame: [f32; 4],
     shade: [f32; 4],
+    optic: [f32; 4],
     bend: [f32; 4],
+    light: [f32; 4],
+    cast: [f32; 4],
+    frost: [f32; 4],
+    press: [f32; 4],
+    glow: [f32; 4],
     blur: [f32; 4],
     onto: [f32; 4],
-    press: [f32; 4],
     less: [f32; 4],
     whole: [f32; 4],
 }
 
-/// 一块玻璃怎么画：给着色器的数、磨砂多少（逻辑像素，0 是透明的）、影子伸出去多远。
+/// 一块玻璃怎么画：给着色器的数、磨砂多少（逻辑像素，0 是不用磨）、影子和漏出来的光伸出去多远、
+/// 离边多远就只剩磨砂和染色了（没有这样一块的是 `None`）。
 struct Made {
     u: Uniforms,
     frost: f32,
     reach: f32,
+    calm: Option<f32>,
+}
+
+/// 从 `a` 到 `b` 走了 `k`。
+fn mix<const N: usize>(a: [f32; N], b: [f32; N], k: f32) -> [f32; N] {
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k)
+}
+
+/// 一片玻璃的样子，长度以“单位”计：最窄的一边是 120 个单位。
+#[derive(Clone, Copy)]
+struct Face {
+    /// 斜面多宽、弯折的一圈多宽、最多弯多远
+    optic: [f32; 3],
+    /// 往里弯得多快、颜色分开几分之几、中间放大多少、染的颜色到了边上淡多少
+    bend: [f32; 4],
+    /// 光：边上一条、里面的暗、上面的反光、底下聚起来的
+    light: [f32; 4],
+    /// 影子：多浓、多软、往下多远
+    cast: [f32; 3],
+    /// 磨砂的占几分之几、饱和度、映多少周围的颜色
+    frost: [f32; 3],
+    tint: [f32; 4],
+    /// 板子的边：一条光、里面一片光、外面一圈暗线、周围的颜色映上来多少
+    frame: [f32; 4],
+    /// 板子的影子：往下多远、多软、多浓
+    shade: [f32; 3],
+}
+
+impl Face {
+    /// 透明的玻璃，按着 `p`。
+    fn clear(p: f32, tint: [f32; 4]) -> Face {
+        let [bevel, refract] = mix([50.4, 44.0], [62.0, 37.0], p);
+        Face {
+            optic: [bevel, bevel * 0.35, refract],
+            bend: [1.6, 0.042, 0.0, 0.0],
+            light: [0.55, 0.1, 0.3, 0.08],
+            cast: mix([0.066, 20.4, 11.0], [0.12, 34.0, 22.0], p),
+            frost: [0.0, 1.0, 1.0],
+            tint,
+            frame: [0.0; 4],
+            shade: [0.0, 1.0, 0.0],
+        }
+    }
+
+    /// 浮在上面的板子，`round` 是圆角有几个单位。
+    fn sheet(dark: bool, round: f32, tint: [f32; 4], shade: [f32; 3]) -> Face {
+        Face {
+            optic: [50.4f32.min(round * 1.2), 12.35, 44.0],
+            bend: [12.0, 0.042, 0.0, 0.0],
+            light: [0.0; 4],
+            cast: [0.0, 1.0, 0.0],
+            frost: [0.89, 1.5, 0.0],
+            tint,
+            frame: if dark {
+                [0.275, 0.0825, 0.7, 1.0]
+            } else {
+                [0.198, 0.099, 0.45, 1.0]
+            },
+            shade,
+        }
+    }
+
+    /// 镜片，鼓起来 `p`，盖着 `cover` 的本色。
+    fn lens(was: Was, p: f32, cover: f32) -> Face {
+        // 斜面多宽、弯多远：平着的时候和鼓起来的时候；放大多少；影子多软、往下多远
+        let (flat, full, large, soft, down) = match was {
+            Was::Slot => ([33.6, 5.4], [55.8, 33.3], 0.12, 30.6, 19.8),
+            Was::Thumb => ([28.6, 6.0], [62.0, 37.0], 0.0, 34.0, 22.0),
+            Was::Knob => ([21.4, 4.0], [40.8, 26.0], 0.0, 22.4, 14.5),
+        };
+        let [bevel, refract] = mix(flat, full, p);
+        let clear = 1.0 - cover;
+        Face {
+            optic: [bevel, bevel * 0.35, refract * (0.06 + 0.94 * p)],
+            bend: [1.6, 0.042 * p, large * p, 0.0],
+            light: [0.55, 0.1, 0.3, 0.08].map(|v| v * p),
+            cast: mix([0.066, soft * 0.6, down * 0.5], [0.12, soft, down], p)
+                .map(|v| v * clear.max(0.001)),
+            frost: [0.0, 1.0, 0.0],
+            tint: [1.0, 1.0, 1.0, cover],
+            frame: [0.0; 4],
+            shade: [0.0, 1.0, 0.0],
+        }
+    }
+
+    fn toward(self, to: Face, k: f32) -> Face {
+        Face {
+            optic: mix(self.optic, to.optic, k),
+            bend: mix(self.bend, to.bend, k),
+            light: mix(self.light, to.light, k),
+            cast: mix(self.cast, to.cast, k),
+            frost: mix(self.frost, to.frost, k),
+            tint: mix(self.tint, to.tint, k),
+            frame: mix(self.frame, to.frame, k),
+            shade: mix(self.shade, to.shade, k),
+        }
+    }
 }
 
 fn made(pane: &Pane, look: Look) -> Made {
@@ -171,129 +298,183 @@ fn made(pane: &Pane, look: Look) -> Made {
         over,
         lit,
         spot,
-    } = told(pane.kind);
+        glow,
+        own,
+    } = told(pane.kind, pane.more);
     let dark = look.dark || over;
     let unit = pane.scale.max(0.1);
-    let short = (pane.place[2].min(pane.place[3]) / unit).max(1.0);
-    // 控件的影子轻，大块的重
-    let big = ((short - 64.0) / 96.0).clamp(0.0, 1.0);
-    let mix = |a: f32, b: f32| a + (b - a) * big;
-    let tone = if dark {
-        [0.1176, 0.62, 0.34, 1.3]
-    } else {
-        [0.502, 0.55, 0.06, 1.2]
-    };
-    let mut light = if dark {
-        [0.42, 0.05, 0.30, 0.55]
-    } else {
-        [0.95, 0.12, 0.10, 0.55]
-    };
-    let mut frosted = [
-        20f32.min(short * 0.25),
-        1f32.min(120.0 / short),
-        0.0,
-        0.9 * lit,
-    ];
-    if !look.bends {
-        // 普通的毛玻璃：不弯，边上也不映周围的颜色
-        frosted[1] = 0.0;
-        light[3] = 0.0;
+    let [x, y, w, h] = pane.place;
+    let short = (w.min(h) / unit).max(1.0);
+    let p = lit.clamp(0.0, 1.0);
+    // 一个单位有几个逻辑像素
+    let mut s = short / 120.0;
+    let round = pane.radius.min(w.min(h) / 2.0) / unit / s;
+    // 染的是周围的颜色，只染一点，后面的看得清；压在画面上的染得多些，亮的画面上字才看得清
+    let mut clear = Face::clear(
+        p,
+        if dark {
+            [0.067, 0.07, 0.078, if over { 0.54 } else { 0.42 }]
+        } else {
+            [1.0, 1.0, 1.0, 0.5]
+        },
+    );
+    if !dark {
+        // 白底上斜面的暗部显得脏，收着点
+        clear.light[1] *= 0.45;
+        clear.light[2] *= 0.4;
     }
-    let floats = if dark {
-        [10.0, 16.0, 0.42]
-    } else {
-        [8.0, 16.0, 0.16]
-    };
-    let (tint, tone, light, shade, bend, frost) = match kind {
+    let mut face = match kind {
         Kind::Control => {
-            let shade = if dark {
-                [mix(3.0, 8.0), mix(5.0, 14.0), mix(0.22, 0.34)]
-            } else {
-                [mix(2.0, 8.0), mix(4.0, 14.0), mix(0.09, 0.12)]
+            // 底下是字的时候盖得浓一些，上面的才看得清
+            let busy = Face {
+                tint: [clear.tint[0], clear.tint[1], clear.tint[2], 0.82],
+                frost: [0.85, 1.0, 0.4],
+                ..clear
             };
-            ([0.0; 4], tone, light, shade, frosted, 10.0)
-        }
-        Kind::Sheet => {
-            let tint = if dark {
-                [0.165, 0.165, 0.18, 0.72]
-            } else {
-                [0.985, 0.98, 0.97, 0.66]
-            };
-            (tint, tone, light, floats, frosted, 16.0)
-        }
-        Kind::Dialog => {
-            let tint = if dark {
-                [0.135, 0.135, 0.15, 0.82]
-            } else {
-                [0.965, 0.96, 0.95, 0.8]
-            };
-            let shade = if dark {
-                [16.0, 30.0, 0.5]
-            } else {
-                [14.0, 30.0, 0.22]
-            };
-            (tint, tone, light, shade, frosted, 30.0)
+            clear.toward(busy, own.clamp(0.0, 1.0))
         }
         Kind::Accent => {
             let [r, g, b] = look.accent;
-            let shade = [3.0, 6.0, if dark { 0.3 } else { 0.18 }];
-            let light = [0.6, 0.14, light[2], light[3] * 0.5];
-            ([r, g, b, 0.93], tone, light, shade, frosted, 10.0)
+            Face {
+                bend: [1.6, 0.0, 0.0, 0.2],
+                frost: [0.0, 1.0, 0.0],
+                ..Face::clear(p, [r, g, b, 1.0])
+            }
+        }
+        Kind::Sheet => {
+            let (tint, shade) = if dark {
+                ([0.2, 0.2, 0.205, 0.74], [10.0, 20.0, 0.36])
+            } else {
+                ([1.0, 1.0, 1.0, 0.66], [8.0, 20.0, 0.15])
+            };
+            Face::sheet(dark, round, tint, shade).toward(clear, own.clamp(0.0, 1.0))
+        }
+        Kind::Dialog => {
+            let (tint, shade) = if dark {
+                ([0.15, 0.15, 0.16, 0.78], [16.0, 30.0, 0.46])
+            } else {
+                ([0.97, 0.965, 0.955, 0.74], [14.0, 30.0, 0.2])
+            };
+            Face::sheet(dark, round, tint, shade)
         }
         Kind::Lens => {
-            // 刚鼓起来的时候只弯一点
-            let bend = [short * 0.36, 0.3 + lit, 0.22, 0.0];
-            let light = if dark {
-                [0.55, 0.10, 0.34, 0.0]
-            } else {
-                [0.95, 0.16, 0.16, 0.0]
+            let was = match own as u32 / 2 {
+                0 => Was::Slot,
+                1 => Was::Thumb,
+                _ => Was::Knob,
             };
-            let shade = [3.0, 5.0, if dark { 0.35 } else { 0.18 }];
-            ([0.0; 4], [0.0, 1.0, 0.0, 1.0], light, shade, bend, 0.0)
+            // 它自己的一个单位：平着的时候多高，鼓起来多高
+            s = short
+                / match was {
+                    Was::Slot => 80.0 * (1.0 + 0.35 * lit),
+                    Was::Thumb => 68.0 + 52.0 * lit,
+                    Was::Knob => 51.0 + 28.0 * lit,
+                };
+            Face::lens(was, p, (own % 2.0).clamp(0.0, 1.0))
         }
+        Kind::Veil => Face {
+            light: [0.0; 4],
+            cast: [0.0, 1.0, 0.0],
+            optic: [1.0, 1.0, 0.0],
+            bend: [1.0, 0.0, 0.0, 0.0],
+            frost: [(own / 2.0).clamp(0.0, 1.0), 1.0, 0.0],
+            tint: [0.0; 4],
+            ..clear
+        },
     };
+    let mut tone = [0.0; 4];
+    if !look.bends && !matches!(kind, Kind::Lens | Kind::Veil) {
+        // 普通的毛玻璃：不弯，边上也不映周围的颜色
+        face.optic[2] = 0.0;
+        face.bend = [1.0, 0.0, 0.0, 0.0];
+        face.frost = [1.0, 1.0, 0.0];
+        face.frame[3] = 0.0;
+        match kind {
+            Kind::Control => {
+                tone = if dark {
+                    [0.1176, 0.62, 0.34, 1.3]
+                } else {
+                    [0.502, 0.55, 0.06, 1.2]
+                };
+                face.tint = [0.0; 4];
+            }
+            Kind::Sheet | Kind::Dialog => face.frost[1] = 1.5,
+            _ => {}
+        }
+    }
     // 云母的颜色跟着桌面走，这里只要个大概：透出来的那部分按它调色，真正的颜色由系统垫。
     let base = if dark {
         [0.133, 0.125, 0.157]
     } else {
         [0.925, 0.937, 0.965]
     };
-    // 按下的光：从按的地方亮起来，越淡越往外散
-    let [x, y, w, h] = pane.place;
-    let lens = kind == Kind::Lens;
+    let halo = match kind {
+        Kind::Sheet => 0.35,
+        _ => 0.0,
+    };
+    // 软的光：从按的地方一直到这么远
     let side = (w.max(h) / unit * 0.9).clamp(36.0, 180.0);
-    let press = [
-        x + w * spot[0],
-        y + h * spot[1],
-        side * (1.7 - 0.7 * lit) * unit,
-        if lens {
-            0.0
-        } else {
-            lit * if dark { 0.16 } else { 0.3 }
-        },
-    ];
+    let white = match kind {
+        Kind::Veil => 0.0,
+        Kind::Lens if own < 1.0 => 0.0,
+        _ => p * if dark { 0.16 } else { 0.3 },
+    };
+    let k = s * unit;
+    let [bevel, band, refract] = face.optic.map(|v| v * k);
+    let [amount, soft, down] = [face.cast[0], face.cast[1] * k, face.cast[2] * k];
+    let frosted = face.frost[0] > 0.0 || face.frost[2] > 0.0 || face.frame[3] > 0.0;
+    let fall = face.shade[0] + face.shade[1] * 2.5;
+    let spill = if glow[0] * halo > 0.0 { AROUND } else { 0.0 };
+    let edge = (18.0 * unit).max(band * 0.55);
+    // 圆角里面：离两边都这么远，离圆角才有 `edge` 那么远
+    let inset =
+        edge.max(pane.radius * 1.06 - (pane.radius - edge) * std::f32::consts::FRAC_1_SQRT_2);
     Made {
         u: Uniforms {
             place: pane.place,
-            radius: pane.radius,
-            tint,
+            radius: [
+                pane.radius,
+                // 板子的圆角慢慢弯进直边
+                f32::from(u8::from(matches!(kind, Kind::Sheet | Kind::Dialog))),
+                0.0,
+                0.0,
+            ],
+            tint: face.tint,
             base: [base[0], base[1], base[2], unit],
             tone,
-            light,
-            shade: [shade[0], shade[1], shade[2], pane.opacity.clamp(0.0, 1.0)],
-            bend,
-            press,
-            onto: [
-                0.0,
-                0.0,
-                if lens { 0.16 * lit } else { 0.0 },
-                // 主按钮的颜色要稳
-                if kind == Kind::Accent { 0.12 } else { 0.5 },
+            frame: face.frame,
+            shade: [
+                face.shade[0],
+                face.shade[1],
+                face.shade[2],
+                pane.opacity.clamp(0.0, 1.0),
+            ],
+            optic: [k, bevel.max(1.0), band.max(1.0), refract],
+            bend: face.bend,
+            light: face.light,
+            cast: [amount, soft, down, 0.0],
+            frost: [
+                face.frost[0],
+                face.frost[1],
+                face.frost[2],
+                (short * 0.55).clamp(24.0, AROUND) * unit,
+            ],
+            press: [x + w * spot[0], y + h * spot[1], side * unit, white],
+            glow: [
+                glow[1].max(1.0) * unit,
+                glow[0],
+                halo,
+                if dark { 0.62 } else { 1.0 },
             ],
             ..Default::default()
         },
-        frost,
-        reach: shade[0] + shade[1] * 2.5,
+        frost: match kind {
+            Kind::Veil => own,
+            _ if frosted => FROST,
+            _ => 0.0,
+        },
+        reach: fall.max((soft * 1.5 + down * 1.6) / unit).max(spill),
+        calm: (face.light[0] <= 0.0 && face.frost[0] > 0.0).then_some(inset),
     }
 }
 
@@ -342,9 +523,9 @@ struct Kept {
 }
 
 /// 着色器每次读的数要从这个字节数的倍数开始。
-const SLOT: usize = 256;
+const SLOT: usize = 512;
 /// 一共放得下几格。一块玻璃用一格，一块取来的画面用三格，一帧实际上用不到一百。
-const SLOTS: usize = 640;
+const SLOTS: usize = 512;
 
 /// 小图用浮点：深色里 8 位会看出一圈圈的色阶。
 const FINE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -872,17 +1053,16 @@ fn piece(pane: &Pane, look: Look, window: [f32; 4]) -> Option<Piece> {
         pane.clip[2].min(window[2]),
         pane.clip[3].min(window[3]),
     ];
-    let onto = grown(pane.place, made.reach * unit + 2.0, clip)?;
+    let onto = grown(pane.place, made.reach.min(AROUND) * unit + 2.0, clip)?;
     let body = grown(pane.place, 1.0, clip).unwrap_or([onto[0], onto[1], onto[0], onto[1]]);
     // 磨砂还要更外面的
     let more = if made.frost > 0.0 { AROUND } else { 4.0 };
     let room = grown(pane.place, more * unit + 4.0, window)?;
-    // 离边远的中间一块换简单的画法；镜片和半透明的没有这一块，小的不值得分开
-    let edge = (made.u.bend[0].max(12.0) * unit).ceil() + 1.0;
-    let plain = made.frost > 0.0 && made.u.shade[3] >= 1.0;
-    let middle = plain
-        .then(|| grown(pane.place, -edge, clip))
-        .flatten()
+    // 离边远的中间一块换简单的画法；半透明的没有这一块，小的不值得分开
+    let middle = made
+        .calm
+        .filter(|_| made.u.shade[3] >= 1.0)
+        .and_then(|calm| grown(pane.place, -calm.ceil() - 1.0, clip))
         .filter(|m| area(*m) * 3 > area(body));
     Some(Piece {
         made,
@@ -917,7 +1097,8 @@ fn gauge(card: &Card, size: (u32, u32), scale: f32, bends: bool, enough: Duratio
     let pane = |kind: u32, [x, y, w, h]: [f32; 4]| Pane {
         kind: (kind << 19) as f32,
         place: [x, y, w, h],
-        radius: [16.0 * scale; 4],
+        radius: 16.0 * scale,
+        more: [0.0; 3],
         scale,
         opacity: 1.0,
         clip: [0.0, 0.0, size.0 as f32, size.1 as f32],
@@ -1089,11 +1270,12 @@ mod tests {
     fn a_kind_of_glass_survives_the_trip_through_a_blur_radius() {
         // 和 `parts.slint` 的 `Glass` 里拼的一样
         let v = (2 << 19 | 1 << 18 | 63 << 12 | 32 << 6) as f32;
-        let t = told(v);
+        let t = told(v, [3.5, 80.0, 1.0]);
         assert_eq!(t.kind, Kind::Sheet);
         assert!(t.over);
         assert_eq!(t.lit, 1.0);
         assert_eq!(t.spot, [32.0 / 63.0, 0.0]);
+        assert_eq!((t.glow, t.own), ([3.5, 80.0], 1.0));
     }
 
     const SIZE: (u32, u32) = (480, 320);
@@ -1152,7 +1334,8 @@ mod tests {
         Pane {
             kind: (kind << 19) as f32,
             place,
-            radius: [16.0; 4],
+            radius: 16.0,
+            more: [0.0; 3],
             scale: 1.0,
             opacity: 1.0,
             clip: [0.0, 0.0, SIZE.0 as f32, SIZE.1 as f32],
@@ -1222,14 +1405,16 @@ mod tests {
             of(&[bar(8.0), bar(136.0), foot, bar(264.0)]),
             (vec![3, 1], 0)
         );
-        // 一横一竖，合起来是整个窗口；磨砂不一样的
+        // 一横一竖，合起来是整个窗口
         let long = at(0, [8.0, 6.0, 1580.0, 32.0]);
         let tall = at(0, [8.0, 46.0, 200.0, 940.0]);
         assert_eq!(of(&[long, tall]), (vec![1], 1));
-        assert_eq!(
-            of(&[foot, at(2, [600.0, 300.0, 200.0, 300.0])]),
-            (vec![1], 1)
-        );
+        // 离得远的面板磨砂和按钮一样，一轮画完；菜单里只磨字的磨得浅，另画
+        let sheet = at(2, [600.0, 300.0, 200.0, 300.0]);
+        assert_eq!(of(&[foot, sheet]), (vec![1, 1], 0));
+        let mut veil = at(6, [600.0, 300.0, 200.0, 300.0]);
+        veil.more[2] = 3.0;
+        assert_eq!(of(&[foot, veil]), (vec![1], 1));
     }
 
     /// 软件显卡上折射和只磨砂各要多久：cargo test how_long -- --ignored --nocapture
