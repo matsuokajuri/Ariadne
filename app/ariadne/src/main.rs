@@ -488,6 +488,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut pointer = (f64::MIN, f64::MIN);
     let weak = ui.as_weak();
     let mut fresh = true;
+    let mut was_big = false;
     ui.window().on_winit_window_event(move |w, e| {
         if std::mem::take(&mut fresh) {
             w.with_winit_window(|w| {
@@ -498,9 +499,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         match e {
             WindowEvent::DroppedFile(p) => hook.borrow_mut().dropped(p),
             WindowEvent::Resized(s) => {
-                let (big, away) = (w.is_maximized(), w.is_minimized());
-                if let Some(ui) = weak.upgrade().filter(|_| !away) {
-                    ui.set_fills_screen(big);
+                // 要问系统的窗口：界面库自己记的那份，要等这里走完才更新，还是上一次的。
+                let (big, away) = w
+                    .with_winit_window(|w| (w.is_maximized(), w.is_minimized() == Some(true)))
+                    .unwrap_or_default();
+                if !away {
+                    if let Some(ui) = weak.upgrade() {
+                        ui.set_fills_screen(big);
+                    }
+                    if std::mem::replace(&mut was_big, big) && !big {
+                        w.with_winit_window(frame::fit_screen);
+                    }
                 }
                 if let Ok(mut a) = hook.try_borrow_mut() {
                     let unit = w.scale_factor().max(0.1);

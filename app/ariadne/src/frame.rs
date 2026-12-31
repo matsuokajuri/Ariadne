@@ -159,19 +159,28 @@ pub fn wear(w: &slint::Window, light: Option<bool>) -> bool {
     light.unwrap_or(now.flatten() == Some(Theme::Light))
 }
 
-/// 上次记下的大小在这块屏幕上放不下，就缩到放得下。
+/// 上次记下的大小在这块屏幕上放不下，或者把屏幕占满了，就缩小一点。
 pub fn fit_screen(w: &Window) {
-    let Some(m) = w.current_monitor().filter(|_| !w.is_maximized()) else {
+    use slint::winit_030::winit::dpi::PhysicalSize;
+    if w.is_maximized() || w.fullscreen().is_some() {
         return;
-    };
-    let (most, now) = (m.size(), w.inner_size());
-    if now.width > most.width || now.height > most.height {
-        let side = |now: u32, most: u32| now.min(most * 9 / 10);
-        let _ = w.request_inner_size(slint::winit_030::winit::dpi::PhysicalSize::new(
-            side(now.width, most.width),
-            side(now.height, most.height),
-        ));
     }
+    let Some(m) = w.current_monitor() else { return };
+    let size = |s: PhysicalSize<u32>| (s.width, s.height);
+    if let Some((x, y)) = shrunk(size(w.inner_size()), size(m.size())) {
+        let _ = w.request_inner_size(PhysicalSize::new(x, y));
+    }
+}
+
+/// 平时的窗口该缩到多大；不用缩就是 `None`。
+///
+/// 以前的版本会把最大化时的大小当成平时的记下来，还原之后还是占着整个屏幕（任务栏除外），
+/// 看上去就像没有还原。
+fn shrunk(now: (u32, u32), most: (u32, u32)) -> Option<(u32, u32)> {
+    let side = |now: u32, most: u32| now.min(most * 9 / 10);
+    let over = now.0 > most.0 || now.1 > most.1;
+    let covers = now.0 >= most.0 && now.1 >= side(u32::MAX, most.1);
+    (over || covers).then(|| (side(now.0, most.0), side(now.1, most.1)))
 }
 
 /// 放着的时候要电脑别做什么。
@@ -470,4 +479,28 @@ fn set_full(on: bool) {
 #[cfg(windows)]
 fn is_full() -> bool {
     FULL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shrunk;
+
+    #[test]
+    fn a_window_as_big_as_the_screen_is_made_smaller() {
+        let screen = (3440, 1440);
+        // 最大化时的大小：有任务栏和没有任务栏。
+        assert_eq!(shrunk((3440, 1368), screen), Some((3096, 1296)));
+        assert_eq!(shrunk((3440, 1440), screen), Some((3096, 1296)));
+        // 换到了小一些的屏幕上。
+        assert_eq!(shrunk((2000, 1000), (1920, 1080)), Some((1728, 972)));
+        assert_eq!(shrunk((800, 1300), (1920, 1080)), Some((800, 972)));
+    }
+
+    #[test]
+    fn ordinary_and_snapped_windows_keep_their_size() {
+        let screen = (3440, 1440);
+        for now in [(1770, 1170), (1720, 1368), (3440, 700), (3000, 1400)] {
+            assert_eq!(shrunk(now, screen), None);
+        }
+    }
 }
