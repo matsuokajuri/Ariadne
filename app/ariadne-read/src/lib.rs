@@ -7,6 +7,7 @@
 extern crate ariadne_lang;
 
 mod accents;
+mod aside;
 pub mod ass;
 pub mod bearings;
 mod blender;

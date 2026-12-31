@@ -4,12 +4,11 @@
 //! 网页里引用的联网图片因此不会加载，但也不会有人知道文件被打开过。
 //! 网页旁边的图片和样式由 [`site`](crate::site) 递过去，网页读不到这台电脑上别的文件。
 
+use std::ffi::OsString;
 use std::io::{BufRead, BufReader, PipeReader, PipeWriter, Write, pipe};
 use std::ops::Range;
 use std::os::windows::io::AsRawHandle;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
@@ -22,12 +21,12 @@ use specular_core::Source;
 use specular_decode::page_text::Area;
 use specular_decode::{DecodeError, Result, Session};
 use specular_textdoc::tex::Tex;
-use windows::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
 
 use crate::accents;
+use crate::aside;
 use crate::coding;
 use crate::remarks;
-use crate::scratch::{NO_WINDOW, Scratch, closing};
+use crate::scratch::{Scratch, closing};
 use crate::site::{self, Kind, Lost, PART, Site};
 
 /// 整个过程最多等多久。
@@ -309,53 +308,50 @@ impl Browser {
         let mut dir = Scratch::new()?;
         let (theirs_in, to) = pipe()?;
         let (from, theirs_out) = pipe()?;
-        hand_down(&theirs_in)?;
-        hand_down(&theirs_out)?;
-        let mut data = std::ffi::OsString::from("--user-data-dir=");
+        let mut data = OsString::from("--user-data-dir=");
         data.push(&dir.dir);
-        let child = Command::new(exe)
-            .args([
-                "--headless=new",
-                "--remote-debugging-pipe",
-                &format!(
-                    "--remote-debugging-io-pipes={},{}",
-                    theirs_in.as_raw_handle() as usize,
-                    theirs_out.as_raw_handle() as usize
-                ),
-                // 断网：所有名字都查不到，直接写地址的也走一个不存在的代理。
-                "--host-resolver-rules=MAP * ~NOTFOUND",
-                "--proxy-server=127.0.0.1:9",
-                "--proxy-bypass-list=<-loopback>",
-                "--disable-background-networking",
-                "--disable-component-update",
-                "--disable-sync",
-                "--disable-extensions",
-                // Edge 自带的扩展（朗读、付款之类）用不上，不装能早好几十毫秒。
-                "--disable-component-extensions-with-background-pages",
-                // 分框里的网页留在同一个进程里，它要的东西才问得到这边来。
-                "--disable-features=msSmartScreenProtection,Translate,msEdgeUpdateLaunchServicesPreferredVersion,IsolateSandboxedIframes",
-                // 视频通话那一套直接发数据包，不经过上面的代理。
-                "--webrtc-ip-handling-policy=disable_non_proxied_udp",
-                // 几页同时排，看不见的那几页平常排在别的程序后头：电脑一忙，它们就再也轮不到了。
-                "--disable-renderer-backgrounding",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--no-pings",
-                "--hide-scrollbars",
-            ])
-            .args(more)
-            // 网页没写语言时用哪国的字形。
-            .arg(format!("--lang={}", crate::home::home().tag))
-            .arg(data)
-            .arg("about:blank")
-            // 它自己的临时文件也放进来，一起删。
-            .env("TEMP", dir.dir.join("temp"))
-            .env("TMP", dir.dir.join("temp"))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(NO_WINDOW)
-            .spawn()?;
+        let pipes = format!(
+            "--remote-debugging-io-pipes={},{}",
+            theirs_in.as_raw_handle() as usize,
+            theirs_out.as_raw_handle() as usize
+        );
+        let mut args: Vec<OsString> = [
+            "--headless=new",
+            "--remote-debugging-pipe",
+            &pipes,
+            // 断网：所有名字都查不到，直接写地址的也走一个不存在的代理。
+            "--host-resolver-rules=MAP * ~NOTFOUND",
+            "--proxy-server=127.0.0.1:9",
+            "--proxy-bypass-list=<-loopback>",
+            "--disable-background-networking",
+            "--disable-component-update",
+            "--disable-sync",
+            "--disable-extensions",
+            // Edge 自带的扩展（朗读、付款之类）用不上，不装能早好几十毫秒。
+            "--disable-component-extensions-with-background-pages",
+            // 分框里的网页留在同一个进程里，它要的东西才问得到这边来。
+            "--disable-features=msSmartScreenProtection,Translate,msEdgeUpdateLaunchServicesPreferredVersion,IsolateSandboxedIframes",
+            // 视频通话那一套直接发数据包，不经过上面的代理。
+            "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+            // 几页同时排，看不见的那几页平常排在别的程序后头：电脑一忙，它们就再也轮不到了。
+            "--disable-renderer-backgrounding",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--no-pings",
+            "--hide-scrollbars",
+        ]
+        .iter()
+        .chain(more)
+        .map(OsString::from)
+        .collect();
+        // 网页没写语言时用哪国的字形。
+        args.push(format!("--lang={}", crate::home::home().tag).into());
+        args.push(data);
+        args.push("about:blank".into());
+        // 它自己的临时文件也放进来，一起删。
+        let temp = dir.dir.join("temp");
+        let env = [("TEMP", temp.as_os_str()), ("TMP", temp.as_os_str())];
+        let child = aside::start(exe, &args, &env, &[&theirs_in, &theirs_out])?;
         drop((theirs_in, theirs_out));
         dir.lodge(child, None);
         let (door, told) = channel();
@@ -607,20 +603,6 @@ impl Drop for Browser {
         self.page = None;
         let _ = self.send("Browser.close", json!({}));
     }
-}
-
-/// 让这个管道传给接下来启动的浏览器。
-#[allow(unsafe_code)]
-fn hand_down(pipe: &impl AsRawHandle) -> std::io::Result<()> {
-    // SAFETY: 句柄来自活着的 `pipe`，只改它“能否继承”的标志。
-    unsafe {
-        SetHandleInformation(
-            HANDLE(pipe.as_raw_handle()),
-            HANDLE_FLAG_INHERIT.0,
-            HANDLE_FLAG_INHERIT,
-        )
-    }
-    .map_err(std::io::Error::other)
 }
 
 fn listen(from: PipeReader, tx: Sender<Value>) {
@@ -1203,6 +1185,43 @@ mod tests {
         let page = open(&source).unwrap().unwrap();
         let text = page.page_text(&CancelToken::new()).unwrap().unwrap();
         text.chars.iter().collect()
+    }
+
+    /// 资源管理器里标题含 `title` 的标签页窗口有几个。
+    #[allow(unsafe_code)]
+    fn left_in_explorer(title: &str) -> usize {
+        use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, InternalGetWindowText};
+        use windows::core::w;
+        let class = w!("Windows.Internal.Shell.TabProxyWindow");
+        let (mut last, mut n) = (None, 0);
+        // SAFETY: 类名是以 0 结尾的常量；只是接着上一个往下找，上一个没了就停。
+        while let Ok(h) = unsafe { FindWindowExW(None, last, class, None) } {
+            let mut text = [0_u16; 256];
+            // SAFETY: 只往 `text` 里写，不给那个窗口发消息。
+            let len = unsafe { InternalGetWindowText(h, &mut text) };
+            let text = String::from_utf16_lossy(&text[..len.max(0) as usize]);
+            n += usize::from(text.contains(title));
+            last = Some(h);
+        }
+        n
+    }
+
+    /// 见 [`aside`]：留下的窗口要到重新登录才会没，攒多了整台电脑都卡。
+    #[test]
+    fn pages_leave_no_window_in_explorer() {
+        let Some(exe) = find() else { return };
+        let title = format!("ariadne-page-{}", std::process::id());
+        let mut b = Browser::start(&exe).unwrap();
+        b.blank().unwrap();
+        let url = format!("data:text/html,<title>{title}</title>");
+        b.ask("Page.navigate", json!({ "url": url })).unwrap();
+        b.event("Page.loadEventFired").unwrap();
+        let shown = json!({ "expression": "document.title" });
+        let shown = b.ask("Runtime.evaluate", shown).unwrap();
+        assert_eq!(shown["result"]["value"], json!(title));
+        // 资源管理器要一两秒才建好它。
+        std::thread::sleep(Duration::from_secs(4));
+        assert_eq!(left_in_explorer(&title), 0);
     }
 
     /// 一句话装不下的网页，分几段交过去。

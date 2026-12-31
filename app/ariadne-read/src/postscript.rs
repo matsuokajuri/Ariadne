@@ -13,7 +13,7 @@ use specular_core::{CancelToken, Source};
 use specular_decode::{DecodeRequest, Format, Session};
 
 use crate::remarks;
-use crate::scratch::{NO_WINDOW, Scratch, closing};
+use crate::scratch::{Guest, NO_WINDOW, Scratch, closing};
 
 /// Ghostscript 的程序，和 Ariadne 放在一起。
 const EXE: &str = "gswin64c.exe";
@@ -337,10 +337,10 @@ fn draw(exe: &Path, plan: &Plan) -> Result<Drawn, String> {
         .map_err(fail)?;
     // `Command` 还拿着输出文件，不放开就读不了、删不掉。
     drop(c);
-    work.lodge(child, Some(MEMORY));
+    work.lodge(Guest::Child(child), Some(MEMORY));
     let until = Instant::now() + PATIENCE;
     let ended = loop {
-        match work.guest().map(std::process::Child::try_wait) {
+        match work.guest().map(Guest::try_wait) {
             Some(Ok(None)) if closing() => {
                 work.evict();
                 return Err("closing".into());

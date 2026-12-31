@@ -4,7 +4,6 @@ use std::fs::File;
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::PathBuf;
-use std::process::Child;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -16,6 +15,8 @@ use windows::Win32::System::JobObjects::{
     JobObjectExtendedLimitInformation, SetInformationJobObject,
 };
 use windows::core::PCWSTR;
+
+pub use crate::aside::Guest;
 
 /// 启动进程时用：不要黑色的命令行窗口。
 pub const NO_WINDOW: u32 = 0x0800_0000;
@@ -34,7 +35,7 @@ pub struct Scratch {
     pub dir: PathBuf,
     held: Option<File>,
     /// 在里面干活的进程。
-    guest: Option<(Child, Option<OwnedHandle>)>,
+    guest: Option<(Guest, Option<OwnedHandle>)>,
 }
 
 impl Scratch {
@@ -56,12 +57,12 @@ impl Scratch {
     }
 
     /// 让一个进程（和它的帮手们）在这里干活：资料夹没了，它们也得走。
-    pub fn lodge(&mut self, child: Child, memory: Option<usize>) {
-        let job = tie(&child, memory).ok();
-        self.guest = Some((child, job));
+    pub fn lodge(&mut self, guest: Guest, memory: Option<usize>) {
+        let job = tie(&guest, memory).ok();
+        self.guest = Some((guest, job));
     }
 
-    pub fn guest(&mut self) -> Option<&mut Child> {
+    pub fn guest(&mut self) -> Option<&mut Guest> {
         self.guest.as_mut().map(|g| &mut g.0)
     }
 
@@ -164,7 +165,7 @@ pub fn sweep() {
 /// 把进程和它的帮手们拴在一起：句柄一关（包括 Ariadne 意外退出），它们都结束。
 /// `memory`：每个进程最多用多少字节内存。
 #[allow(unsafe_code)]
-fn tie(child: &Child, memory: Option<usize>) -> std::io::Result<OwnedHandle> {
+fn tie(child: &Guest, memory: Option<usize>) -> std::io::Result<OwnedHandle> {
     // SAFETY: 不带参数地新建一个作业对象。
     let job = unsafe { CreateJobObjectW(None, PCWSTR::null()) }?;
     // SAFETY: 刚建好的句柄，只归这里所有。
