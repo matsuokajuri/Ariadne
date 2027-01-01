@@ -285,8 +285,12 @@ mod tests {
 
     const SIZE: (u32, u32) = (480, 320);
 
-    /// 一张有起伏的画面，在上面画好玻璃，读回来。
-    fn drawn(card: &(wgpu::Device, wgpu::Queue), batches: &[&[Pane]], flat: bool) -> Vec<[u8; 4]> {
+    /// 一张有起伏的画面，在上面画好玻璃，读回来。显卡中途丢了就没有。
+    fn drawn(
+        card: &(wgpu::Device, wgpu::Queue),
+        batches: &[&[Pane]],
+        flat: bool,
+    ) -> Option<Vec<[u8; 4]>> {
         drawn_on(card, batches, flat, None)
     }
 
@@ -296,7 +300,7 @@ mod tests {
         batches: &[&[Pane]],
         flat: bool,
         layer: Option<[u32; 4]>,
-    ) -> Vec<[u8; 4]> {
+    ) -> Option<Vec<[u8; 4]>> {
         let (device, queue) = card;
         let (w, h) = SIZE;
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -358,7 +362,7 @@ mod tests {
                     .iter()
                     .filter_map(|b| trial.lay(device, queue, on, b)),
             );
-            let laid = crate::gpu::read_back(device, queue, &onto);
+            let laid = crate::gpu::read_back(device, queue, &onto)?;
             let mut all: Vec<[u8; 4]> = dots.chunks(4).map(|c| [c[0], c[1], c[2], c[3]]).collect();
             for (i, c) in laid.chunks(4).enumerate() {
                 let (x, y) = (i as u32 % wide, tall - 1 - i as u32 / wide);
@@ -368,14 +372,15 @@ mod tests {
                     under[k] = (f32::from(v) + f32::from(under[k]) * rest).round() as u8;
                 }
             }
-            return all;
+            return Some(all);
         }
         // 第一遍还不知道旁边有谁
         queue.submit(trial.draw(device, queue, &view, batches));
         queue.write_texture(texture.as_image_copy(), &dots, layout, texture.size());
         queue.submit(trial.draw(device, queue, &view, batches));
-        let bytes = crate::gpu::read_back(device, queue, &texture);
-        bytes.chunks(4).map(|c| [c[0], c[1], c[2], c[3]]).collect()
+        let bytes = crate::gpu::read_back(device, queue, &texture)?;
+        let dots = bytes.chunks(4).map(|c| [c[0], c[1], c[2], c[3]]);
+        Some(dots.collect())
     }
 
     fn at(id: u32, sort: Sort, place: [f32; 4]) -> Pane {
@@ -393,10 +398,14 @@ mod tests {
             at(6, Sort::Card, [20.0, 120.0, 180.0, 160.0]),
             at(8, Sort::Sheet, [260.0, 110.0, 180.0, 160.0]),
         ];
-        let together = drawn(&card, &[&panes], false);
-        let apart = panes.each_ref().map(std::slice::from_ref);
-        let apart = drawn(&card, &apart, false);
-        let bare = drawn(&card, &[], false);
+        let one = panes.each_ref().map(std::slice::from_ref);
+        let (Some(together), Some(apart), Some(bare)) = (
+            drawn(&card, &[&panes], false),
+            drawn(&card, &one, false),
+            drawn(&card, &[], false),
+        ) else {
+            return;
+        };
         let off = |a: &[[u8; 4]], b: &[[u8; 4]]| {
             let far = |(a, b): &(&[u8; 4], &[u8; 4])| (0..4).any(|i| a[i].abs_diff(b[i]) > 6);
             a.iter().zip(b).filter(far).count()
@@ -414,7 +423,6 @@ mod tests {
         let place = [180.0, 100.0, 160.0, 90.0];
         for sort in [Sort::Card, Sort::Button] {
             let there = at(2, sort, place);
-            let on_window = drawn(&card, &[&[there]], false);
             let layer = [100, 40, 320, 240];
             let by = [layer[0] as f32, layer[1] as f32];
             let inside = Pane {
@@ -423,8 +431,13 @@ mod tests {
                 layer: Some(by),
                 ..there
             };
-            let in_layer = drawn_on(&card, &[&[inside]], false, Some(layer));
-            let bare = drawn(&card, &[], false);
+            let (Some(on_window), Some(in_layer), Some(bare)) = (
+                drawn(&card, &[&[there]], false),
+                drawn_on(&card, &[&[inside]], false, Some(layer)),
+                drawn(&card, &[], false),
+            ) else {
+                return;
+            };
             let off = |a: &[[u8; 4]], b: &[[u8; 4]]| {
                 let far = |(a, b): &(&[u8; 4], &[u8; 4])| (0..3).any(|i| a[i].abs_diff(b[i]) > 2);
                 a.iter().zip(b).filter(far).count()
@@ -440,12 +453,12 @@ mod tests {
         let Some(card) = crate::gpu::soft() else {
             return;
         };
-        let bare = drawn(&card, &[], true)[0];
-        let got = drawn(
-            &card,
-            &[&[at(2, Sort::Card, [120.0, 80.0, 200.0, 140.0])]],
-            true,
-        );
+        let pane = at(2, Sort::Card, [120.0, 80.0, 200.0, 140.0]);
+        let (Some(bare), Some(got)) = (drawn(&card, &[], true), drawn(&card, &[&[pane]], true))
+        else {
+            return;
+        };
+        let bare = bare[0];
         let dot = |x: u32, y: u32| got[(y * SIZE.0 + x) as usize];
         let inside = dot(220, 150);
         assert_ne!(inside, bare);

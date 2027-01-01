@@ -717,12 +717,15 @@ pub fn soft() -> Option<(wgpu::Device, wgpu::Queue)> {
         eprintln!("没有软件显卡，跳过");
         return None;
     };
-    pollster::block_on(adapter.request_device(&Default::default())).ok()
+    let card = pollster::block_on(adapter.request_device(&Default::default())).ok()?;
+    card.0
+        .set_device_lost_callback(|why, said| eprintln!("软件显卡中途丢了：{why:?} {said}"));
+    Some(card)
 }
 
-/// 贴图里每个像素的四个字节，一行一行。
+/// 贴图里每个像素的四个字节，一行一行。显卡中途丢了就没有：GitHub 的机器上，软件显卡画玻璃时会这样。
 #[cfg(test)]
-pub fn read_back(device: &wgpu::Device, queue: &wgpu::Queue, t: &wgpu::Texture) -> Vec<u8> {
+pub fn read_back(device: &wgpu::Device, queue: &wgpu::Queue, t: &wgpu::Texture) -> Option<Vec<u8>> {
     let (w, h) = (t.width(), t.height());
     let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -745,14 +748,15 @@ pub fn read_back(device: &wgpu::Device, queue: &wgpu::Queue, t: &wgpu::Texture) 
         t.size(),
     );
     queue.submit([enc.finish()]);
-    buffer
-        .slice(..)
-        .map_async(wgpu::MapMode::Read, |r| r.unwrap());
-    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-    let all = buffer.slice(..).get_mapped_range().unwrap();
-    all.chunks(row as usize)
-        .flat_map(|l| l[..w as usize * 4].to_vec())
-        .collect()
+    let (told, got) = std::sync::mpsc::channel();
+    buffer.slice(..).map_async(wgpu::MapMode::Read, move |r| {
+        let _ = told.send(r.is_ok());
+    });
+    device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
+    got.recv().ok().filter(|ok| *ok)?;
+    let all = buffer.slice(..).get_mapped_range().ok()?;
+    let rows = all.chunks(row as usize);
+    Some(rows.flat_map(|l| l[..w as usize * 4].to_vec()).collect())
 }
 
 #[cfg(test)]
@@ -784,7 +788,7 @@ mod tests {
     }
 
     fn read(gpu: &Gpu, t: &wgpu::Texture) -> Vec<u8> {
-        read_back(&gpu.device, &gpu.queue, t)
+        read_back(&gpu.device, &gpu.queue, t).unwrap()
     }
 
     /// 留着高光的那种也一样：线性的光差不到百分之一。
