@@ -195,6 +195,8 @@ Click the gear button at the top right to open the settings. Most changes take e
 
 Settings, history and crash records are stored in `%LOCALAPPDATA%\Ariadne`. The default settings can be restored with one click.
 
+Apart from checking for updates, Ariadne does not access the network. It checks at most once a day, only asks GitHub for the latest version number and sends no files or usage information. This can be turned off on the “About” tab.
+
 ### Language
 
 The interface is available in 20 languages: 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা and العربية.

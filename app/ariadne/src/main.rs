@@ -63,6 +63,7 @@ mod text;
 mod tone;
 mod touch;
 mod tracks;
+mod update;
 mod upscale;
 mod view;
 mod voices;
@@ -735,6 +736,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         script::start(&ui, &app, &std::fs::read_to_string(file)?);
     }
     app.borrow_mut().begin(given);
+    app.borrow().await_update();
     #[cfg(not(feature = "script"))]
     {
         // 等第一个文件打开了再量显卡，不和它抢。

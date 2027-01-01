@@ -6629,6 +6629,70 @@ msgid "项目主页"
 msgstr "Trang dự án"
 
 #: ariadne/src/settings.rs
+msgid "检查更新"
+msgstr "Kiểm tra bản cập nhật"
+
+#: ariadne/src/settings.rs
+msgid "自动检查更新"
+msgstr "Tự động kiểm tra bản cập nhật"
+
+#: ariadne/src/settings.rs
+msgid "每天最多一次，仅向 GitHub 查询最新版本号，不会自动下载或安装"
+msgstr "Tối đa một lần mỗi ngày. Chỉ hỏi GitHub số phiên bản mới nhất; không tự động tải xuống hay cài đặt gì"
+
+#: ariadne/src/settings.rs
+msgid "立即检查"
+msgstr "Kiểm tra ngay"
+
+#: ariadne/src/app/options.rs
+msgid "正在检查…"
+msgstr "Đang kiểm tra…"
+
+#: ariadne/src/app/options.rs
+msgid "已是最新版本"
+msgstr "Ariadne đã là phiên bản mới nhất"
+
+#: ariadne/src/app/options.rs
+msgid "发现新版本 {version}"
+msgstr "Đã có phiên bản {version}"
+
+#: ariadne/src/app/options.rs
+msgid "无法检查更新，请检查网络连接"
+msgstr "Không thể kiểm tra bản cập nhật. Hãy kiểm tra kết nối mạng"
+
+#: ariadne/src/app/options.rs
+msgid "查看"
+msgstr "Xem"
+
+#: ariadne/src/settings.rs
+msgid "反馈"
+msgstr "Phản hồi"
+
+#: ariadne/src/settings.rs
+msgid "反馈问题"
+msgstr "Báo cáo sự cố"
+
+#: ariadne/src/settings.rs
+msgid "在浏览器中打开 GitHub 的反馈页面，自动填写版本和系统版本，不附带任何文件"
+msgstr "Mở trang báo cáo trên GitHub trong trình duyệt, điền sẵn phiên bản Ariadne và Windows. Không đính kèm tệp nào"
+
+#: ariadne/src/settings.rs
+msgid "崩溃记录"
+msgstr "Bản ghi sự cố"
+
+#: ariadne/src/app/options.rs
+msgid "数量：{n}。仅保存在本机，不会自动发送"
+msgstr "Số lượng: {n}. Chỉ lưu trên máy tính này, không bao giờ tự động gửi đi"
+
+#: ariadne/src/app/options.rs
+msgid "暂无崩溃记录"
+msgstr "Không có bản ghi sự cố"
+
+#: ariadne/src/crash.rs
+msgid "如需反馈，请打开“设置 → 关于 → 反馈问题”。"
+msgstr "Để báo cáo, hãy mở “Cài đặt → Giới thiệu → Báo cáo sự cố”."
+
+#: ariadne/src/settings.rs
 msgid "源代码、文档和问题反馈。以 GPL-3.0 许可证发布"
 msgstr "Mã nguồn, tài liệu và báo cáo sự cố. Phát hành theo giấy phép GPL-3.0"
 

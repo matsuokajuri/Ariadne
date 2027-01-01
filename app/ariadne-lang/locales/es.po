@@ -6629,6 +6629,70 @@ msgid "项目主页"
 msgstr "Página del proyecto"
 
 #: ariadne/src/settings.rs
+msgid "检查更新"
+msgstr "Buscar actualizaciones"
+
+#: ariadne/src/settings.rs
+msgid "自动检查更新"
+msgstr "Buscar actualizaciones automáticamente"
+
+#: ariadne/src/settings.rs
+msgid "每天最多一次，仅向 GitHub 查询最新版本号，不会自动下载或安装"
+msgstr "Una vez al día como máximo. Solo consulta en GitHub el número de la última versión; no descarga ni instala nada automáticamente"
+
+#: ariadne/src/settings.rs
+msgid "立即检查"
+msgstr "Comprobar ahora"
+
+#: ariadne/src/app/options.rs
+msgid "正在检查…"
+msgstr "Comprobando…"
+
+#: ariadne/src/app/options.rs
+msgid "已是最新版本"
+msgstr "Ariadne está actualizado"
+
+#: ariadne/src/app/options.rs
+msgid "发现新版本 {version}"
+msgstr "La versión {version} está disponible"
+
+#: ariadne/src/app/options.rs
+msgid "无法检查更新，请检查网络连接"
+msgstr "No se pudieron buscar actualizaciones. Compruebe la conexión de red"
+
+#: ariadne/src/app/options.rs
+msgid "查看"
+msgstr "Ver"
+
+#: ariadne/src/settings.rs
+msgid "反馈"
+msgstr "Comentarios"
+
+#: ariadne/src/settings.rs
+msgid "反馈问题"
+msgstr "Informar de un problema"
+
+#: ariadne/src/settings.rs
+msgid "在浏览器中打开 GitHub 的反馈页面，自动填写版本和系统版本，不附带任何文件"
+msgstr "Abre en el navegador la página de informes de GitHub con las versiones de Ariadne y de Windows ya escritas. No se adjunta ningún archivo"
+
+#: ariadne/src/settings.rs
+msgid "崩溃记录"
+msgstr "Registros de errores"
+
+#: ariadne/src/app/options.rs
+msgid "数量：{n}。仅保存在本机，不会自动发送"
+msgstr "Cantidad: {n}. Se guardan solo en este equipo y nunca se envían automáticamente"
+
+#: ariadne/src/app/options.rs
+msgid "暂无崩溃记录"
+msgstr "No hay registros de errores"
+
+#: ariadne/src/crash.rs
+msgid "如需反馈，请打开“设置 → 关于 → 反馈问题”。"
+msgstr "Para informar del problema, abra “Configuración → Acerca de → Informar de un problema”."
+
+#: ariadne/src/settings.rs
 msgid "源代码、文档和问题反馈。以 GPL-3.0 许可证发布"
 msgstr "Código fuente, documentación e informes de problemas. Publicado bajo la licencia GPL-3.0"
 

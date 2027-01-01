@@ -195,6 +195,8 @@ Bấm vào nút hình bánh răng ở góc trên bên phải để mở phần c
 
 Cài đặt, lịch sử và bản ghi sự cố được lưu trong `%LOCALAPPDATA%\Ariadne`. Có thể khôi phục cài đặt mặc định bằng một lần bấm.
 
+Ngoài việc kiểm tra bản cập nhật, Ariadne không truy cập mạng. Việc kiểm tra diễn ra tối đa một lần mỗi ngày, chỉ hỏi GitHub số phiên bản mới nhất, không gửi tệp hay thông tin sử dụng. Có thể tắt trên tab “Giới thiệu”.
+
 ### Ngôn ngữ
 
 Giao diện hỗ trợ 20 ngôn ngữ: 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা và العربية.

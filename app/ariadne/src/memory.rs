@@ -66,6 +66,18 @@ pub struct Style {
     pub letters: f32,
 }
 
+/// 检查更新时记下来的（见 `update.rs`）。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Update {
+    /// 上次问到是什么时候，1970 年以来的秒数。
+    pub asked: u64,
+    /// 比那时用的新的一版；没有就是空的。
+    pub newest: String,
+    /// 已经提示过的那一版。
+    pub told: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 struct Saved {
@@ -88,6 +100,8 @@ struct Saved {
     /// 在哪块显卡上，用得起哪种玻璃，见 `glass.rs`。
     #[serde(skip_serializing_if = "Option::is_none")]
     glass: Option<(String, u8)>,
+    /// 检查更新。
+    update: Update,
     files: HashMap<String, Left>,
 }
 
@@ -103,6 +117,7 @@ impl Default for Saved {
             window: None,
             spot: None,
             glass: None,
+            update: Update::default(),
             files: HashMap::new(),
         }
     }
@@ -118,6 +133,7 @@ struct Fresh {
     window: Option<(f32, f32, bool)>,
     spot: Option<[i32; 4]>,
     glass: Option<(String, u8)>,
+    update: Option<Update>,
     rails: HashMap<String, bool>,
     /// `None` 是回到没改过的样子。
     styles: HashMap<String, Option<Style>>,
@@ -149,6 +165,9 @@ impl Fresh {
         if self.glass.is_some() {
             all.glass.clone_from(&self.glass);
         }
+        if let Some(u) = &self.update {
+            all.update.clone_from(u);
+        }
         all.rails.extend(self.rails.clone());
         each(&mut all.styles, &self.styles);
         each(&mut all.files, &self.files);
@@ -168,6 +187,7 @@ impl Fresh {
         self.window = self.window.or(old.window);
         self.spot = self.spot.or(old.spot);
         self.glass = self.glass.take().or(old.glass);
+        self.update = self.update.take().or(old.update);
         under(&mut self.rails, old.rails);
         under(&mut self.styles, old.styles);
         under(&mut self.files, old.files);
@@ -213,10 +233,13 @@ impl Memory {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// 存在本机的应用数据文件夹里；自动检查时存在当前文件夹，不碰用户的。
+    /// 存在本机的应用数据文件夹里，免安装版存在程序旁边；自动检查时存在当前文件夹，不碰用户的。
     pub fn place() -> Option<PathBuf> {
         if cfg!(feature = "script") {
             return Some("state.json".into());
+        }
+        if let Some(p) = std::env::current_exe().ok().and_then(|e| beside(&e)) {
+            return Some(p);
         }
         let dir = |name| std::env::var_os(name).filter(|v| !v.is_empty());
         let base = dir("LOCALAPPDATA")
@@ -328,6 +351,23 @@ impl Memory {
         self.fresh().glass = Some(to);
     }
 
+    pub fn update(&self) -> &Update {
+        &self.saved.update
+    }
+
+    /// 别的窗口可能刚问过，从磁盘上再读一次。
+    pub fn reread_update(&mut self) -> &Update {
+        if let Some(s) = self.book.file.as_deref().and_then(|f| read(f).ok()) {
+            self.saved.update = s.update;
+        }
+        &self.saved.update
+    }
+
+    pub fn set_update(&mut self, to: Update) {
+        self.saved.update.clone_from(&to);
+        self.fresh().update = Some(to);
+    }
+
     /// 记着多少个文件。
     pub fn count(&self) -> usize {
         self.saved.files.len()
@@ -405,6 +445,12 @@ impl Book {
         }
         fresh().put_back(mine);
     }
+}
+
+/// 免安装版：程序旁边有 `ariadne-data` 文件夹，就什么都存在那里，带着走。
+fn beside(exe: &Path) -> Option<PathBuf> {
+    let dir = exe.with_file_name("ariadne-data");
+    dir.is_dir().then(|| dir.join("state.json"))
 }
 
 /// 改名叫 Ariadne 之前，记录存在 `specular-player` 里；头一次用新名字时搬过来接着用。
@@ -510,6 +556,15 @@ mod tests {
         a.set_glass(("卡 2560x1440".into(), 2));
         a.put("done", Left::default());
         a.save();
+        let found = Update {
+            asked: 5,
+            newest: "9.0.0".into(),
+            ..Update::default()
+        };
+        a.set_update(found.clone());
+        a.save();
+        assert_eq!(b.update(), &Update::default());
+        assert_eq!(b.reread_update(), &found);
         let c = Memory::load(Some(file));
         assert_eq!(c.get("a").position, Some(61.5));
         assert_eq!(c.glass(), Some(("卡 2560x1440", 2)));
@@ -594,6 +649,18 @@ mod tests {
         assert_eq!(Memory::load(Some(settle(&base))).volume(), 0.3);
         assert!(old.join("state.json").exists());
         std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn the_portable_copy_keeps_its_own_things() {
+        let base = std::env::temp_dir().join(format!("ariadne-beside-{}", std::process::id()));
+        let exe = base.join("ariadne.exe");
+        std::fs::create_dir_all(&base).unwrap();
+        assert_eq!(beside(&exe), None);
+        let own = base.join("ariadne-data");
+        std::fs::create_dir(&own).unwrap();
+        assert_eq!(beside(&exe), Some(own.join("state.json")));
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]

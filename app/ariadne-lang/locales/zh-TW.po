@@ -6629,6 +6629,70 @@ msgid "项目主页"
 msgstr "專案首頁"
 
 #: ariadne/src/settings.rs
+msgid "检查更新"
+msgstr "檢查更新"
+
+#: ariadne/src/settings.rs
+msgid "自动检查更新"
+msgstr "自動檢查更新"
+
+#: ariadne/src/settings.rs
+msgid "每天最多一次，仅向 GitHub 查询最新版本号，不会自动下载或安装"
+msgstr "每天最多一次，僅向 GitHub 查詢最新版本號碼，不會自動下載或安裝"
+
+#: ariadne/src/settings.rs
+msgid "立即检查"
+msgstr "立即檢查"
+
+#: ariadne/src/app/options.rs
+msgid "正在检查…"
+msgstr "正在檢查…"
+
+#: ariadne/src/app/options.rs
+msgid "已是最新版本"
+msgstr "已是最新版本"
+
+#: ariadne/src/app/options.rs
+msgid "发现新版本 {version}"
+msgstr "發現新版本 {version}"
+
+#: ariadne/src/app/options.rs
+msgid "无法检查更新，请检查网络连接"
+msgstr "無法檢查更新，請檢查網路連線"
+
+#: ariadne/src/app/options.rs
+msgid "查看"
+msgstr "檢視"
+
+#: ariadne/src/settings.rs
+msgid "反馈"
+msgstr "意見反應"
+
+#: ariadne/src/settings.rs
+msgid "反馈问题"
+msgstr "回報問題"
+
+#: ariadne/src/settings.rs
+msgid "在浏览器中打开 GitHub 的反馈页面，自动填写版本和系统版本，不附带任何文件"
+msgstr "在瀏覽器中開啟 GitHub 的回報頁面，自動填入版本和系統版本，不附帶任何檔案"
+
+#: ariadne/src/settings.rs
+msgid "崩溃记录"
+msgstr "當機記錄"
+
+#: ariadne/src/app/options.rs
+msgid "数量：{n}。仅保存在本机，不会自动发送"
+msgstr "數量：{n}。僅儲存在本機，不會自動傳送"
+
+#: ariadne/src/app/options.rs
+msgid "暂无崩溃记录"
+msgstr "沒有當機記錄"
+
+#: ariadne/src/crash.rs
+msgid "如需反馈，请打开“设置 → 关于 → 反馈问题”。"
+msgstr "如需回報，請開啟「設定 → 關於 → 回報問題」。"
+
+#: ariadne/src/settings.rs
 msgid "源代码、文档和问题反馈。以 GPL-3.0 许可证发布"
 msgstr "原始碼、文件和問題回報。依 GPL-3.0 授權條款發佈"
 

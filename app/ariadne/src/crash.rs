@@ -27,8 +27,27 @@ pub fn viewing(path: &Path) {
     }
 }
 
-fn folder() -> Option<PathBuf> {
+pub fn folder() -> Option<PathBuf> {
     Some(crate::settings::folder()?.join("crashes"))
+}
+
+/// 留着几份记录。
+pub fn count() -> usize {
+    folder().and_then(|d| kept(&d).ok()).map_or(0, |k| k.len())
+}
+
+/// 留着的记录，早的在前面。
+fn kept(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let mut all: Vec<PathBuf> = std::fs::read_dir(dir)?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            let name = p.file_name().unwrap_or_default().to_string_lossy();
+            name.starts_with("crash-") && name.ends_with(".txt")
+        })
+        .collect();
+    all.sort();
+    Ok(all)
 }
 
 /// 跑整个程序。没启动成、中途出错都要让用户知道。
@@ -56,7 +75,8 @@ fn closed() -> String {
         Some(p) => {
             let place = p.display().to_string();
             let saved = tf!("崩溃记录已保存在本机：\n{place}", place = place);
-            format!("{sorry}\n\n{saved}")
+            let next = t!("如需反馈，请打开“设置 → 关于 → 反馈问题”。");
+            format!("{sorry}\n\n{saved}\n\n{next}")
         }
         None => sorry.to_owned(),
     }
@@ -142,21 +162,12 @@ fn write(dir: &Path, now: u64, what: &str) -> std::io::Result<PathBuf> {
     let kind = KIND.try_lock().map(|k| k.clone()).unwrap_or_default();
     // 秒数排得出先后，也和系统的语言、时区无关。
     let path = dir.join(format!("crash-{now}.txt"));
-    let system = sysinfo::System::long_os_version().unwrap_or_default();
+    let (own, system) = (crate::update::named(), crate::update::system());
     let text = format!(
-        "Ariadne {}\nsystem: {system}\ntime: {now} (UTC, seconds since 1970)\nformat: {kind}\n\n{what}\n",
-        env!("CARGO_PKG_VERSION"),
+        "Ariadne {own}\nsystem: {system}\ntime: {now} (UTC, seconds since 1970)\nformat: {kind}\n\n{what}\n"
     );
     std::fs::write(&path, text)?;
-    let mut all: Vec<PathBuf> = std::fs::read_dir(dir)?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            let name = p.file_name().unwrap_or_default().to_string_lossy();
-            name.starts_with("crash-") && name.ends_with(".txt")
-        })
-        .collect();
-    all.sort();
+    let all = kept(dir)?;
     for old in &all[..all.len().saturating_sub(KEEP)] {
         let _ = std::fs::remove_file(old);
     }

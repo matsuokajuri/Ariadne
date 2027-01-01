@@ -6,7 +6,7 @@ use ariadne_read::words::{How, LinkTarget, PageLink, safe};
 
 use super::*;
 use crate::words::Due;
-use crate::{Cells, Find, frame};
+use crate::{Cells, Find};
 
 /// 双击以后再点一下是选整段；书上点了字，也等这么久，看是翻页还是要选词。
 const TWICE: Duration = Duration::from_millis(500);
@@ -160,7 +160,7 @@ impl App {
                 let called = r.numbers.called(n);
                 self.layout();
                 self.toast_with(&tf!("第 {page} 页", page = called), t!("返回"));
-                self.offer_back.set(true);
+                self.offer.set(Offer::Back);
             }
             LinkTarget::Web(a) => self.visit_web(a),
         }
@@ -188,9 +188,7 @@ impl App {
             return;
         };
         match links::goes(to, &own) {
-            Goes::Web(a) if self.silent => println!("打开网址：{a}"),
-            Goes::Web(a) if frame::browse(&a) => self.toast(t!("已在浏览器中打开")),
-            Goes::Web(_) => self.toast(t!("无法打开此链接")),
+            Goes::Web(a) => self.to_web(&a),
             Goes::File(p) if p == own => self.toast(t!("未找到链接指向的位置")),
             Goes::File(p) => {
                 let name = p.file_name().unwrap_or(p.as_os_str());
@@ -198,7 +196,7 @@ impl App {
                 self.open(&p);
                 self.trail.push((own, p));
                 self.toast_with(&tf!("已打开“{name}”", name), t!("返回"));
-                self.offer_back.set(true);
+                self.offer.set(Offer::Back);
             }
             Goes::Program(to) => self.toast(&tf!("不支持运行程序：{to}", to)),
             Goes::Missing(to) => self.toast(&tf!("未找到文件：{to}", to)),
@@ -315,7 +313,7 @@ impl App {
                 let Some(g) = &self.grid else { return };
                 let to = g.called(tab, area);
                 self.toast_with(&tf!("已跳转到 {to}", to), t!("返回"));
-                self.offer_back.set(true);
+                self.offer.set(Offer::Back);
             }
         }
     }

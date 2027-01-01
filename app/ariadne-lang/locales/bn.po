@@ -6629,6 +6629,70 @@ msgid "项目主页"
 msgstr "প্রকল্পের পেজ"
 
 #: ariadne/src/settings.rs
+msgid "检查更新"
+msgstr "আপডেট পরীক্ষা করুন"
+
+#: ariadne/src/settings.rs
+msgid "自动检查更新"
+msgstr "স্বয়ংক্রিয়ভাবে আপডেট পরীক্ষা"
+
+#: ariadne/src/settings.rs
+msgid "每天最多一次，仅向 GitHub 查询最新版本号，不会自动下载或安装"
+msgstr "দিনে সর্বাধিক একবার। GitHub থেকে কেবল সর্বশেষ সংস্করণের নম্বর জানা হয়; কিছুই স্বয়ংক্রিয়ভাবে ডাউনলোড বা ইনস্টল হয় না"
+
+#: ariadne/src/settings.rs
+msgid "立即检查"
+msgstr "এখনই পরীক্ষা করুন"
+
+#: ariadne/src/app/options.rs
+msgid "正在检查…"
+msgstr "পরীক্ষা চলছে…"
+
+#: ariadne/src/app/options.rs
+msgid "已是最新版本"
+msgstr "Ariadne হালনাগাদ আছে"
+
+#: ariadne/src/app/options.rs
+msgid "发现新版本 {version}"
+msgstr "সংস্করণ {version} পাওয়া যাচ্ছে"
+
+#: ariadne/src/app/options.rs
+msgid "无法检查更新，请检查网络连接"
+msgstr "আপডেট পরীক্ষা করা যায়নি। নেটওয়ার্ক সংযোগ দেখুন"
+
+#: ariadne/src/app/options.rs
+msgid "查看"
+msgstr "দেখুন"
+
+#: ariadne/src/settings.rs
+msgid "反馈"
+msgstr "মতামত"
+
+#: ariadne/src/settings.rs
+msgid "反馈问题"
+msgstr "সমস্যা জানান"
+
+#: ariadne/src/settings.rs
+msgid "在浏览器中打开 GitHub 的反馈页面，自动填写版本和系统版本，不附带任何文件"
+msgstr "ব্রাউজারে GitHub-এর প্রতিবেদন পেজ খোলে, যেখানে Ariadne ও Windows-এর সংস্করণ আগে থেকেই পূরণ করা থাকে। কোনো ফাইল সংযুক্ত করা হয় না"
+
+#: ariadne/src/settings.rs
+msgid "崩溃记录"
+msgstr "ক্র্যাশের রেকর্ড"
+
+#: ariadne/src/app/options.rs
+msgid "数量：{n}。仅保存在本机，不会自动发送"
+msgstr "সংখ্যা: {n}। কেবল এই কম্পিউটারেই থাকে, কখনও স্বয়ংক্রিয়ভাবে পাঠানো হয় না"
+
+#: ariadne/src/app/options.rs
+msgid "暂无崩溃记录"
+msgstr "কোনো ক্র্যাশের রেকর্ড নেই"
+
+#: ariadne/src/crash.rs
+msgid "如需反馈，请打开“设置 → 关于 → 反馈问题”。"
+msgstr "জানাতে “সেটিংস → পরিচিতি → সমস্যা জানান” খুলুন।"
+
+#: ariadne/src/settings.rs
 msgid "源代码、文档和问题反馈。以 GPL-3.0 许可证发布"
 msgstr "সোর্স কোড, ডকুমেন্টেশন ও সমস্যার প্রতিবেদন। GPL-3.0 লাইসেন্সের অধীনে প্রকাশিত"
 

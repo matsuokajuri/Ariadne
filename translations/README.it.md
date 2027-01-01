@@ -195,6 +195,8 @@ Per aprire le impostazioni, fare clic sul pulsante a forma di ingranaggio in alt
 
 Le impostazioni, la cronologia e i rapporti di arresto anomalo sono salvati in `%LOCALAPPDATA%\Ariadne`. Le impostazioni predefinite possono essere ripristinate con un clic.
 
+A parte la verifica degli aggiornamenti, Ariadne non accede alla rete. La verifica avviene al massimo una volta al giorno, richiede a GitHub solo il numero dell’ultima versione e non invia file né dati di utilizzo. Può essere disattivata nella scheda “Informazioni su”.
+
 ### Lingua
 
 L’interfaccia è disponibile in 20 lingue: 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা e العربية.

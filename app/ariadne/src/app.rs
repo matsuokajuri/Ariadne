@@ -24,6 +24,7 @@ mod probe;
 mod read;
 mod share;
 mod spoken;
+mod updates;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -53,7 +54,7 @@ use crate::input::{self, Act, Wheel};
 use crate::keys;
 use crate::loader::{self, Fail, Job, Loaded, Shade, Song};
 use crate::lyrics::Words;
-use crate::memory::{self, Left, Memory, Style};
+use crate::memory::{self, Left, Memory, Style, Update};
 use crate::notes::{self, Notes};
 use crate::pixels;
 use crate::playing::Playing;
@@ -84,6 +85,18 @@ const SAVE_EVERY: Duration = Duration::from_secs(10);
 
 /// 手指按着动不到这么远算点击（逻辑像素，和界面里一致）。
 const CLICK: f32 = 5.0;
+
+/// 提示后面的按钮按下去做什么。
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Offer {
+    /// 从头再来。
+    #[default]
+    Again,
+    /// 回到跳过来以前的地方。
+    Back,
+    /// 看看新版本。
+    Update,
+}
 
 /// 后台线程交回来的东西，带着编号；编号旧了就扔掉。
 enum Reply {
@@ -122,6 +135,8 @@ enum Reply {
     /// 设置页要列的：声卡、字体。
     Devices(crate::sound::Devices),
     Fonts(Vec<(String, bool)>),
+    /// 有没有新版本；是不是用户自己点了问的。
+    Update(crate::update::Asked, bool),
     /// “打开方式”重新登记过了；没做成就是为什么。
     Enrolled(Option<String>),
     /// 每种格式能用哪些程序编辑。
@@ -282,7 +297,10 @@ pub struct App {
     /// 刚才点了链接。
     followed: Option<Instant>,
     /// 提示里的按钮是“回去”，不是“从头”。
-    offer_back: Cell<bool>,
+    offer: Cell<Offer>,
+    /// 有没有新版本，这一次问到了什么。
+    upkeep: crate::update::Asked,
+    update_timer: Timer,
     /// 从哪个文件里的链接到了哪个文件，后来的在后面。
     trail: Vec<(PathBuf, PathBuf)>,
 
@@ -492,7 +510,9 @@ impl App {
                 more: false,
                 doubled: None,
                 followed: None,
-                offer_back: Cell::new(false),
+                offer: Cell::default(),
+                upkeep: Default::default(),
+                update_timer: Timer::default(),
                 trail: Vec::new(),
                 reader: None,
                 notes: None,
@@ -965,6 +985,7 @@ impl App {
                     self.options.lettered(v);
                     self.show_options();
                 }
+                Reply::Update(found, by_hand) => self.update_asked(found, by_hand),
                 Reply::Enrolled(bad) => self.enrolled(bad),
                 Reply::Editors(v) => self.editors_found(v),
                 Reply::Handed(name, big, r) => self.handed(&name, big, r),
@@ -1267,7 +1288,7 @@ impl App {
     // --- 动作 ---
 
     pub fn toast(&self, text: &str) {
-        self.offer_back.set(false);
+        self.offer.set(Offer::Again);
         self.ui().set_toast(text.into());
         self.ui().set_toast_button(slint::SharedString::default());
         self.hide_toast(reading(text));
@@ -1474,11 +1495,13 @@ impl App {
         }
     }
 
-    /// 提示里的“从头放”“回到开头”“回去”。
+    /// 提示里的“从头放”“回到开头”“回去”“查看”。
     fn restart(&mut self) {
         self.hide_toast(Duration::ZERO);
-        if self.offer_back.get() {
-            return self.go_back();
+        match self.offer.get() {
+            Offer::Again => {}
+            Offer::Back => return self.go_back(),
+            Offer::Update => return self.see_update(),
         }
         if self.reader.is_some() {
             return self.go_edge(true);

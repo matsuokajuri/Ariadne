@@ -195,6 +195,8 @@ Rust로 작성된 Windows용 멀티미디어 플레이어 겸 뷰어로, 파일 
 
 설정, 기록 및 충돌 기록은 `%LOCALAPPDATA%\Ariadne`에 저장됩니다. 클릭 한 번으로 기본 설정을 복원할 수 있습니다.
 
+업데이트 확인을 제외하면 Ariadne는 네트워크에 접근하지 않습니다. 업데이트는 하루에 최대 한 번 확인하며, GitHub에서 최신 버전 번호만 조회하고 파일이나 사용 정보는 보내지 않습니다. “정보” 탭에서 끌 수 있습니다.
+
 ### 언어
 
 인터페이스는 다음 20개 언어를 지원합니다: 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা, العربية.

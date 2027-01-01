@@ -6629,6 +6629,70 @@ msgid "项目主页"
 msgstr "प्रोजेक्ट पेज"
 
 #: ariadne/src/settings.rs
+msgid "检查更新"
+msgstr "अपडेट जाँचें"
+
+#: ariadne/src/settings.rs
+msgid "自动检查更新"
+msgstr "अपडेट अपने आप जाँचें"
+
+#: ariadne/src/settings.rs
+msgid "每天最多一次，仅向 GitHub 查询最新版本号，不会自动下载或安装"
+msgstr "दिन में अधिकतम एक बार। GitHub से केवल नवीनतम संस्करण संख्या पूछी जाती है; कुछ भी अपने आप डाउनलोड या इंस्टॉल नहीं होता"
+
+#: ariadne/src/settings.rs
+msgid "立即检查"
+msgstr "अभी जाँचें"
+
+#: ariadne/src/app/options.rs
+msgid "正在检查…"
+msgstr "जाँच जारी है…"
+
+#: ariadne/src/app/options.rs
+msgid "已是最新版本"
+msgstr "Ariadne अद्यतित है"
+
+#: ariadne/src/app/options.rs
+msgid "发现新版本 {version}"
+msgstr "संस्करण {version} उपलब्ध है"
+
+#: ariadne/src/app/options.rs
+msgid "无法检查更新，请检查网络连接"
+msgstr "अपडेट की जाँच नहीं हो सकी। नेटवर्क कनेक्शन जाँचें"
+
+#: ariadne/src/app/options.rs
+msgid "查看"
+msgstr "देखें"
+
+#: ariadne/src/settings.rs
+msgid "反馈"
+msgstr "प्रतिक्रिया"
+
+#: ariadne/src/settings.rs
+msgid "反馈问题"
+msgstr "समस्या की रिपोर्ट करें"
+
+#: ariadne/src/settings.rs
+msgid "在浏览器中打开 GitHub 的反馈页面，自动填写版本和系统版本，不附带任何文件"
+msgstr "ब्राउज़र में GitHub का रिपोर्ट पेज खोलता है, जिसमें Ariadne और Windows के संस्करण पहले से भरे होते हैं। कोई फ़ाइल संलग्न नहीं की जाती"
+
+#: ariadne/src/settings.rs
+msgid "崩溃记录"
+msgstr "क्रैश रिकॉर्ड"
+
+#: ariadne/src/app/options.rs
+msgid "数量：{n}。仅保存在本机，不会自动发送"
+msgstr "संख्या: {n}। केवल इस कंप्यूटर पर रखे जाते हैं और कभी अपने आप नहीं भेजे जाते"
+
+#: ariadne/src/app/options.rs
+msgid "暂无崩溃记录"
+msgstr "कोई क्रैश रिकॉर्ड नहीं"
+
+#: ariadne/src/crash.rs
+msgid "如需反馈，请打开“设置 → 关于 → 反馈问题”。"
+msgstr "रिपोर्ट करने के लिए “सेटिंग्स → परिचय → समस्या की रिपोर्ट करें” खोलें।"
+
+#: ariadne/src/settings.rs
 msgid "源代码、文档和问题反馈。以 GPL-3.0 许可证发布"
 msgstr "स्रोत कोड, दस्तावेज़ और समस्या रिपोर्ट। GPL-3.0 लाइसेंस के अंतर्गत जारी"
 

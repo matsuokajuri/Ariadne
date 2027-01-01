@@ -59,6 +59,8 @@ pub struct Settings {
     /// 给哪种格式指定了哪个编辑软件；没指定的不在里面（见 `editors.rs`）。
     pub editors: BTreeMap<String, crate::editors::Program>,
     pub remember: bool,
+    /// 自动检查有没有新版本（见 `update.rs`）。
+    pub updates: bool,
 
     // --- 播放 ---
     pub autoplay: bool,
@@ -192,6 +194,7 @@ impl Default for Settings {
             opens: BTreeMap::new(),
             editors: BTreeMap::new(),
             remember: true,
+            updates: true,
 
             autoplay: true,
             resume: 0,
@@ -1599,6 +1602,18 @@ pub const TABS: &[Tab] = &[
                 rows: &[
                     row("version", key!("版本"), Key(""), Said),
                     row(
+                        "update",
+                        key!("检查更新"),
+                        Key(""),
+                        Button(key!("立即检查")),
+                    ),
+                    row(
+                        "updates",
+                        key!("自动检查更新"),
+                        key!("每天最多一次，仅向 GitHub 查询最新版本号，不会自动下载或安装"),
+                        Switch(Own(|s| &mut s.updates)),
+                    ),
+                    row(
                         "home",
                         key!("项目主页"),
                         key!("源代码、文档和问题反馈。以 GPL-3.0 许可证发布"),
@@ -1611,6 +1626,25 @@ pub const TABS: &[Tab] = &[
                             "MuseScore General 0.2，以 MIT 许可证发布。© Frank Wen、Michael Cowgill、S. Christian Collins、Ethan Winer、Michael Schorsch"
                         ),
                         Button(key!("查看许可证")),
+                    ),
+                ],
+            },
+            Group {
+                name: key!("反馈"),
+                rows: &[
+                    row(
+                        "report",
+                        key!("反馈问题"),
+                        key!(
+                            "在浏览器中打开 GitHub 的反馈页面，自动填写版本和系统版本，不附带任何文件"
+                        ),
+                        Button(key!("打开")),
+                    ),
+                    row(
+                        "crashes",
+                        key!("崩溃记录"),
+                        Key(""),
+                        Button(key!("打开文件夹")),
                     ),
                 ],
             },

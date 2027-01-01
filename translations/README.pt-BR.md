@@ -195,6 +195,8 @@ Clique no botão de engrenagem no canto superior direito para abrir as configura
 
 As configurações, o histórico e os registros de falhas são armazenados em `%LOCALAPPDATA%\Ariadne`. As configurações padrão podem ser restauradas com um clique.
 
+Exceto pela verificação de atualizações, o Ariadne não acessa a rede. A verificação ocorre no máximo uma vez por dia, consulta no GitHub apenas o número da versão mais recente e não envia arquivos nem dados de uso. Ela pode ser desativada na guia “Sobre”.
+
 ### Idioma
 
 A interface está disponível em 20 idiomas: 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা e العربية.

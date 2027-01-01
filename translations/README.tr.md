@@ -195,6 +195,8 @@ Ayarları açmak için sağ üstteki dişli düğmesine tıklayın. Değişiklik
 
 Ayarlar, geçmiş ve kilitlenme kayıtları `%LOCALAPPDATA%\Ariadne` klasöründe saklanır. Varsayılan ayarlar tek tıklamayla geri yüklenebilir.
 
+Ariadne, güncellemeleri denetlemek dışında ağa erişmez. Denetim günde en fazla bir kez yapılır; GitHub’dan yalnızca en son sürüm numarası sorulur, dosya veya kullanım bilgisi gönderilmez. “Hakkında” sekmesinden kapatılabilir.
+
 ### Dil
 
 Arabirim 20 dilde kullanılabilir: 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা ve العربية.

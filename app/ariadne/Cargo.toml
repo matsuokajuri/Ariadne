@@ -83,6 +83,10 @@ windows = { version = "0.62", features = [
     "Media",
     "Storage_Streams",
     "Win32_System_WinRT",
+    # 检查更新（src/update.rs）。
+    "Web_Http",
+    "Web_Http_Filters",
+    "Web_Http_Headers",
     "Win32_Foundation",
     # 视频超分走驱动的 D3D11 视频处理器（src/upscale/driver.rs）。
     "Win32_Graphics_Direct3D",

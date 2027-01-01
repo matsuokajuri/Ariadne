@@ -195,6 +195,8 @@ RealVideo 8–10 和 HD（多数 RMVB 使用此类编码）缺少可公开使用
 
 设置、历史记录和崩溃记录保存在 `%LOCALAPPDATA%\Ariadne`，可一键恢复默认设置。
 
+除检查更新外，Ariadne 不访问网络。检查更新每天最多一次，仅向 GitHub 查询最新版本号，不发送文件和使用信息，可在“关于”选项卡中关闭。
+
 ### 语言
 
 界面支持 20 种语言：简体中文、繁體中文、English、日本語、한국어、Deutsch、Español、Français、Italiano、Português (Brasil)、Polski、Русский、Українська、Türkçe、Tiếng Việt、Bahasa Indonesia、ไทย、हिन्दी、বাংলা 和 العربية。

@@ -195,6 +195,8 @@ Cliquez sur le bouton en forme d’engrenage en haut à droite pour ouvrir les p
 
 Les paramètres, l’historique et les rapports d’incident sont stockés dans `%LOCALAPPDATA%\Ariadne`. Les paramètres par défaut peuvent être rétablis en un clic.
 
+En dehors de la recherche de mises à jour, Ariadne n’accède pas au réseau. Cette recherche a lieu une fois par jour au maximum, demande uniquement à GitHub le numéro de la dernière version et n’envoie ni fichiers ni données d’utilisation. Elle peut être désactivée dans l’onglet « À propos ».
+
 ### Langue
 
 L’interface est disponible en 20 langues : 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা et العربية.

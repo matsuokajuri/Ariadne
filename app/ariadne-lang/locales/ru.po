@@ -6629,6 +6629,70 @@ msgid "项目主页"
 msgstr "Страница проекта"
 
 #: ariadne/src/settings.rs
+msgid "检查更新"
+msgstr "Проверить обновления"
+
+#: ariadne/src/settings.rs
+msgid "自动检查更新"
+msgstr "Автоматически проверять обновления"
+
+#: ariadne/src/settings.rs
+msgid "每天最多一次，仅向 GitHub 查询最新版本号，不会自动下载或安装"
+msgstr "Не чаще раза в день. С GitHub запрашивается только номер последней версии; ничего не загружается и не устанавливается автоматически"
+
+#: ariadne/src/settings.rs
+msgid "立即检查"
+msgstr "Проверить"
+
+#: ariadne/src/app/options.rs
+msgid "正在检查…"
+msgstr "Проверка…"
+
+#: ariadne/src/app/options.rs
+msgid "已是最新版本"
+msgstr "Установлена последняя версия"
+
+#: ariadne/src/app/options.rs
+msgid "发现新版本 {version}"
+msgstr "Доступна версия {version}"
+
+#: ariadne/src/app/options.rs
+msgid "无法检查更新，请检查网络连接"
+msgstr "Не удалось проверить обновления. Проверьте подключение к сети"
+
+#: ariadne/src/app/options.rs
+msgid "查看"
+msgstr "Показать"
+
+#: ariadne/src/settings.rs
+msgid "反馈"
+msgstr "Обратная связь"
+
+#: ariadne/src/settings.rs
+msgid "反馈问题"
+msgstr "Сообщить о проблеме"
+
+#: ariadne/src/settings.rs
+msgid "在浏览器中打开 GitHub 的反馈页面，自动填写版本和系统版本，不附带任何文件"
+msgstr "Открывает в браузере страницу сообщений на GitHub с уже указанными версиями Ariadne и Windows. Файлы не прикладываются"
+
+#: ariadne/src/settings.rs
+msgid "崩溃记录"
+msgstr "Отчёты о сбоях"
+
+#: ariadne/src/app/options.rs
+msgid "数量：{n}。仅保存在本机，不会自动发送"
+msgstr "Количество: {n}. Хранятся только на этом компьютере и никогда не отправляются автоматически"
+
+#: ariadne/src/app/options.rs
+msgid "暂无崩溃记录"
+msgstr "Отчётов о сбоях нет"
+
+#: ariadne/src/crash.rs
+msgid "如需反馈，请打开“设置 → 关于 → 反馈问题”。"
+msgstr "Чтобы сообщить о проблеме, откройте «Настройки → О программе → Сообщить о проблеме»."
+
+#: ariadne/src/settings.rs
 msgid "源代码、文档和问题反馈。以 GPL-3.0 许可证发布"
 msgstr "Исходный код, документация и сообщения о проблемах. Распространяется по лицензии GPL-3.0"
 

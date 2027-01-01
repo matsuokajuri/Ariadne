@@ -195,6 +195,8 @@ Haga clic en el botón de engranaje de la esquina superior derecha para abrir la
 
 La configuración, el historial y los registros de errores se guardan en `%LOCALAPPDATA%\Ariadne`. La configuración predeterminada se puede restaurar con un solo clic.
 
+Aparte de buscar actualizaciones, Ariadne no accede a la red. La búsqueda se hace una vez al día como máximo, solo consulta en GitHub el número de la última versión y no envía archivos ni datos de uso. Se puede desactivar en la pestaña “Acerca de”.
+
 ### Idioma
 
 La interfaz está disponible en 20 idiomas: 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা y العربية.

@@ -6629,6 +6629,70 @@ msgid "项目主页"
 msgstr "Halaman proyek"
 
 #: ariadne/src/settings.rs
+msgid "检查更新"
+msgstr "Periksa pembaruan"
+
+#: ariadne/src/settings.rs
+msgid "自动检查更新"
+msgstr "Periksa pembaruan secara otomatis"
+
+#: ariadne/src/settings.rs
+msgid "每天最多一次，仅向 GitHub 查询最新版本号，不会自动下载或安装"
+msgstr "Paling banyak sekali sehari. Hanya menanyakan nomor versi terbaru kepada GitHub; tidak ada yang diunduh atau diinstal secara otomatis"
+
+#: ariadne/src/settings.rs
+msgid "立即检查"
+msgstr "Periksa sekarang"
+
+#: ariadne/src/app/options.rs
+msgid "正在检查…"
+msgstr "Memeriksa…"
+
+#: ariadne/src/app/options.rs
+msgid "已是最新版本"
+msgstr "Ariadne sudah versi terbaru"
+
+#: ariadne/src/app/options.rs
+msgid "发现新版本 {version}"
+msgstr "Versi {version} tersedia"
+
+#: ariadne/src/app/options.rs
+msgid "无法检查更新，请检查网络连接"
+msgstr "Tidak dapat memeriksa pembaruan. Periksa koneksi jaringan"
+
+#: ariadne/src/app/options.rs
+msgid "查看"
+msgstr "Lihat"
+
+#: ariadne/src/settings.rs
+msgid "反馈"
+msgstr "Masukan"
+
+#: ariadne/src/settings.rs
+msgid "反馈问题"
+msgstr "Laporkan masalah"
+
+#: ariadne/src/settings.rs
+msgid "在浏览器中打开 GitHub 的反馈页面，自动填写版本和系统版本，不附带任何文件"
+msgstr "Membuka halaman laporan GitHub di browser dengan versi Ariadne dan Windows yang sudah terisi. Tidak ada file yang dilampirkan"
+
+#: ariadne/src/settings.rs
+msgid "崩溃记录"
+msgstr "Catatan kerusakan"
+
+#: ariadne/src/app/options.rs
+msgid "数量：{n}。仅保存在本机，不会自动发送"
+msgstr "Jumlah: {n}. Hanya disimpan di komputer ini dan tidak pernah dikirim secara otomatis"
+
+#: ariadne/src/app/options.rs
+msgid "暂无崩溃记录"
+msgstr "Tidak ada catatan kerusakan"
+
+#: ariadne/src/crash.rs
+msgid "如需反馈，请打开“设置 → 关于 → 反馈问题”。"
+msgstr "Untuk melaporkannya, buka “Pengaturan → Tentang → Laporkan masalah”."
+
+#: ariadne/src/settings.rs
 msgid "源代码、文档和问题反馈。以 GPL-3.0 许可证发布"
 msgstr "Kode sumber, dokumentasi, dan pelaporan masalah. Dirilis dengan lisensi GPL-3.0"
 

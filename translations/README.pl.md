@@ -195,6 +195,8 @@ Kliknij przycisk koła zębatego w prawym górnym rogu, aby otworzyć ustawienia
 
 Ustawienia, historia i raporty o awariach są przechowywane w folderze `%LOCALAPPDATA%\Ariadne`. Ustawienia domyślne można przywrócić jednym kliknięciem.
 
+Poza sprawdzaniem aktualizacji Ariadne nie korzysta z sieci. Aktualizacje są sprawdzane najwyżej raz dziennie: program pyta GitHuba tylko o numer najnowszej wersji i nie wysyła plików ani danych o użytkowaniu. Można to wyłączyć na karcie „O programie”.
+
 ### Język
 
 Interfejs jest dostępny w 20 językach: 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা i العربية.

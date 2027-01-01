@@ -195,6 +195,8 @@ Klik tombol roda gigi di kanan atas untuk membuka pengaturan. Sebagian besar per
 
 Pengaturan, riwayat, dan catatan kerusakan disimpan di `%LOCALAPPDATA%\Ariadne`. Pengaturan default dapat dipulihkan dengan satu klik.
 
+Selain memeriksa pembaruan, Ariadne tidak mengakses jaringan. Pemeriksaan dilakukan paling banyak sekali sehari, hanya menanyakan nomor versi terbaru kepada GitHub, dan tidak mengirim file atau informasi penggunaan. Fitur ini dapat dimatikan di tab “Tentang”.
+
 ### Bahasa
 
 Antarmuka tersedia dalam 20 bahasa: 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা, dan العربية.

@@ -6629,6 +6629,70 @@ msgid "项目主页"
 msgstr "Proje sayfası"
 
 #: ariadne/src/settings.rs
+msgid "检查更新"
+msgstr "Güncellemeleri denetle"
+
+#: ariadne/src/settings.rs
+msgid "自动检查更新"
+msgstr "Güncellemeleri otomatik denetle"
+
+#: ariadne/src/settings.rs
+msgid "每天最多一次，仅向 GitHub 查询最新版本号，不会自动下载或安装"
+msgstr "Günde en fazla bir kez. GitHub’dan yalnızca en son sürüm numarası sorulur; hiçbir şey otomatik olarak indirilmez veya yüklenmez"
+
+#: ariadne/src/settings.rs
+msgid "立即检查"
+msgstr "Şimdi denetle"
+
+#: ariadne/src/app/options.rs
+msgid "正在检查…"
+msgstr "Denetleniyor…"
+
+#: ariadne/src/app/options.rs
+msgid "已是最新版本"
+msgstr "Ariadne güncel"
+
+#: ariadne/src/app/options.rs
+msgid "发现新版本 {version}"
+msgstr "{version} sürümü kullanılabilir"
+
+#: ariadne/src/app/options.rs
+msgid "无法检查更新，请检查网络连接"
+msgstr "Güncellemeler denetlenemedi. Ağ bağlantısını denetleyin"
+
+#: ariadne/src/app/options.rs
+msgid "查看"
+msgstr "Görüntüle"
+
+#: ariadne/src/settings.rs
+msgid "反馈"
+msgstr "Geri bildirim"
+
+#: ariadne/src/settings.rs
+msgid "反馈问题"
+msgstr "Sorun bildir"
+
+#: ariadne/src/settings.rs
+msgid "在浏览器中打开 GitHub 的反馈页面，自动填写版本和系统版本，不附带任何文件"
+msgstr "Tarayıcıda GitHub bildirim sayfasını, Ariadne ve Windows sürümleri doldurulmuş olarak açar. Hiçbir dosya eklenmez"
+
+#: ariadne/src/settings.rs
+msgid "崩溃记录"
+msgstr "Kilitlenme kayıtları"
+
+#: ariadne/src/app/options.rs
+msgid "数量：{n}。仅保存在本机，不会自动发送"
+msgstr "Sayı: {n}. Yalnızca bu bilgisayarda saklanır, hiçbir zaman otomatik olarak gönderilmez"
+
+#: ariadne/src/app/options.rs
+msgid "暂无崩溃记录"
+msgstr "Kilitlenme kaydı yok"
+
+#: ariadne/src/crash.rs
+msgid "如需反馈，请打开“设置 → 关于 → 反馈问题”。"
+msgstr "Bildirmek için “Ayarlar → Hakkında → Sorun bildir” bölümünü açın."
+
+#: ariadne/src/settings.rs
 msgid "源代码、文档和问题反馈。以 GPL-3.0 许可证发布"
 msgstr "Kaynak kodu, belgeler ve sorun bildirimleri. GPL-3.0 lisansıyla yayımlanmıştır"
 

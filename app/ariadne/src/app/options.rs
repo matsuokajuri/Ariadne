@@ -11,7 +11,8 @@ use super::*;
 use crate::editors::{self, Now as Set, Program, SORTS};
 use crate::settings::{At, Kind, Row, Settings, TABS};
 use crate::sound::Devices;
-use crate::{Band, Keys, Look, Opt, OptGroup, OptKind, Options as Page, P, frame, opens};
+use crate::update::{self, Asked};
+use crate::{Band, Keys, Look, Opt, OptGroup, OptKind, Options as Page, P, crash, frame, opens};
 
 const HOME: &str = "https://github.com/matsuokajuri/Ariadne";
 
@@ -837,7 +838,13 @@ impl App {
             id: r.id.into(),
             name: r.name.text().into(),
             note: self.note(r).into(),
-            can: usable(r.id, s) && (r.id != "opens_pick" || self.options.known.is_some()),
+            can: usable(r.id, s)
+                && match r.id {
+                    "opens_pick" => self.options.known.is_some(),
+                    "update" => self.upkeep != Asked::Asking,
+                    "crashes" => crash::count() > 0,
+                    _ => true,
+                },
             ..Opt::default()
         };
         let own = |a: &App| a.app_value(r.id);
@@ -923,8 +930,11 @@ impl App {
                     Some(Sure::Reset) => r.id == "reset",
                     None => false,
                 };
+                let newer = || matches!(self.update_state(), Asked::Newer(_));
                 o.text = if sure {
                     t!("再次单击以清除")
+                } else if r.id == "update" && newer() {
+                    t!("查看")
                 } else {
                     text.text()
                 }
@@ -951,7 +961,7 @@ impl App {
             }
             Kind::Said => {
                 o.kind = OptKind::Said;
-                o.text = env!("CARGO_PKG_VERSION").into();
+                o.text = update::named().into();
             }
         }
         o
@@ -962,6 +972,17 @@ impl App {
             "forget" => match self.memory.count() {
                 0 => t!("暂无记录").into(),
                 n => tf!("已保存 {n} 个文件的记录", n),
+            },
+            "update" => match self.update_state() {
+                Asked::Not => String::new(),
+                Asked::Asking => t!("正在检查…").into(),
+                Asked::Newest => t!("已是最新版本").into(),
+                Asked::Newer(v) => tf!("发现新版本 {version}", version = v),
+                Asked::Failed => t!("无法检查更新，请检查网络连接").into(),
+            },
+            "crashes" => match crash::count() {
+                0 => t!("暂无崩溃记录").into(),
+                n => tf!("数量：{n}。仅保存在本机，不会自动发送", n),
             },
             "folder" => {
                 let at = settings::folder().map(|p| p.display().to_string());
@@ -1124,7 +1145,13 @@ impl App {
             "forget" => self.options.sure = Some(Sure::Forget),
             "reset" if was == Some(Sure::Reset) => self.reset_options(),
             "reset" => self.options.sure = Some(Sure::Reset),
-            "home" => self.browse(HOME),
+            "home" => self.to_web(HOME),
+            "update" => match self.update_state() {
+                Asked::Newer(_) => self.see_update(),
+                _ => self.ask_update(true),
+            },
+            "report" => self.to_web(&update::report()),
+            "crashes" => self.see_crashes(),
             // 许可证要跟着程序走，不联网也看得到：放进自己的数据文件夹，用自己打开。
             "sounds" => {
                 let text = include_bytes!("../../sounds/MuseScore_General_License.md");

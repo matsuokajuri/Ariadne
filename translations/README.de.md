@@ -195,6 +195,8 @@ Klicken Sie rechts oben auf die Schaltfläche mit dem Zahnrad, um die Einstellun
 
 Einstellungen, Verlauf und Absturzberichte werden in `%LOCALAPPDATA%\Ariadne` gespeichert. Die Standardeinstellungen lassen sich mit einem Klick wiederherstellen.
 
+Abgesehen von der Suche nach Updates greift Ariadne nicht auf das Netzwerk zu. Die Suche erfolgt höchstens einmal täglich, fragt bei GitHub nur die neueste Versionsnummer ab und sendet weder Dateien noch Nutzungsdaten. Sie lässt sich auf der Registerkarte „Info“ ausschalten.
+
 ### Sprache
 
 Die Benutzeroberfläche ist in 20 Sprachen verfügbar: 简体中文, 繁體中文, English, 日本語, 한국어, Deutsch, Español, Français, Italiano, Português (Brasil), Polski, Русский, Українська, Türkçe, Tiếng Việt, Bahasa Indonesia, ไทย, हिन्दी, বাংলা und العربية.
