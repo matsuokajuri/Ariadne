@@ -65,17 +65,27 @@ fn get_resize_direction(
         Default,
     }
 
-    let xdir = if position.x < border_size {
+    // The corners reach further in than the sides: what is visible of a round corner would be out of
+    // reach otherwise.
+    let (right, bottom) = (win_size.width as f64 - position.x, win_size.height as f64 - position.y);
+    let corner = position.x.min(right) + position.y.min(bottom) < border_size * 4.0;
+    let (xborder, yborder) = if corner {
+        (win_size.width as f64 / 2.0, win_size.height as f64 / 2.0)
+    } else {
+        (border_size, border_size)
+    };
+
+    let xdir = if position.x < xborder {
         X::West
-    } else if position.x > (win_size.width as f64 - border_size) {
+    } else if position.x > (win_size.width as f64 - xborder) {
         X::East
     } else {
         X::Default
     };
 
-    let ydir = if position.y < border_size {
+    let ydir = if position.y < yborder {
         Y::North
-    } else if position.y > (win_size.height as f64 - border_size) {
+    } else if position.y > (win_size.height as f64 - yborder) {
         Y::South
     } else {
         Y::Default

@@ -6,7 +6,8 @@
 //! `set 编号 数`、`press 编号`、`restore 编号`（改一项设置，编号见 `settings.rs` 的表）、`away on|off`（当作最小化了）、
 //! `hear on|off`（当作有、没有屏幕阅读器开着）、`panel on|off`（登记到系统的媒体控件里；平时检查不去碰它）、
 //! `hold`（时间停住，之后只在 `wait`、`film` 里往前走，一步 16 毫秒）、`film 名字 张数 毫秒 x y 宽 高`（每走这么多毫秒拍一张，只留这一块，存成 `名字-几.pam`）、
-//! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）、`stall 说明`（打印从上一次问起，界面最长停了多久）。
+//! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）、`stall 说明`（打印从上一次问起，界面最长停了多久）、
+//! `outline 说明`（打印窗口自己的圆角：描不描边、半径）。
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -341,6 +342,7 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
             println!("{rest:<14} 界面最长停了 {:.0} ms", most.as_secs_f64() * 1e3);
         }
         "state" => println!("{rest:<14} {}", app.borrow().describe()),
+        "outline" => println!("{rest:<14} {:?}", crate::frame::outline(ui.window())),
         "snap" => match ui.window().take_snapshot() {
             Ok(b) => save(rest, &b),
             Err(e) => println!("截图失败：{e}"),

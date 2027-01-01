@@ -96,7 +96,8 @@ impl InnerState {
         profiling::scope!("DCompState::init");
         let dcomp_device = lib.create_device()?;
 
-        let target = unsafe { dcomp_device.CreateTargetForHwnd(*hwnd, false) }.map_err(|err| {
+        let above = super::TUNING.get().is_some_and(|t| t.above);
+        let target = unsafe { dcomp_device.CreateTargetForHwnd(*hwnd, above) }.map_err(|err| {
             log::error!("IDCompositionDevice::CreateTargetForHwnd failed: {err}");
             crate::SurfaceError::Other("IDCompositionDevice::CreateTargetForHwnd")
         })?;
@@ -111,10 +112,18 @@ impl InnerState {
             crate::SurfaceError::Other("IDCompositionTarget::SetRoot")
         })?;
 
+        super::round::shown(*hwnd, &dcomp_device, &visual);
+
         Ok(InnerState {
             visual,
             device: dcomp_device,
             _target: target,
         })
+    }
+}
+
+impl Drop for InnerState {
+    fn drop(&mut self) {
+        super::round::gone(&self.visual);
     }
 }

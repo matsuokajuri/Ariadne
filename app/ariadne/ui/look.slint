@@ -14,6 +14,9 @@ export global P {
     out property <length> r-dialog: 32px;
     out property <length> r-board: 24px;
     out property <length> r-card: 16px;
+    // 圆角套着圆角时圆心要重合：里面的 = 外面的 − 隔着的边距。窗口是 r-board，离它 8px 的板子
+    // （侧栏、面板、曲目、备注、胶片条、控制条）是 r-side，板子里再进 8px 的是 r-small
+    out property <length> r-side: 16px;
     out property <length> r-small: 8px;
     out property <length> r-mark: 4px;
     // 从远到近：窗口（标题栏和控制栏）、画面后面的底、卡片、浮在上面的菜单

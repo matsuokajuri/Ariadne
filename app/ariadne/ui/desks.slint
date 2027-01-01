@@ -2,7 +2,7 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Icons, Icon, Label, Words, IconButton, Segments, Slider, MenuRow, MenuLine, Hint, Stop, Float, Pane, Glass, Drop, Tap, Swap, Move, Shape } from "parts.slint";
+import { P, Icons, Icon, Label, Words, IconButton, Segments, Slider, MenuRow, MenuLine, Hint, Stop, Float, Pane, Glass, Drop, Tap, Swap, Move, Shape, Spring } from "parts.slint";
 import { Choice, Coding, Leaf, Film, Fact, Desk, Side, Doc, Tune } from "types.slint";
 
 component FactRow inherits Rectangle {
@@ -93,34 +93,43 @@ export component Panel inherits Pane {
     callback pick-part(int);
     accessible-role: complementary;
     accessible-label: title.text;
-    // 从右边滑进来
+    // 是哪一种；收起的时候先留着，滑出去了再拿掉
+    in property <int> at;
+    in property <bool> going;
+    callback gone();
+    // 从右边滑进来，往右边滑出去，和左边的侧栏对称
     property <bool> up;
-    property <float> k: root.up ? 1 : 0;
-    animate k { duration: P.glide; easing: ease-out-quint; }
-    init => { if (root.k == 0) { root.up = true; } }
-    property <length> off: 16px * (1 - root.k);
-    shown: root.k;
+    property <bool> there: root.up && !root.going;
+    init => { if (root.shown == 0) { root.up = true; } }
+    come := Spring { to: root.there ? 1 : 0; speed: root.there ? 16.53 : 22.44; damp: root.there ? 0.86 : 1; }
+    out property <length> aside: 24px * (1 - come.now);
+    shown: root.there ? 1 : 0;
+    animate shown { duration: root.there ? P.glide : P.glide * 0.75; easing: root.there ? ease-out : ease-in-out; }
+    property <bool> out: root.up && root.going && root.shown == 0;
+    changed out => { if (root.out) { root.gone(); } }
     lift: 12px;
+    radius: P.r-side;
     TouchArea { }
     title := Label {
-        x: 16px + root.off;
+        x: 16px;
         y: 0;
         height: 44px;
         font-weight: 600;
-        text: Side.panel == 1 ? T.t("信息") : Side.panel == 3 ? T.t("图层和尺寸") : Side.panel == 4 ? T.t("窗宽和窗位") : Side.panel == 5 ? T.t("光照") : root.desk == Desk.model ? T.t("显示方式") : root.desk == Desk.midi ? T.t("声部") : root.desk == Desk.picture || root.desk == Desk.scan ? T.t("叠加内容") : T.t("图层");
+        text: root.at == 1 ? T.t("信息") : root.at == 3 ? T.t("图层和尺寸") : root.at == 4 ? T.t("窗宽和窗位") : root.at == 5 ? T.t("光照") : root.desk == Desk.model ? T.t("显示方式") : root.desk == Desk.midi ? T.t("声部") : root.desk == Desk.picture || root.desk == Desk.scan ? T.t("叠加内容") : T.t("图层");
     }
     IconButton {
         x: parent.width - self.width - 8px;
         y: 8px;
         side: 28px;
+        round: P.r-small;
         icon-size: 16px;
         icon: Icons.cross;
         tip: T.t("关闭");
         below: true;
-        clicked => { Side.toggle-panel(Side.panel); }
+        clicked => { if (!root.going) { Side.toggle-panel(root.at); }; }
     }
-    if Side.panel == 1 && Side.histogram.width > 0: Rectangle {
-        x: 16px + root.off;
+    if root.at == 1 && Side.histogram.width > 0: Rectangle {
+        x: 16px;
         y: 48px;
         width: parent.width - 32px;
         height: 76px;
@@ -131,33 +140,33 @@ export component Panel inherits Pane {
         accessible-label: T.t("直方图");
         Image { y: 4px; width: 100%; height: parent.height - 4px; source: Side.histogram; image-fit: ImageFit.fill; image-rendering: smooth; }
     }
-    if Side.panel == 1: ListView {
+    if root.at == 1: ListView {
         property <length> top: Side.histogram.width > 0 ? 88px : 0px;
-        x: root.off;
+        x: 0;
         width: root.width;
         y: 44px + self.top;
         height: parent.height - 48px - self.top;
         horizontal-scrollbar-policy: always-off;
         for f in Side.facts: FactRow { fact: f; }
     }
-    if Side.panel == 2: ListView {
-        x: root.off;
+    if root.at == 2: ListView {
+        x: 0;
         width: root.width;
         y: 44px;
         height: parent.height - 48px;
         horizontal-scrollbar-policy: always-off;
         for w[i] in root.ways: WayRow { way: w; layers: root.desk != Desk.model; picked => { root.pick-way(i); } }
     }
-    if Side.panel == 3: ListView {
-        x: root.off;
+    if root.at == 3: ListView {
+        x: 0;
         width: root.width;
         y: 44px;
         height: parent.height - 48px;
         horizontal-scrollbar-policy: always-off;
         for p[i] in root.parts: MenuRow { free: true; text: p.text; note: p.note; on: i == root.part-at; clicked => { root.pick-part(i); } }
     }
-    if Side.panel == 4: VerticalLayout {
-        x: root.off;
+    if root.at == 4: VerticalLayout {
+        x: 0;
         y: 44px;
         width: parent.width;
         alignment: start;
@@ -171,8 +180,8 @@ export component Panel inherits Pane {
             Slider { x: 16px; y: 74px; width: parent.width - 32px; height: 24px; label: T.t("窗宽"); value: Side.window-width; dragged(v) => { Side.set-window(Side.window-center, v); } }
         }
     }
-    if Side.panel == 5: VerticalLayout {
-        x: root.off;
+    if root.at == 5: VerticalLayout {
+        x: 0;
         y: 44px;
         width: parent.width;
         alignment: start;
@@ -271,13 +280,15 @@ export component Foot inherits Rectangle {
     // 编码的菜单开着
     in property <bool> coding-on;
     callback pick-coding(length);
-    height: 36px;
+    // 标签高 28，离左边和底边都是 10；编码高 24，离右边和底边都是 12：和窗口的圆角同一个圆心
+    height: 42px;
+    property <length> line: 36px;
     TouchArea { }
     if Side.tabs.length > 0: Flickable {
         x: 8px;
         y: 0;
         width: max(0px, parent.width - 16px - (words.visible ? words.preferred-width + 24px : 0px));
-        height: parent.height;
+        height: root.line;
         content-width: max(self.width, tabs.preferred-width);
         content-height: self.height;
         tabs := HorizontalLayout {
@@ -288,15 +299,17 @@ export component Foot inherits Rectangle {
     }
     words := Label {
         x: Side.tabs.length > 0 ? parent.width - self.width - 16px : 16px;
+        y: 0;
         width: self.preferred-width;
-        height: parent.height;
+        height: root.line;
         visible: root.note != "";
         text: root.note;
         font-size: 12px;
         color: P.ink2;
     }
     if Coding.shown && Side.tabs.length == 0: CodingButton {
-        x: parent.width - self.width - 8px;
+        x: parent.width - self.width - 12px;
+        y: (root.line - self.height) / 2;
         on: root.coding-on;
         clicked => { root.pick-coding(self.middle); }
     }
@@ -308,12 +321,12 @@ export component ActBar inherits Rectangle {
     // 点在条上不当成转模型
     TouchArea { }
     HorizontalLayout {
-        padding-left: 12px;
+        padding-left: 4px;
         padding-right: 16px;
         spacing: 10px;
         VerticalLayout {
             alignment: center;
-            IconButton { filled: true; icon-size: 22px; tip: Side.acting ? T.t("暂停") : T.t("播放"); keys: "空格"; icon: Icons.play; other: Icons.pause; turned: Side.acting; clicked => { root.play(); } }
+            IconButton { filled: true; round: P.r-side - 4px; icon-size: 22px; tip: Side.acting ? T.t("暂停") : T.t("播放"); keys: "空格"; icon: Icons.play; other: Icons.pause; turned: Side.acting; clicked => { root.play(); } }
         }
         Label { accessible-role: none; text: Side.act-now; font-size: 12px; min-width: 36px; horizontal-alignment: right; }
         Slider {
@@ -338,7 +351,7 @@ export component Strip inherits Rectangle {
     property <length> left: max(8px, Side.film-x);
     property <length> right: min(root.width - 8px, Side.film-x + Side.film-w);
     animate left, right { duration: P.glide; easing: ease-out-quint; }
-    Glass { x: root.left; width: max(0px, root.right - root.left); height: 100%; border-radius: P.r-board; of: sheet; }
+    Glass { x: root.left; width: max(0px, root.right - root.left); height: 100%; border-radius: P.r-side; of: sheet; }
     TouchArea {
         scroll-event(e) => { Side.film-wheel(e.delta-y + e.delta-x); accept }
     }
@@ -368,7 +381,7 @@ export component Strip inherits Rectangle {
                 transform-scale: self.big;
                 animate transform-scale { duration: P.glide; easing: ease-out-quint; }
                 Rectangle {
-                    border-radius: P.r-card;
+                    border-radius: P.r-small;
                     clip: true;
                     background: P.hover;
                     Image { width: 100%; height: 100%; source: Side.film-prints[i]; image-fit: cover; image-rendering: smooth; opacity: f.on || film-ta.has-hover ? 1 : 0.82; }
@@ -378,7 +391,7 @@ export component Strip inherits Rectangle {
                     y: -3px;
                     width: parent.width + 6px;
                     height: parent.height + 6px;
-                    border-radius: P.r-card + 3px;
+                    border-radius: P.r-small + 3px;
                     border-width: 2px;
                     border-color: P.accent;
                     opacity: f.on ? 1 : 0;
@@ -398,6 +411,7 @@ export component Strip inherits Rectangle {
 export component Notes inherits Pane {
     height: 88px;
     lift: 12px;
+    radius: P.r-side;
     TouchArea { }
     VerticalLayout {
         x: 16px;
@@ -697,6 +711,7 @@ export component SpeedButton inherits Rectangle {
     // 在一块玻璃上
     in property <bool> bare;
     in property <bool> enabled: true;
+    in property <length> round: root.height / 2;
     out property <length> middle: self.absolute-position.x + self.width / 2;
     callback clicked();
     // 菜单从这一颗上出来
@@ -715,7 +730,7 @@ export component SpeedButton inherits Rectangle {
     property <color> ink: root.speed != "1×" ? (root.over ? P.accent-over : P.accent) : root.over ? P.ink-over : P.ink-glass;
     width: 48px;
     height: 36px;
-    border-radius: 18px;
+    border-radius: root.round;
     background: root.bare && P.liquid ? transparent : ta.pressed ? (root.over ? #ffffff30 : P.press) : ta.has-hover || root.on ? (root.over ? #ffffff20 : P.hover) : transparent;
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: button;
@@ -744,6 +759,7 @@ export component Volume inherits HorizontalLayout {
     in property <bool> over;
     // 在一块玻璃上
     in property <bool> bare;
+    in property <length> curve: 18px;
     callback mute();
     callback set(float);
     spacing: 4px;
@@ -753,6 +769,7 @@ export component Volume inherits HorizontalLayout {
             over: root.over;
             bare: root.bare;
             side: 36px;
+            round: root.curve;
             tip: root.muted ? T.t("取消静音") : T.t("静音");
             keys: "M";
             icon: root.muted || root.value == 0 ? Icons.muted : Icons.sound;

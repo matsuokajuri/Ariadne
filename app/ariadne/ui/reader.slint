@@ -266,7 +266,7 @@ component ContentsRow inherits Rectangle {
     Rectangle {
         x: 8px;
         width: parent.width - 16px;
-        border-radius: P.r-card;
+        border-radius: P.r-small;
         background: ta.pressed ? P.press : root.current ? P.accent.with-alpha(ta.has-hover ? 24% : 16%) : ta.has-hover ? P.hover : transparent;
         animate background { duration: P.quick; easing: ease-out; }
         HorizontalLayout {
@@ -307,7 +307,7 @@ export component NoteCard inherits Rectangle {
     Rectangle {
         x: root.still ? 4px : 8px;
         width: parent.width - 2 * self.x;
-        border-radius: P.r-card;
+        border-radius: P.r-small;
         background: root.still ? transparent : ta.pressed ? P.press : root.current ? P.accent.with-alpha(ta.has-hover ? 24% : 16%) : ta.has-hover ? P.hover : transparent;
         Rectangle { x: 8px + root.indent; y: 9px; width: 3px; height: parent.height - 18px; border-radius: 1.5px; background: root.note.tint; }
         lines := VerticalLayout {

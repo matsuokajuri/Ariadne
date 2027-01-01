@@ -115,7 +115,7 @@ export component Stop inherits FocusScope {
 
 // 单子里的一行：Tab 只停一行，上下键在行之间走，回车点它
 export component RowStop inherits Stop {
-    round: P.r-card;
+    round: P.r-small;
     in property <bool> aimed;
     in property <int> list;
     callback move(int);
@@ -850,7 +850,7 @@ export component CaptionButton inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     Rectangle {
         x: 0px;
-        y: 6px;
+        y: 8px;
         width: 44px;
         height: 32px;
         border-radius: 16px;
@@ -1404,7 +1404,8 @@ export component MenuRow inherits Rectangle {
     Rectangle {
         x: 8px;
         width: parent.width - 16px;
-        border-radius: P.r-card;
+        // 菜单的圆角是 r-board，面板的是 r-side，都隔着 8px
+        border-radius: root.free ? P.r-small : P.r-card;
         background: ta.pressed && !P.liquid ? P.press : ta.has-hover ? P.row : transparent;
         ta := Tap {
             // 菜单的玻璃在这一行上亮一下
@@ -1413,7 +1414,7 @@ export component MenuRow inherits Rectangle {
         }
         Stop {
             menu: !root.free;
-            round: P.r-card;
+            round: root.free ? P.r-small : P.r-card;
             press => { root.clicked(); }
             uses(key) => {
                 if (root.more && key == Key.RightArrow) { root.clicked(); return true; }
@@ -1424,7 +1425,7 @@ export component MenuRow inherits Rectangle {
         if !root.on && root.icon != "": Icon { x: 9px; size: 17px; commands: root.icon; ink: ta.has-hover ? P.ink : P.ink2; }
         inside := HorizontalLayout {
             padding-left: 34px;
-            padding-right: root.keys == "" ? 12px : 7px;
+            padding-right: root.keys == "" ? 12px : 6px;
             padding-top: root.wraps ? 6px : 0px;
             padding-bottom: self.padding-top;
             spacing: 12px;

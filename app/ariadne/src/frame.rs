@@ -1,11 +1,12 @@
-//! 窗口本身：系统的云母背景（会透出桌面的颜色）、最大化按钮上弹出的分屏布局、放着的时候不熄屏。
+//! 窗口本身：云母背景（会透出桌面的颜色）和圆角、最大化按钮上弹出的分屏布局、放着的时候不熄屏。
+
+#[cfg(windows)]
+mod corner;
 
 use slint::winit_030::WinitWindowAccessor;
 use slint::winit_030::winit::window::{Theme, Window, WindowAttributes};
 
-/// 系统能不能给窗口铺云母背景（Windows 11 22H2 起）。
-///
-/// 关掉了“透明效果”或者在省电时，系统会自己换成纯色，不用我们管。
+/// 窗口能不能铺云母背景（Windows 11 22H2 起）。
 pub fn mica() -> bool {
     cfg!(windows)
         && std::env::var_os("ARIADNE_SOLID").is_none()
@@ -14,14 +15,14 @@ pub fn mica() -> bool {
             .is_some_and(|build| build >= 22_621)
 }
 
-/// 标题栏自己画，但阴影和圆角仍由系统给。
+/// 标题栏自己画，但阴影仍由系统给。`own` 是圆角和背景自己来，`mica` 是背景用云母。
 ///
 /// 不要用 winit 的 `with_undecorated_shadow`：它把内容往下挪 1 像素，系统就以为有一条 1 像素高的
 /// 标题栏，外壳发现鼠标不在那条线上的“最大化按钮”里，便不弹分屏布局。
 #[cfg(windows)]
-pub fn attributes(a: WindowAttributes, mica: bool, big: bool) -> WindowAttributes {
+pub fn attributes(a: WindowAttributes, own: bool, mica: bool, big: bool) -> WindowAttributes {
     use slint::winit_030::winit::platform::windows::{
-        BackdropType, CornerPreference, WindowAttributesExtWindows,
+        CornerPreference, WindowAttributesExtWindows,
     };
     use windows::Win32::UI::WindowsAndMessaging::{SM_CXICON, SM_CXSMICON};
     let a = a
@@ -30,25 +31,52 @@ pub fn attributes(a: WindowAttributes, mica: bool, big: bool) -> WindowAttribute
         .with_corner_preference(CornerPreference::Round)
         .with_window_icon(icon(SM_CXSMICON))
         .with_taskbar_icon(icon(SM_CXICON));
-    // 自动检查不打扰正在用电脑的人：不抢焦点，不进任务栏，放在屏幕外面。
+    // 自动检查不打扰正在用电脑的人：不抢焦点，不进任务栏，放在屏幕外面（或者指定的地方）。
     #[cfg(feature = "script")]
-    let a = if quiet() {
-        use slint::winit_030::winit::dpi::PhysicalPosition;
-        a.with_active(false)
-            .with_skip_taskbar(true)
-            .with_position(PhysicalPosition::new(-20_000, -20_000))
-    } else {
-        a.with_maximized(big)
+    let a = match (quiet(), shown_at()) {
+        (false, None) => a.with_maximized(big),
+        (_, at) => {
+            use slint::winit_030::winit::dpi::PhysicalPosition;
+            let (x, y) = at.unwrap_or((-20_000, -20_000));
+            a.with_active(false)
+                .with_skip_taskbar(true)
+                .with_position(PhysicalPosition::new(x, y))
+        }
     };
     #[cfg(not(feature = "script"))]
     let a = a.with_maximized(big);
-    if mica {
-        a.with_transparent(true)
+    // 圆角、背景和四周的细线自己来（`corner`），阴影还是系统的。
+    if own {
+        a.with_transparent(mica)
             .with_no_redirection_bitmap(true)
-            .with_system_backdrop(BackdropType::MainWindow)
+            .with_border_color(None)
     } else {
         a
     }
+}
+
+/// 窗口刚建好：接上自己的圆角和背景。做不到就用系统的。
+#[cfg(windows)]
+pub fn outfit(w: &Window, mica: bool) {
+    use slint::winit_030::winit::platform::windows::{BackdropType, Color, WindowExtWindows};
+    let Some(h) = snap::handle(w) else { return };
+    if !corner::install(h, mica, w.theme() != Some(Theme::Light)) {
+        w.set_border_color(Some(Color::SYSTEM_DEFAULT));
+        if mica {
+            w.set_system_backdrop(BackdropType::MainWindow);
+        }
+    }
+}
+
+/// 窗口现在的轮廓：四周要不要画细线，圆角多大。
+pub fn outline(w: &slint::Window) -> (bool, f32) {
+    #[cfg(windows)]
+    if let Some(h) = handle(w) {
+        return corner::follow(windows::Win32::Foundation::HWND(h as *mut _));
+    }
+    #[cfg(not(windows))]
+    let _ = w;
+    (false, 0.0)
 }
 
 /// 程序文件里的图标（见 `build.rs`），取系统在这个用途上要的尺寸。
@@ -133,7 +161,7 @@ pub fn browse(url: &str) -> bool {
 }
 
 #[cfg(not(windows))]
-pub fn attributes(a: WindowAttributes, _mica: bool, big: bool) -> WindowAttributes {
+pub fn attributes(a: WindowAttributes, _own: bool, _mica: bool, big: bool) -> WindowAttributes {
     a.with_maximized(big)
         .with_theme(theme(crate::settings::now().light()))
 }
@@ -156,7 +184,10 @@ pub fn wear(w: &slint::Window, light: Option<bool>) -> bool {
         w.set_theme(theme(light));
         w.theme()
     });
-    light.unwrap_or(now.flatten() == Some(Theme::Light))
+    let light = light.unwrap_or(now.flatten() == Some(Theme::Light));
+    #[cfg(windows)]
+    corner::dark(!light);
+    light
 }
 
 /// 上次记下的大小在这块屏幕上放不下，或者把屏幕占满了，就缩小一点。
@@ -261,15 +292,16 @@ mod snap {
     use windows::Win32::UI::WindowsAndMessaging::{
         GWL_STYLE, GetClientRect, GetCursorPos, GetWindowLongW, HTBOTTOMRIGHT, HTCAPTION, HTLEFT,
         HTMAXBUTTON, IsZoomed, WM_EXITSIZEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
-        WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN,
-        WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WS_MAXIMIZEBOX, WindowFromPoint,
+        WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
+        WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_POWERBROADCAST,
+        WM_SETTINGCHANGE, WM_WINDOWPOSCHANGED, WS_MAXIMIZEBOX, WindowFromPoint,
     };
 
     /// 界面里按钮的位置（见 `parts.slint` 的 `CaptionButton` 和 `app.slint` 的标题栏）：
-    /// 从右往左第二个，宽 44；右边是关闭按钮，连同到窗口边的空隙宽 50。标题栏高 44；最上面 5 个像素用来拖动窗口边。
+    /// 从右往左第二个，宽 44；右边是关闭按钮，连同到窗口边的空隙宽 52。标题栏高 48；最上面 5 个像素用来拖动窗口边。
     const WIDTH: f32 = 44.0;
-    const CLOSE: f32 = 50.0;
-    const HEIGHT: f32 = 44.0;
+    const CLOSE: f32 = 52.0;
+    const HEIGHT: f32 = 48.0;
     const EDGE: f32 = 5.0;
     const ID: usize = 0x706c_6179;
 
@@ -405,6 +437,20 @@ mod snap {
                 let away = unsafe { WindowFromPoint(cursor()) } != hwnd;
                 away.then(|| pass(WM_MOUSELEAVE, WPARAM(0), LPARAM(0)))
             }
+            // 背景和圆角要和窗口同时变，不能等界面画下一帧。
+            WM_WINDOWPOSCHANGED => {
+                let r = pass(msg, w, l);
+                super::corner::follow(hwnd);
+                Some(r)
+            }
+            WM_NCACTIVATE => {
+                super::corner::live(w.0 != 0);
+                None
+            }
+            WM_SETTINGCHANGE | WM_POWERBROADCAST => {
+                super::corner::again();
+                None
+            }
             WM_NCDESTROY => {
                 // SAFETY: 摘掉 `install` 装上的同一个函数；这是窗口的最后一条消息。
                 let _ = unsafe { RemoveWindowSubclass(hwnd, Some(watch), id) };
@@ -421,12 +467,12 @@ mod snap {
 
         #[test]
         fn button_area_follows_scale_and_width() {
-            // 1180 宽、1.5 倍缩放：按钮在界面坐标 1086–1130。
+            // 1180 宽、1.5 倍缩放：按钮在界面坐标 1084–1128。
             let a = button(1770, 1.5, false);
-            assert_eq!(a, [1629, 8, 1695, 66]);
+            assert_eq!(a, [1626, 8, 1692, 72]);
             assert!(inside(a, 1666, 30));
             // 左右两个按钮、窗口上边都不算。
-            assert!(!inside(a, 1628, 30) && !inside(a, 1695, 30) && !inside(a, 1666, 4));
+            assert!(!inside(a, 1625, 30) && !inside(a, 1692, 30) && !inside(a, 1666, 4));
             // 最大化之后贴着屏幕顶，最上面一行也算。
             assert!(inside(button(3440, 1.5, true), 3340, 0));
         }
@@ -510,6 +556,14 @@ pub fn quiet() -> bool {
     std::env::var_os("ARIADNE_SHOW").is_none()
 }
 
+/// `ARIADNE_SHOW=左,上` 是放在屏幕上的这个位置，仍然不抢焦点。
+#[cfg(feature = "script")]
+fn shown_at() -> Option<(i32, i32)> {
+    let at = std::env::var("ARIADNE_SHOW").ok()?;
+    let (x, y) = at.split_once(',')?;
+    Some((x.parse().ok()?, y.parse().ok()?))
+}
+
 /// 真的全屏或最大化会让窗口跳到屏幕上，检查时只在外面变大、变回来。
 #[cfg(feature = "script")]
 fn pretend(w: &slint::Window, on: bool) {
@@ -544,7 +598,7 @@ fn edges(w: &Window, on: bool) {
         true => CornerPreference::Round,
         false => CornerPreference::DoNotRound,
     });
-    w.set_border_color(on.then_some(Color::SYSTEM_DEFAULT));
+    w.set_border_color((on && !corner::ours()).then_some(Color::SYSTEM_DEFAULT));
 }
 
 /// 鼠标箭头在这个窗口上看不看得见。

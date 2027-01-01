@@ -182,6 +182,8 @@ pub struct Layer {
     pub pressed: bool,
     /// 被拖着。
     pub held: bool,
+    /// 贴着窗口角的整条：指着、按着照样亮，但不放大。一放大两边多出 6 个像素，和窗口的圆角就不同心了。
+    pub firm: bool,
     pub over_text: Option<bool>,
     pub drops: Drops,
     pub buds: Vec<Bud>,
@@ -216,6 +218,9 @@ impl Layer {
     }
 
     fn max_scale(&self) -> f64 {
+        if self.firm {
+            return 1.0;
+        }
         1.0 + (2.0 * MAX_GROW_PX) / self.size[0].max(1.0)
     }
 
@@ -342,7 +347,7 @@ impl Layer {
         let p = self.press.x.clamp(-0.12, 1.15);
         let s = self.scale().x.max(0.5);
         let k = lerp(1.0, PRESS_SCALE.min(self.max_scale()), p) / s;
-        let grow = (h * HOVER_GROW) / s;
+        let grow = if self.firm { 0.0 } else { (h * HOVER_GROW) / s };
         let row = self.row();
         let t = if self.has_droplet {
             self.drop.x.clamp(0.0, if row { 1.2 } else { 1.06 })

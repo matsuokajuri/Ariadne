@@ -331,7 +331,8 @@ hayro-syntax = { path = "third_party/hayro-syntax" }
 # expressions are evaluated.
 hayro-interpret = { path = "third_party/hayro-interpret" }
 # wgpu-hal with two switches for a quicker start on DirectX 12 (third_party/wgpu-hal/patches): only
-# the adapter that will be used is opened, and compiled shaders are kept between runs.
+# the adapter that will be used is opened, and compiled shaders are kept between runs; and with
+# round corners for what a window shows.
 wgpu-hal = { path = "third_party/wgpu-hal" }
 # Slint's femtovg renderer with a pass between the scene and the window's surface
 # (third_party/i-slint-renderer-femtovg/patches), for HDR output and display profiles, and with

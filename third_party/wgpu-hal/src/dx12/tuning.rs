@@ -20,6 +20,10 @@ pub struct Tuning {
     /// A directory of the application's own, where the output of FXC is kept between runs:
     /// compiling takes most of the time to the first frame.
     pub shader_cache: Option<PathBuf>,
+    /// With `Dx12SwapchainKind::DxgiFromVisual`, show the content in the topmost of the two
+    /// composition targets a window can have: the application keeps the other, for a background
+    /// of its own.
+    pub above: bool,
 }
 
 const MAGIC: &[u8; 8] = b"ARSHADR1";

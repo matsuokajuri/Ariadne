@@ -116,6 +116,8 @@ export component Drop inherits Rectangle {
     in property <float> b;
     in property <length> lift: 10px;
     in property <length> radius: min(self.width, self.height) / 2;
+    // 贴着窗口角的整条：不放大，和窗口的圆角一直同心
+    in property <bool> firm;
     // 出来多少，0 是没有；写成外面一层的 `opacity`，玻璃就看不到底下了
     in property <float> shown: 1;
     out property <int> id: pane.id;
@@ -126,7 +128,7 @@ export component Drop inherits Rectangle {
         of: root.of;
         over: root.over;
         accent: root.accent;
-        a: root.a;
+        a: root.firm ? 1 : root.a;
         b: root.b;
         lift: root.lift;
         border-radius: root.radius;

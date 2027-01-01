@@ -52,6 +52,8 @@ fn quicken() {
         let _ = wgpu::hal::dx12::TUNING.set(wgpu::hal::dx12::Tuning {
             one_adapter: true,
             shader_cache: crate::memory::Memory::place().map(|p| p.with_file_name("shaders")),
+            // 下面那一层留给窗口自己的背景（src/frame/corner.rs）。
+            above: true,
         });
     }
 }

@@ -210,6 +210,15 @@ fn use_fallbacks() {
     }
 }
 
+/// 窗口四周的细线和圆角，跟着它是不是占满屏幕或者贴着边。
+fn outline(ui: &slint::Weak<AppWindow>) {
+    if let Some(ui) = ui.upgrade() {
+        let (rim, round) = frame::outline(ui.window());
+        ui.set_rim(rim);
+        ui.set_round(round);
+    }
+}
+
 /// 窗口里的位置，从像素换成界面的单位。
 fn on_page(w: &slint::Window, at: PhysicalPosition<f64>) -> [f64; 2] {
     let unit = f64::from(w.scale_factor().max(0.1));
@@ -287,7 +296,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         probe();
     }
     // 设置里关掉云母，只是窗口不透；显卡还走同一条路，换成 Vulkan 就问不到显示器的 HDR 了。
-    let glass = glass && mica && set.mica;
+    let own = glass && mica;
+    let glass = own && set.mica;
     let kept = memory::Memory::load(memory::Memory::place()).window();
     let kept = kept.filter(|_| set.window == 0);
     let big = kept.is_some_and(|k| k.2);
@@ -296,7 +306,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     std::mem::forget(config.clone());
     slint::BackendSelector::new()
         .require_wgpu_30(config)
-        .with_winit_window_attributes_hook(move |a| frame::attributes(a, glass, big))
+        .with_winit_window_attributes_hook(move |a| frame::attributes(a, own, glass, big))
         .select()
         .map_err(crash::no_screen)?;
     shine::install();
@@ -543,9 +553,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     ui.window().on_winit_window_event(move |w, e| {
         if std::mem::take(&mut fresh) {
             w.with_winit_window(|w| {
+                #[cfg(windows)]
+                if own {
+                    frame::outfit(w, glass);
+                }
                 frame::snap_layouts(w);
                 frame::fit_screen(w);
             });
+            outline(&weak);
+        }
+        if matches!(e, WindowEvent::Resized(_) | WindowEvent::Moved(_)) {
+            outline(&weak);
+            // 贴到屏幕边上时，系统要等这条消息走完才算它贴上了，过后再看一次。
+            let weak = weak.clone();
+            let _ = slint::invoke_from_event_loop(move || outline(&weak));
         }
         match e {
             WindowEvent::DroppedFile(p) => {

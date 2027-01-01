@@ -35,6 +35,7 @@ component Tool inherits IconButton {
 // 盖在画面上的按钮
 component OverTool inherits IconButton {
     side: 36px;
+    round: P.r-small;
     over: true;
     bare: true;
 }
@@ -144,6 +145,9 @@ export component AppWindow inherits Window {
     // 放映时的黑屏（1）、白屏（2）
     in property <int> show-blank;
     in property <bool> fills-screen;
+    // 窗口四周的细线（系统画的那圈只有 8px 的圆角），和窗口的圆角一样大
+    in property <bool> rim;
+    in property <length> round;
     // 别的窗口盖不住
     in property <bool> top;
     // 鼠标停了一会儿：盖在画面上的控件收起来
@@ -196,15 +200,20 @@ export component AppWindow inherits Window {
     // 再窄，侧栏就不占地方了，要看的时候盖在内容上
     out property <bool> narrow: root.width < 800px;
     property <length> rail-room: Side.rail-tab == 2 ? 288px : root.desk == Desk.slides ? 212px : Side.rail-tab == 1 ? 248px : 168px;
-    property <length> rail-w: root.bare || root.narrow || !Side.rail || !Side.has-rail ? 0px : root.rail-room;
+    property <bool> rail-there: !root.bare && !root.narrow && Side.rail && Side.has-rail;
+    // 收起时等它滑出去了，内容再占过来
+    property <length> rail-w: root.rail-there || (rail.leaving && !root.narrow) ? root.rail-room : 0px;
     property <bool> rail-over: !root.bare && root.narrow && Side.rail-over && Side.has-rail;
-    property <length> panel-w: root.bare || Side.panel == 0 ? 0px : 264px;
+    // 右边开着哪一种面板；刚关上的那种留到它滑出去
+    property <int> panel-on: root.bare ? 0 : Side.panel;
+    property <int> panel-last;
+    property <length> panel-w: root.panel-on == 0 && (root.bare || root.panel-last == 0) ? 0px : 264px;
     property <length> head-h: root.bare ? 0px : root.desk == Desk.table ? spots.height : root.desk == Desk.font ? 44px : 0px;
     property <length> foot-h: root.bare ? 0px
-        : root.desk == Desk.model ? (Side.tabs.length > 0 ? 36px : 0px) + (Side.acts ? 48px : 0px)
-        : root.desk == Desk.table || root.draws ? 36px
+        : root.desk == Desk.model ? (Side.tabs.length > 0 ? 42px : 0px) + (Side.acts ? 52px : 0px)
+        : root.desk == Desk.table || root.draws ? 42px
         : root.desk == Desk.slides && Doc.has-notes ? 96px
-        : root.desk == Desk.picture && Side.strip && Side.has-strip ? 92px
+        : root.desk == Desk.picture && Side.strip && Side.has-strip ? 96px
         : root.desk == Desk.book ? 32px
         : root.desk == Desk.midi ? 56px : 0px;
     // 显示内容的区域
@@ -376,6 +385,7 @@ export component AppWindow inherits Window {
     changed cramped => { root.menu = 0; }
     changed bare => { P.over-picture = root.bare; root.menu = 0; }
     changed panel-w => { root.take-keys(); }
+    changed panel-on => { if (root.panel-on != 0 || root.bare) { root.panel-last = root.panel-on; } }
     changed foot-h => { root.take-keys(); }
     changed desk => { root.menu = 0; Side.rail-over = false; keys.focus(); }
     changed narrow => { Side.rail-over = false; }
@@ -694,18 +704,19 @@ export component AppWindow inherits Window {
             // 窄的时候进度条另起一行
             property <bool> slim: self.width < 640px;
             // 字幕要让出多少
-            property <length> room: self.height + 28px;
+            property <length> room: self.height + 20px;
             play-come := Spring { to: play-bar.there ? 1 : 0; speed: play-bar.there ? 16.53 : 22.44; damp: play-bar.there ? 0.86 : 1; }
-            x: 16px;
-            y: parent.height - (self.height + 16px) * play-come.now + 4px * (1 - play-come.now);
-            width: parent.width - 32px;
+            x: 8px;
+            y: parent.height - (self.height + 8px) * play-come.now + 4px * (1 - play-come.now);
+            width: parent.width - 16px;
             height: self.slim ? 88px : 52px;
             visible: root.desk == Desk.video && play-come.now > 0.01;
             Drop {
                 width: 100%;
                 height: 100%;
                 over: true;
-                radius: play-bar.slim ? P.r-board : self.height / 2;
+                firm: true;
+                radius: P.r-side;
                 left-of := HorizontalLayout {
                     x: 8px;
                     y: parent.height - 44px;
@@ -723,7 +734,7 @@ export component AppWindow inherits Window {
                         turned: root.playing;
                         clicked => { root.act("play"); }
                     }
-                    Volume { over: true; bare: true; value: root.volume; muted: root.muted; mute => { root.act("mute"); } set(v) => { root.set-volume(v); } }
+                    Volume { over: true; bare: true; curve: P.r-small; value: root.volume; muted: root.muted; mute => { root.act("mute"); } set(v) => { root.set-volume(v); } }
                     Rectangle { width: 2px; }
                     Label { accessible-role: none; text: root.time-now; font-size: 12px; color: P.ink-over; }
                     if play-bar.slim: Label { accessible-role: none; text: " / " + root.time-total; font-size: 12px; color: P.ink-over.with-alpha(70%); }
@@ -736,7 +747,7 @@ export component AppWindow inherits Window {
                     spacing: 2px;
                     if !play-bar.slim: Label { accessible-role: none; text: root.time-total; font-size: 12px; color: P.ink-over.with-alpha(70%); }
                     if !play-bar.slim: Rectangle { width: 8px; }
-                    SpeedButton { over: true; bare: true; speed: root.speed; on: root.menu == 1; enabled: root.can-play; clicked => { root.open-menu(1, self.middle); } }
+                    SpeedButton { over: true; bare: true; round: P.r-small; speed: root.speed; on: root.menu == 1; enabled: root.can-play; clicked => { root.open-menu(1, self.middle); } }
                     if root.voices.length > 0: OverTool { tip: T.t("音轨"); keys: "A"; icon: Icons.voice; on: root.menu == 3; clicked => { root.open-menu(3, self.middle); } }
                     OverTool { tip: T.t("字幕"); keys: "V"; icon: Icons.subtitle; on: root.menu == 2; clicked => { root.open-menu(2, self.middle); } }
                     OverTool { tip: root.full ? T.t("退出全屏") : T.t("全屏"); keys: "F"; icon: Icons.expand; other: Icons.shrink; turned: root.full; clicked => { root.act("full"); } }
@@ -822,7 +833,8 @@ export component AppWindow inherits Window {
             x: (parent.width - self.width) / 2;
             y: parent.height - self.height - 16px;
             width: min(parent.width - 32px, 640px);
-            height: 48px;
+            height: 44px;
+            border-radius: P.r-side;
             ActBar { play => { root.act("play"); } }
         }
 
@@ -935,19 +947,6 @@ export component AppWindow inherits Window {
         }
     }
 
-    if root.panel-w > 0px: Panel {
-        x: root.width - root.panel-w;
-        y: title-bar.height;
-        width: root.panel-w - 8px;
-        height: root.height - title-bar.height - 8px;
-        desk: root.desk;
-        ways: root.ways;
-        parts: root.parts;
-        part-at: root.page-at;
-        pick-way(i) => { root.pick-way(i); }
-        pick-part(i) => { root.pick-part(i); }
-    }
-
     spots := SpotBar {
         x: 0;
         y: title-bar.height;
@@ -989,7 +988,7 @@ export component AppWindow inherits Window {
                 }
             }
             if trial.text == "": Label { accessible-role: none; x: 12px; text: T.t("输入文字以预览此字体"); color: P.ink3; }
-            if trial.text != "": IconButton { x: parent.width - 30px; y: 3px; side: 26px; icon-size: 14px; icon: Icons.cross; tip: T.t("清除"); below: true; clicked => { Doc.trial = ""; keys.focus(); } }
+            if trial.text != "": IconButton { x: parent.width - 29px; y: 3px; side: 26px; icon-size: 14px; icon: Icons.cross; tip: T.t("清除"); below: true; clicked => { Doc.trial = ""; keys.focus(); } }
         }
         Label { accessible-role: none; x: parent.width - 188px; text: T.t("大小"); font-size: 12px; color: P.ink2; }
         Slider { x: parent.width - 152px; y: 8px; width: 132px; height: 28px; label: T.t("大小"); value: Doc.trial-size; dragged(v) => { Doc.trial-size = v; Doc.try-out(); } }
@@ -1013,9 +1012,9 @@ export component AppWindow inherits Window {
         x: 0;
         y: root.height - root.foot-h;
         width: root.width - root.panel-w;
-        height: 48px;
-        Glass { x: 8px; y: 0; width: parent.width - 16px; height: 42px; of: sheet; }
-        ActBar { x: 8px; y: 0; width: parent.width - 16px; height: 42px; play => { root.act("play"); } }
+        height: 52px;
+        Glass { x: 8px; y: 0; width: parent.width - 16px; height: 44px; of: sheet; border-radius: P.r-side; }
+        ActBar { x: 8px; y: 0; width: parent.width - 16px; height: 44px; play => { root.act("play"); } }
     }
     if root.foot-h > 0px && (root.desk == Desk.table || root.draws || (root.desk == Desk.model && Side.tabs.length > 0)): Foot {
         x: 0;
@@ -1026,7 +1025,7 @@ export component AppWindow inherits Window {
         pick-coding(middle) => { root.lift-coding(middle); }
     }
     if root.foot-h > 0px && root.desk == Desk.slides: Notes { x: root.rail-w + 8px; y: root.height - root.foot-h; width: stage.width - 16px; }
-    if root.foot-h > 0px && root.desk == Desk.picture: Strip { x: 0; y: root.height - 86px; width: stage.width; }
+    if root.foot-h > 0px && root.desk == Desk.picture: Strip { x: 0; y: root.height - 88px; width: stage.width; }
     if root.foot-h > 0px && root.desk == Desk.book: Rectangle {
         x: root.rail-w;
         y: root.height - self.height;
@@ -1050,13 +1049,15 @@ export component AppWindow inherits Window {
         Drop {
             width: 100%;
             height: 100%;
+            firm: true;
+            radius: P.r-side;
             HorizontalLayout {
-                padding-left: 6px;
+                padding-left: 4px;
                 padding-right: 14px;
                 spacing: 10px;
                 VerticalLayout {
                     alignment: center;
-                    IconButton { bare: true; filled: true; icon-size: 24px; tip: root.playing ? T.t("暂停") : T.t("播放"); keys: "空格"; enabled: root.can-play; icon: Icons.play; other: Icons.pause; turned: root.playing; clicked => { root.act("play"); } }
+                    IconButton { bare: true; filled: true; round: P.r-side - 4px; icon-size: 24px; tip: root.playing ? T.t("暂停") : T.t("播放"); keys: "空格"; enabled: root.can-play; icon: Icons.play; other: Icons.pause; turned: root.playing; clicked => { root.act("play"); } }
                 }
                 Label { accessible-role: none; text: root.time-now; font-size: 12px; min-width: 32px; horizontal-alignment: right; }
                 Slider {
@@ -1076,9 +1077,9 @@ export component AppWindow inherits Window {
                 Label { accessible-role: none; text: root.time-total; font-size: 12px; min-width: 32px; color: P.ink3; }
                 VerticalLayout {
                     alignment: center;
-                    SpeedButton { bare: true; speed: root.speed; on: root.menu == 1; enabled: root.can-play; clicked => { root.open-menu(1, self.middle); } }
+                    SpeedButton { bare: true; round: P.r-side - 4px; speed: root.speed; on: root.menu == 1; enabled: root.can-play; clicked => { root.open-menu(1, self.middle); } }
                 }
-                Volume { bare: true; value: root.volume; muted: root.muted; mute => { root.act("mute"); } set(v) => { root.set-volume(v); } }
+                Volume { bare: true; curve: P.r-side - 4px; value: root.volume; muted: root.muted; mute => { root.act("mute"); } set(v) => { root.set-volume(v); } }
             }
         }
     }
@@ -1099,25 +1100,43 @@ export component AppWindow inherits Window {
             scroll-event(e) => { accept }
         }
     }
+    // 收起时多留一会儿，滑出去了再拿掉
+    if root.panel-on != 0 || root.panel-last != 0: Panel {
+        x: root.width - 264px + self.aside;
+        y: title-bar.height;
+        width: 256px;
+        at: root.panel-on != 0 ? root.panel-on : root.panel-last;
+        going: root.panel-on == 0;
+        gone => { root.panel-last = 0; }
+        height: root.height - title-bar.height - 8px;
+        desk: root.desk;
+        ways: root.ways;
+        parts: root.parts;
+        part-at: root.page-at;
+        pick-way(i) => { root.pick-way(i); }
+        pick-part(i) => { root.pick-part(i); }
+    }
+
     if rail.visible: Glass {
         x: rail.x;
         y: rail.y;
         width: rail.width;
         height: rail.height;
         of: sheet;
-        border-radius: P.r-board;
+        border-radius: P.r-side;
         opacity: rail.opacity;
     }
     rail := Rail {
-        property <bool> there: self.width > 0px;
-        rail-come := Spring { to: rail.there ? 1 : 0; speed: rail.there ? 16.53 : 1000; damp: rail.there ? 0.86 : 1; }
+        property <bool> there: root.rail-over || root.rail-there;
+        property <bool> leaving: !self.there && self.opacity > 0 && !root.bare && Side.has-rail;
+        rail-come := Spring { to: rail.there ? 1 : 0; speed: rail.there ? 16.53 : 22.44; damp: rail.there ? 0.86 : 1; }
         x: 8px - 24px * (1 - rail-come.now);
         opacity: self.there ? 1 : 0;
-        animate opacity { duration: self.there ? P.glide : 0ms; easing: ease-out; }
+        animate opacity { duration: self.there ? P.glide : P.glide * 0.75; easing: self.there ? ease-out : ease-in-out; }
         y: title-bar.height;
-        width: max(0px, (root.rail-over ? root.rail-room : root.rail-w) - 8px);
+        width: root.rail-room - 8px;
         height: root.height - title-bar.height - 8px;
-        visible: self.width > 0px;
+        visible: self.there || self.leaving;
         clip: true;
         accessible-role: navigation;
         accessible-label: T.t("侧栏");
@@ -1216,7 +1235,7 @@ export component AppWindow inherits Window {
             y: self.gap;
             width: parent.width - 2 * self.gap;
             height: parent.height - 2 * self.gap;
-            border-radius: P.r-card;
+            border-radius: P.r-board - self.gap;
             border-width: 2px;
             border-color: P.accent;
             background: P.accent.with-alpha(8%);
@@ -1264,9 +1283,10 @@ export component AppWindow inherits Window {
         // 全屏时收到上边外面去，要用再滑下来
         bar-come := Spring { to: root.bar-shown ? 1 : 0; speed: root.bar-shown ? 16.53 : 22.44; damp: root.bar-shown ? 0.86 : 1; }
         x: 0;
-        y: -52px * (1 - bar-come.now);
+        y: -56px * (1 - bar-come.now);
         width: root.width;
-        height: 44px;
+        // 四周都留 8px：长条两头的圆（16）和窗口的圆角（24）是同一个圆心
+        height: 48px;
         visible: bar-come.now > 0.01;
         accessible-role: banner;
         accessible-label: T.t("标题栏");
@@ -1279,8 +1299,8 @@ export component AppWindow inherits Window {
         HorizontalLayout {
             x: 8px;
             width: max(0px, tools.x - 8px - self.x);
-            padding-top: 6px;
-            padding-bottom: 6px;
+            padding-top: 8px;
+            padding-bottom: 8px;
             spacing: 8px;
             if root.name == "": HorizontalLayout {
                 padding-left: 6px;
@@ -1293,7 +1313,8 @@ export component AppWindow inherits Window {
                 Tool { tip: T.t("下一个文件"); keys: "Ctrl →"; enabled: root.has-files; move: Move.on; icon: Icons.right; clicked => { root.act("next"); } }
                 if Side.has-rail: Tool { tip: Side.rail-tip; keys: "C"; icon: Icons.rail; lit: root.narrow ? Side.rail-over : Side.rail; clicked => { Side.toggle-rail(); } }
             }
-            if root.name != "": Plate {
+            // 窄到连图标都放不下时不显示，免得被右边的工具盖住一半
+            if root.name != "" && tools.x - (Side.has-rail ? 120px : 88px) >= 48px: Plate {
                 VerticalLayout {
                     alignment: center;
                     // 还没认出是哪一类时先空着位置，文件名不会跳
@@ -1315,10 +1336,10 @@ export component AppWindow inherits Window {
 
         // 右边：这一类内容自己的工具，然后是对谁都一样的几个
         tools := HorizontalLayout {
-            x: parent.width - self.width - (root.full ? 8px : 146px);
+            x: parent.width - self.width - (root.full ? 8px : 148px);
             width: self.preferred-width;
-            padding-top: 6px;
-            padding-bottom: 6px;
+            padding-top: 8px;
+            padding-bottom: 8px;
             spacing: 8px;
             // 都没有的时候，空的一块不出来
             if root.zooms || root.measures || root.reads || root.desk == Desk.picture || root.desk == Desk.scan || root.desk == Desk.flash || root.desk == Desk.model || root.desk == Desk.table || (root.desk == Desk.midi && root.ways.length > 0 && !root.full): Group {
@@ -1416,15 +1437,15 @@ export component AppWindow inherits Window {
 
         // 系统的三个按钮：按得到的地方到窗口的角上，玻璃只是看得见的那一块
         if !root.full: Drop {
-            x: parent.width - 138px;
-            y: 6px;
+            x: parent.width - 140px;
+            y: 8px;
             width: 132px;
             height: 32px;
             HorizontalLayout {
                 x: 0;
-                y: -6px;
-                width: 138px;
-                height: 44px;
+                y: -8px;
+                width: 140px;
+                height: 48px;
                 CaptionButton { label: T.t("最小化"); icon: "M0 5h10"; clicked => { root.act("minimize"); } }
                 CaptionButton {
                     label: root.fills-screen ? T.c("窗口", "还原") : T.t("最大化");
@@ -1433,7 +1454,7 @@ export component AppWindow inherits Window {
                         : "M.5.5h9v9h-9z";
                     clicked => { root.act("maximize"); }
                 }
-                CaptionButton { beside: 6px; label: T.t("关闭"); danger: true; icon: "M.5.5l9 9M9.500.5l-9 9"; clicked => { root.act("close"); } }
+                CaptionButton { beside: 8px; label: T.t("关闭"); danger: true; icon: "M.5.5l9 9M9.500.5l-9 9"; clicked => { root.act("close"); } }
             }
         }
     }
@@ -1527,7 +1548,7 @@ export component AppWindow inherits Window {
 
     // 从下面的控件往上弹的菜单放在哪儿
     function above(height: length) -> length {
-        max(title-bar.height + 4px, (root.desk == Desk.music ? stage.y + stage.height - 4px - 64px : root.desk == Desk.midi ? root.height - 60px : stage.y + stage.height - play-bar.height - 24px) - height)
+        max(title-bar.height + 4px, (root.desk == Desk.music ? stage.y + stage.height - 4px - 64px : root.desk == Desk.midi ? root.height - 60px : stage.y + stage.height - play-bar.height - 16px) - height)
     }
 
     // 菜单里的单子多高：放不下时露出半行，看得出下面还有
@@ -1747,7 +1768,7 @@ export component AppWindow inherits Window {
         point-y: root.menu-y;
         width: 300px;
         height: coding-rows.preferred-height;
-        y: root.at-point ? root.menu-top(self.height) : root.coding-up ? max(title-bar.height + 2px, root.height - root.foot-h - 4px - self.height) : title-bar.height + 2px;
+        y: root.at-point ? root.menu-top(self.height) : root.coding-up ? max(title-bar.height, root.height - root.foot-h - 4px - self.height) : title-bar.height;
         coding-rows := VerticalLayout {
             padding-top: 8px;
             padding-bottom: 8px;
@@ -1770,7 +1791,7 @@ export component AppWindow inherits Window {
         going: root.menu != 10;
         label: T.t("更多");
         middle: root.menu-middle;
-        y: title-bar.height + 2px;
+        y: title-bar.height;
         width: max(232px, min(420px, more-rows.preferred-width));
         height: more-rows.preferred-height;
         more-rows := VerticalLayout {
@@ -1790,7 +1811,7 @@ export component AppWindow inherits Window {
         going: root.menu != 9;
         label: T.t("选择编辑软件");
         middle: root.menu-middle;
-        y: title-bar.height + 2px;
+        y: title-bar.height;
         width: 300px;
         height: editor-rows.preferred-height;
         editor-rows := VerticalLayout {
@@ -1831,7 +1852,7 @@ export component AppWindow inherits Window {
         going: root.menu != 6;
         label: T.t("翻页方式和页面颜色");
         middle: root.menu-middle;
-        y: title-bar.height + 2px;
+        y: title-bar.height;
         width: max(232px, flow-rows.preferred-width);
         height: flow-rows.preferred-height;
         flow-rows := VerticalLayout {
@@ -1859,7 +1880,7 @@ export component AppWindow inherits Window {
         going: root.menu != 7;
         label: root.desk == Desk.book ? T.t("字号、页面颜色和版式") : T.t("字号和背景颜色");
         middle: root.menu-middle;
-        y: title-bar.height + 2px;
+        y: title-bar.height;
         width: max(264px, letter-rows.preferred-width);
         height: letter-rows.preferred-height;
         letter-rows := VerticalLayout {
@@ -1891,4 +1912,15 @@ export component AppWindow inherits Window {
 
     // 都画完了：边上映出四周的那几块下一帧要用
     if P.liquid: Glass { of: last; width: 100%; height: 100%; border-radius: 0px; }
+
+    // （往外多画 1px，由窗口的圆角来裁：两条平滑的边正好重合的话，中间会透出亮的底色）
+    if root.rim: Rectangle {
+        x: -1px;
+        y: -1px;
+        width: parent.width + 2px;
+        height: parent.height + 2px;
+        border-radius: root.round > 0px ? root.round + 1px : 0px;
+        border-width: 2px;
+        border-color: #75757566;
+    }
 }

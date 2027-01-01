@@ -408,6 +408,8 @@ dependencies = [
  "specular-video",
  "sysinfo",
  "windows",
+ "windows-core",
+ "windows-numerics",
 ]
 
 [[package]]

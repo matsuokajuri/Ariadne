@@ -41,14 +41,14 @@ export global Kinds {
     }
 }
 
-// 图标垫一块自己颜色的底
+// 图标垫一块自己颜色的底。小的都放在两头是半圆的长条里，底也是圆的，和旁边的按钮一样；大的和板子一样圆。
 export component Tile inherits Rectangle {
     in property <string> icon;
     in property <color> tint;
     in property <length> size: 26px;
     width: root.size;
     height: root.size;
-    border-radius: root.size / 3;
+    border-radius: min(P.r-board, root.size / 2);
     background: root.tint.with-alpha(P.dark ? 17% : 13%);
     Icon { size: root.size * 0.64; commands: root.icon; ink: root.tint; }
 }

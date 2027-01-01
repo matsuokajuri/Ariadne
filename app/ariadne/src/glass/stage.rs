@@ -735,6 +735,7 @@ impl Stage {
             },
         };
         v.pull = v.make.swell;
+        v.layer.firm = t.kind == Kind::Button && t.own[0] > 0.5;
         v.own = !matches!(t.kind, Kind::Trigger | Kind::Panel | Kind::Tabs);
     }
 
@@ -1626,6 +1627,37 @@ mod tests {
             assert!(most > 1.005, "没有涨：{most}");
             let last = after[119];
             assert_eq!(last > 1.005, pointed, "停在 {last}");
+        }
+        CLOCK.set(None);
+    }
+
+    /// 贴着窗口角的整条：指着也不放大，离窗口的边一直一样远。别的按钮照样涨。
+    #[test]
+    fn a_firm_bar_never_swells() {
+        for firm in [false, true] {
+            let mut bar = told(2, Kind::Button);
+            bar.own[0] = f32::from(u8::from(firm)).into();
+            let mut s = Stage::default();
+            let mut most = 1.0_f64;
+            for i in 0..90 {
+                CLOCK.set(Some(f64::from(i) / 60.0));
+                s.step(1.0, [800.0, 600.0], Look::default(), false);
+                s.place(
+                    bar,
+                    &pane(
+                        bar.id,
+                        Sort::Button,
+                        [8.0, 540.0, 784.0, 52.0],
+                        16.0,
+                        (800, 600),
+                    ),
+                );
+                if i == 1 {
+                    s.hover(bar.id, true);
+                }
+                most = most.max(s.engine.views[&bar.id].layer.grow());
+            }
+            assert_eq!(most > 1.005, !firm, "{most}");
         }
         CLOCK.set(None);
     }

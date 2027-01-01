@@ -86,6 +86,7 @@ mod device;
 mod device_creation;
 mod instance;
 mod pipeline_desc;
+mod round;
 mod sampler;
 mod shader_compilation;
 mod suballocation;
@@ -93,6 +94,7 @@ mod tuning;
 mod types;
 mod view;
 
+pub use round::round;
 pub use tuning::{Tuning, TUNING};
 
 use alloc::{borrow::ToOwned as _, string::String, sync::Arc, vec::Vec};

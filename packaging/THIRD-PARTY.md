@@ -761,10 +761,11 @@ it compiles is unchanged (see libjxl below).
 
 wgpu-hal 30.0.1 (MIT OR Apache-2.0, © 2025 The gfx-rs developers; licence texts in the Rust crates
 section below) is vendored to `third_party/wgpu-hal`, without its examples, and used through
-`[patch.crates-io]`, with one change by Ariadne, recorded in
-`third_party/wgpu-hal/patches/ariadne-quicker-start.patch`: on DirectX 12 an application can ask that
-only the adapter Windows ranks first is opened, and that compiled shaders are kept in a directory of
-its own.
+`[patch.crates-io]`, with two changes by Ariadne, recorded in `third_party/wgpu-hal/patches`.
+`ariadne-quicker-start.patch`: on DirectX 12 an application can ask that only the adapter Windows
+ranks first is opened, and that compiled shaders are kept in a directory of its own.
+`ariadne-round-corners.patch`, on top of it: where a window's content is shown by DirectComposition,
+an application can have it cut to a rounded rectangle, and above a background of its own.
 
 ### i-slint-renderer-femtovg
 
@@ -787,7 +788,8 @@ changes by Ariadne to what the window tells screen readers, recorded in
 tree of its own, the text of a document, in the place of one of its elements; elements can have roles
 Slint has no name for, such as menus and headings; and pictures without a name, and texts that repeat
 the name of the control they are in, are left out. The same record holds a switch for automated checks,
-off in the application, that stops the clock animations and timers run on.
+off in the application, that stops the clock animations and timers run on; and the area in which a
+window's corner can be dragged is wider.
 
 ### accesskit_windows
 
