@@ -3355,6 +3355,7 @@ dependencies = [
  "lyon_path",
  "pin-weak",
  "rgb",
+ "swash",
  "wasm-bindgen",
  "web-sys",
  "wgpu",

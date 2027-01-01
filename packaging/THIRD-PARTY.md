@@ -776,7 +776,8 @@ Ariadne, recorded in `third_party/i-slint-renderer-femtovg/patches`. `ariadne-la
 wgpu, an application can have the window drawn into a floating-point texture and put it on the
 surface itself, for HDR output and display profiles, and an image can stand in for a floating-point
 texture. `ariadne-glass.patch`, on top of it: an application can draw some of the `backdrop-blur`s
-itself, with what is under them at hand.
+itself, with what is under them at hand; and text under a scale is rasterized for every frame from
+its outlines at rest, with swash, instead of stretched from pictures of its glyphs.
 
 ### i-slint-backend-winit
 

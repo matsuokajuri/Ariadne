@@ -41,6 +41,7 @@ mod itemrenderer;
 pub mod opengl;
 #[cfg(feature = "wgpu-30")]
 pub mod last_pass;
+mod scaled_text;
 #[cfg(feature = "wgpu-30")]
 pub mod wgpu;
 #[cfg(feature = "wgpu-30")]

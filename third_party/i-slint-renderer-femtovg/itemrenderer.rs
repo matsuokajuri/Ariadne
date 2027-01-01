@@ -34,7 +34,9 @@ use crate::images::TextureImporter;
 use super::PhysicalSize;
 use super::glass::{self, Pane};
 use super::images::{Texture, TextureCacheKey};
-use super::{PhysicalBorderRadius, PhysicalLength, PhysicalPoint, PhysicalRect, font_cache};
+use super::{
+    PhysicalBorderRadius, PhysicalLength, PhysicalPoint, PhysicalRect, font_cache, scaled_text,
+};
 
 pub(super) type FemtovgBoxShadowCache<R> = BoxShadowCache<ItemGraphicsCacheEntry<R>>;
 
@@ -86,6 +88,8 @@ struct State {
     /// Where the target lies in the window, in device pixels: how much larger it shows, then how
     /// far from the corner.
     lies: [f32; 4],
+    /// Where the origin would be on the target if nothing were scaled, in device pixels.
+    rest: [f32; 2],
 }
 
 pub struct GLItemRenderer<'a, R: femtovg::Renderer + TextureImporter> {
@@ -101,6 +105,8 @@ pub struct GLItemRenderer<'a, R: femtovg::Renderer + TextureImporter> {
     window: &'a i_slint_core::api::Window,
     scale_factor: ScaleFactor,
     text_layout_cache: &'a sharedparley::TextLayoutCache,
+    /// The point of the text being drawn that is on a whole pixel unless it is scaled.
+    text_anchor: [f32; 2],
     /// track the state manually since femtovg don't have accessor for its state
     state: Vec<State>,
     metrics: RenderingMetrics,
@@ -402,6 +408,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
             horizontal,
             vertical,
         );
+        self.text_anchor = [anchor.x, anchor.y];
         let restore = Self::pixel_align_origin(&mut self.canvas.borrow_mut(), anchor);
         sharedparley::draw_text(self, text, Some(self_rc), size, Some(self.text_layout_cache));
         if restore {
@@ -420,6 +427,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
             text_input.horizontal_alignment(),
             text_input.vertical_alignment(),
         );
+        self.text_anchor = [anchor.x, anchor.y];
         let restore = Self::pixel_align_origin(&mut self.canvas.borrow_mut(), anchor);
         sharedparley::draw_text_input(self, text_input, self_rc, size, self.text_layout_cache);
         if restore {
@@ -999,7 +1007,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
     fn translate(&mut self, distance: LogicalVector) {
         let physical_distance = distance * self.scale_factor;
         self.canvas.borrow_mut().translate(physical_distance.x, physical_distance.y);
-        let clip = &mut self.state.last_mut().unwrap().scissor;
+        let state = self.state.last_mut().unwrap();
+        state.rest[0] += physical_distance.x;
+        state.rest[1] += physical_distance.y;
+        let clip = &mut state.scissor;
         *clip = clip.translate(-distance)
     }
 
@@ -1047,7 +1058,8 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
 
 #[derive(Clone)]
 pub enum GlyphBrush {
-    Fill(femtovg::Paint),
+    /// The color, if it is a single one.
+    Fill(femtovg::Paint, Option<femtovg::Color>),
     Stroke(femtovg::Paint),
 }
 
@@ -1059,7 +1071,12 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
         brush: Brush,
         size: LogicalSize,
     ) -> Option<Self::PlatformBrush> {
-        self.brush_to_paint(brush, size * self.scale_factor).map(GlyphBrush::Fill)
+        let color = match &brush {
+            Brush::SolidColor(color) => Some(to_femtovg_color(color)),
+            _ => None,
+        };
+        let paint = self.brush_to_paint(brush, size * self.scale_factor)?;
+        Some(GlyphBrush::Fill(paint, color))
     }
 
     fn platform_brush_for_color(
@@ -1069,7 +1086,8 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
         if color.alpha() == 0 {
             None
         } else {
-            Some(GlyphBrush::Fill(femtovg::Paint::color(to_femtovg_color(color))))
+            let color = to_femtovg_color(color);
+            Some(GlyphBrush::Fill(femtovg::Paint::color(color), Some(color)))
         }
     }
 
@@ -1116,6 +1134,11 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
         let (dx, dy) =
             self.translation_origin().map_or((0., 0.), |(x, y)| (x - x.round(), y - y.round()));
         let mut canvas = self.canvas.borrow_mut();
+        let mut place = scaled_text::Place::new(
+            canvas.transform().0,
+            self.state.last().unwrap().rest,
+            self.text_anchor,
+        );
         let restore_alignment = Self::pixel_align_origin(&mut canvas, PhysicalPoint::default());
 
         // Where the glyphs are, without a look at each one's outline.
@@ -1147,12 +1170,38 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
             canvas.translate(0., -baseline);
         }
 
-        match &mut brush {
-            GlyphBrush::Fill(paint) => {
+        // Under a scale, one picture of the whole run instead of femtovg's of each glyph.
+        let scaled = match (&mut place, &brush) {
+            (Some(place), GlyphBrush::Fill(_, Some(color))) => {
+                place.lean = skew.map(|(degrees, at)| (degrees.to_radians().tan(), at));
+                Some((place, *color, glyphs_it.by_ref().collect::<Vec<_>>()))
+            }
+            _ => None,
+        };
+        let picture = scaled.as_ref().and_then(|(place, color, glyphs)| {
+            let picture = font_cache::FONT_CACHE.with(|cache| {
+                cache.borrow_mut().scaled.picture(
+                    (font_id, font),
+                    font_size.get(),
+                    normalized_coords,
+                    glyphs,
+                    place,
+                )
+            })?;
+            Some((picture, *color))
+        });
+        let glyphs_it = scaled.into_iter().flat_map(|(_, _, glyphs)| glyphs).chain(glyphs_it);
+        match (&mut brush, picture) {
+            (_, Some((picture, color))) => {
+                let drawn = Self::draw_coverage(&mut canvas, picture, color);
+                let textures = &self.textures_to_delete_after_flush;
+                textures.borrow_mut().extend(drawn.map(|id| Texture::adopt(&self.canvas, id)));
+            }
+            (GlyphBrush::Fill(paint, _), None) => {
                 paint.set_font_size(font_size.get());
                 canvas.fill_glyph_run(font_id, normalized_coords, glyphs_it, paint).unwrap();
             }
-            GlyphBrush::Stroke(paint) => {
+            (GlyphBrush::Stroke(paint), _) => {
                 paint.set_font_size(font_size.get());
                 canvas.stroke_glyph_run(font_id, normalized_coords, glyphs_it, paint).unwrap();
             }
@@ -1182,7 +1231,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
         border: Option<sharedparley::RectangleBorder<Self::PlatformBrush>>,
     ) {
         let fill_paint = match brush {
-            GlyphBrush::Fill(paint) => paint,
+            GlyphBrush::Fill(paint, _) => paint,
             GlyphBrush::Stroke(paint) => paint,
         };
 
@@ -1207,7 +1256,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
         let stroke_paint = border.and_then(|sharedparley::RectangleBorder { brush, width }| {
             (width.get() > 0.0).then(|| {
                 let mut paint = match brush {
-                    GlyphBrush::Fill(paint) => paint,
+                    GlyphBrush::Fill(paint, _) => paint,
                     GlyphBrush::Stroke(paint) => paint,
                 };
                 paint.set_line_width(width.get());
@@ -1259,7 +1308,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> LayerRenderer<'a> for GLItemRen
                 && size.height > 0
             {
                 let made = Cell::new(None);
-                glass(self.current_render_target(), GlassStep::Layer(size.width, size.height, &made));
+                glass(
+                    self.current_render_target(),
+                    GlassStep::Layer(size.width, size.height, &made),
+                );
                 if let Some(id) = made.get() {
                     return Some(Texture::adopt(&self.canvas, id));
                 }
@@ -1292,6 +1344,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> LayerRenderer<'a> for GLItemRen
             global_alpha: 1.,
             current_render_target: render_target,
             lies: [wide * a, tall * d, left + wide * x, top + tall * y],
+            rest: [-physical_origin.x, -physical_origin.y],
         };
 
         {
@@ -1362,7 +1415,9 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
                 global_alpha: 1.,
                 current_render_target: render_target,
                 lies: [1., 1., 0., 0.],
+                rest: [0., 0.],
             }],
+            text_anchor: [0.; 2],
             metrics: RenderingMetrics { layers_created: Some(0), ..Default::default() },
             glass,
             open_glass: None,
@@ -1438,6 +1493,30 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
         canvas.reset_transform();
         canvas.set_transform(&original_transform);
         result
+    }
+
+    /// Draws the pixels a run of text covers, one to one. The image has to live until the flush.
+    fn draw_coverage(
+        canvas: &mut Canvas<R>,
+        picture: scaled_text::Picture,
+        color: femtovg::Color,
+    ) -> Option<femtovg::ImageId> {
+        let scaled_text::Picture { pixels, left: x, top: y, width, height } = picture;
+        if width == 0 || height == 0 {
+            return None;
+        }
+        let image = imgref::Img::new(&pixels[..], width, height);
+        let id = canvas.create_image(image, femtovg::ImageFlags::NEAREST).ok()?;
+        let (w, h) = (width as f32, height as f32);
+        let mut paint = femtovg::Paint::image_tint(id, x, y, w, h, 0., color);
+        paint.set_anti_alias(false);
+        let mut path = femtovg::Path::new();
+        path.rect(x, y, w, h);
+        canvas.save();
+        canvas.reset_transform();
+        canvas.fill_path(&path, &paint);
+        canvas.restore();
+        Some(id)
     }
 
     // Aligns the canvas origin so that `origin + extra_offset` will end up on the device pixel

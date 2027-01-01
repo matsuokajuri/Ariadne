@@ -336,7 +336,7 @@ hayro-interpret = { path = "third_party/hayro-interpret" }
 wgpu-hal = { path = "third_party/wgpu-hal" }
 # Slint's femtovg renderer with a pass between the scene and the window's surface
 # (third_party/i-slint-renderer-femtovg/patches), for HDR output and display profiles, and with
-# glass that the application draws itself.
+# glass that the application draws itself, and letters that keep their shape while they are scaled.
 i-slint-renderer-femtovg = { path = "third_party/i-slint-renderer-femtovg" }
 # Slint's winit backend that lets the application give the accessibility tree of what it draws as
 # pictures (third_party/i-slint-backend-winit/patches): the text of pages, the cells of tables.

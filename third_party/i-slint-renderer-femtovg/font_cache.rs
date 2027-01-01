@@ -12,12 +12,13 @@ use std::collections::HashMap;
 pub struct FontCache {
     pub(crate) text_context: femtovg::TextContext,
     fonts: HashMap<(HashedBlob, u32), femtovg::FontId>,
+    pub(crate) scaled: crate::scaled_text::Outlines,
 }
 
 impl Default for FontCache {
     fn default() -> Self {
         let text_context = TextContext::default();
-        Self { text_context, fonts: Default::default() }
+        Self { text_context, fonts: Default::default(), scaled: Default::default() }
     }
 }
 

@@ -113,6 +113,9 @@ version = "1"
 [dependencies.rgb]
 version = "0.8.27"
 
+[dependencies.swash]
+version = "0.2.6"
+
 [dependencies.wgpu-30]
 version = "30"
 optional = true
