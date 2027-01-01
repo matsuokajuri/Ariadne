@@ -78,6 +78,8 @@ pub struct Engine {
     active: bool,
     /// 按着的鼠标：在哪、按在哪块玻璃上。
     beam: Option<([f64; 2], Option<Id>)>,
+    /// 按的地方里面没有会亮的玻璃：亮的是装着它的那块（对话框、卡片）。
+    pub around: Option<([f64; 2], Id)>,
     pub last: Option<f64>,
     /// 不要动画。
     pub still: bool,
@@ -109,6 +111,12 @@ impl Engine {
 
     pub fn pointer_gone(&mut self) {
         self.active = false;
+    }
+
+    /// `at` 在不在这块玻璃原来的位置里。
+    pub fn within(&self, id: Id, at: [f64; 2]) -> bool {
+        let host = self.views.get(&id).and_then(|v| v.host);
+        host.is_some_and(|h| (h.x..h.x + h.w).contains(&at[0]) && (h.y..h.y + h.h).contains(&at[1]))
     }
 
     pub fn enter(&mut self, id: Id) {
@@ -170,7 +178,7 @@ impl Engine {
     }
 
     pub fn up(&mut self) {
-        self.beam = None;
+        (self.beam, self.around) = (None, None);
         for (p, _) in self.popups.values_mut() {
             p.pressed = false;
         }
@@ -181,6 +189,24 @@ impl Engine {
             v.flash.held = false;
             v.light.press = false;
         }
+    }
+
+    /// 从一条玻璃上刚鼓出来的一滴，按下的时候还没有它：补上按着的那一小会儿（`held` 秒），再松开。
+    pub fn bud(&mut self, id: Id, at: [f64; 2], held: f64) {
+        let (Some((p, _)), Some(v)) = (self.popups.get_mut(&id), self.views.get_mut(&id)) else {
+            return;
+        };
+        let (Some(host), Some(m)) = (v.host, v.lens.as_ref()) else {
+            return;
+        };
+        let home = host.middle();
+        p.press([at[0] - home[0], at[1] - home[1]], [host.w, host.h]);
+        v.light.press_at(at, m);
+        for _ in 0..(held * 60.0).round() as usize {
+            p.step(1.0 / 60.0, self.still);
+            v.light.step(1.0 / 60.0, self.still);
+        }
+        (p.pressed, v.light.press) = (false, false);
     }
 
     /// 用键盘按下或松开。
@@ -267,6 +293,11 @@ impl Engine {
             if let Some((at, Some(over))) = self.beam
                 && over == *id
                 && v.light_of.is_none()
+            {
+                running |= v.light.press_at(at, m);
+            }
+            if let Some((at, over)) = self.around
+                && over == *id
             {
                 running |= v.light.press_at(at, m);
             }

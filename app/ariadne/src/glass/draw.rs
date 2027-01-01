@@ -28,12 +28,18 @@ pub enum Job {
     Look,
     /// 记下 `at` 这一块现在的样子。
     Mark,
+    /// 留下 `at` 这一块还没写字的样子，给这个编号的分段选择用。
+    Bare(u32),
     /// 把记下以后画上去的变模糊：标准差；只露出哪一块（左、上、宽、高）和它的圆角。
     Soft {
         sigma: f32,
         seen: [f64; 4],
         radius: f32,
     },
+    /// 留下 `at` 这一块画它以前的样子。
+    Before,
+    /// 整块画完了，把留下的盖回去几分：整块一起淡。
+    Fade(f32),
     /// 一块东西投在四周的影子：标准差、圆角、往下挪多少、多深。`at` 是那块东西自己。
     Cast {
         sigma: f32,
@@ -41,6 +47,21 @@ pub enum Job {
         down: f32,
         alpha: f32,
     },
+}
+
+impl Job {
+    /// 画的时候不看取来的画面。
+    fn blind(&self) -> bool {
+        self.noted() || matches!(self, Job::Cast { .. })
+    }
+
+    /// 自己不画玻璃，只记下或者改动已经画好的；不露出来也要做。
+    pub fn noted(&self) -> bool {
+        matches!(
+            self,
+            Job::Look | Job::Mark | Job::Bare(_) | Job::Soft { .. } | Job::Before | Job::Fade(_)
+        )
+    }
 }
 
 /// 一次绘制。
@@ -59,9 +80,11 @@ pub struct Shot {
     pub mirror: Option<Mirror>,
     /// 要取画布以外多远的画面。
     pub reach: f64,
-    /// 这一块不重新取，还用先前的：对话框用压暗以前的整个窗口；面板在它的按钮那里，用按钮取到的
-    /// （按钮的玻璃不该映进它自己打开的面板里），编号是哪颗按钮。
-    pub keep: Option<(Option<u32>, Room)>,
+    /// 透出的不是现在的窗口，是 `Job::Look` 存下的那一张：对话框和它里面的玻璃都透出后面的页面，
+    /// 看不见对话框自己（glass-dialog.tsx 的 `data-glass-skip`）。
+    pub whole: bool,
+    /// 面板在它的按钮那里不重新取，用按钮取到的（按钮的玻璃不该映进它自己打开的面板里），编号是哪颗按钮。
+    pub keep: Option<(u32, Room)>,
     /// 取到的留一份，给编号是这个的面板用。
     pub hold: Option<(u32, Room)>,
     /// 先垫几块颜色。
@@ -79,19 +102,23 @@ pub struct Under {
     /// 窗口上也要有：开关的槽。不然只是透过玻璃才看得到：分段选择的镜片还没变清的时候，底下是
     /// 选中那格的底色（glass-lens.tsx 的 `paintTrack`）。
     pub laid: bool,
+    /// 垫在字的底下：还没写字的样子留在这个编号下。
+    pub bare: Option<u32>,
 }
 
-/// 四周的画面：画布往外多远（像素），画成多大一张，旁边有哪几块玻璃和它们的圆角。
+/// 四周的画面：画布往外多远（像素），画成多大一张，一个点是几个像素，旁边有哪几块玻璃和它们的圆角。
 pub struct Mirror {
     pub reach: f64,
     pub size: [u32; 2],
+    pub one: f64,
     pub near: Vec<(Room, f32)>,
 }
 
-/// 映出来的四周，一块玻璃一格，都放在一张图里；格子之间空这么多，缩小几级以后才不会串。
-const GUTTER: u32 = 16;
-const MIRROR_LEVELS: u32 = 5;
-const MIRROR_WIDE: u32 = 1024;
+/// 映出来的四周，一块玻璃一格，都放在一张图里；缩小到第几级为止（算上原来的）。
+const MIRROR_LEVELS: u32 = 7;
+/// 每格从这个数的倍数开始，缩到最小一级还是各占各的。
+const TILE: u32 = 1 << (MIRROR_LEVELS - 1);
+const MIRROR_WIDE: u32 = 2048;
 const MIRROR_TALL: u32 = 2048;
 
 /// 缩小几级（算上原来的）。
@@ -101,7 +128,7 @@ const STEP: u32 = 256;
 /// 着色器每次读的数要从这个字节数的倍数开始。
 const SLOT: usize = size_of::<Uniforms>().next_multiple_of(256);
 /// 一共放得下几格，一帧里依次往后放：整帧一起提交，不能写在同一处。
-const SLOTS: usize = 384;
+const SLOTS: usize = 768;
 
 #[derive(Default)]
 pub struct Easel {
@@ -134,6 +161,12 @@ struct Tools {
     frost: Vec<wgpu::TextureView>,
     /// 要糊的那一块。
     inked: Option<Inked>,
+    /// 要整块淡的那一块：在哪儿，画它以前的样子，画完的样子。
+    fading: Option<(Room, wgpu::TextureView, wgpu::TextureView)>,
+    /// 正滑着的分段选择还没写字、写了字的样子，和在哪儿。
+    bare: HashMap<u32, (wgpu::TextureView, wgpu::TextureView, Room)>,
+    /// 存下的整个窗口，和多少次没用到了。
+    page: Option<(wgpu::Texture, u32)>,
     /// 开着面板的按钮各自取到的画面，和在哪儿。
     held: HashMap<u32, (wgpu::Texture, Room)>,
     empty: wgpu::TextureView,
@@ -243,8 +276,6 @@ pub fn around(all: Room, hole: Room) -> [Room; 4] {
 fn deepest(job: &Job) -> [usize; 2] {
     let up = |lod: f32, most: u32| (lod + 0.01).ceil().clamp(0.0, (most - 1) as f32) as usize;
     match job {
-        // 影子什么也不读；只取画面的，谁要用谁自己缩小。
-        Job::Look | Job::Mark | Job::Soft { .. } | Job::Cast { .. } => [0, 0],
         Job::Knob(u) => [up(u.uBlurC.max(u.uBlurE) + u.uBlurShift, LEVELS), 0],
         // 融在一起的，用的是两边的数混出来的。
         Job::Lens { parts, .. } if parts.near => [LEVELS, MIRROR_LEVELS].map(|n| n as usize - 1),
@@ -270,6 +301,8 @@ fn deepest(job: &Job) -> [usize; 2] {
                 up(log(soft * u.uAroundScale), MIRROR_LEVELS),
             ]
         }
+        // 影子什么也不读；只取画面的，谁要用谁自己缩小。
+        _ => [0, 0],
     }
 }
 
@@ -388,6 +421,9 @@ impl Tools {
             around: None,
             frost: Vec::new(),
             inked: None,
+            fading: None,
+            bare: HashMap::new(),
+            page: None,
             held: HashMap::new(),
             empty: texture(device, (1, 1), 1, PLAIN).create_view(&Default::default()),
             binds: RefCell::default(),
@@ -490,8 +526,12 @@ impl Tools {
         let to = target.texture();
         let (w, h, format) = (to.width(), to.height(), to.format());
 
-        // 第一格给取画面用，每块玻璃至多四格，垫的颜色另算。
-        let need = 1 + shots.iter().map(|s| 4 + 2 * s.under.len()).sum::<usize>();
+        // 第一格给取画面用，每块玻璃至多四格，垫的颜色和四周缩小的每一级另算。
+        let need = |s: &Shot| {
+            let levels = s.mirror.as_ref().map_or(0, |_| MIRROR_LEVELS as usize);
+            4 + 2 * s.under.len() + levels
+        };
+        let need = 1 + shots.iter().map(need).sum::<usize>();
         if need > SLOTS {
             return None;
         }
@@ -517,7 +557,7 @@ impl Tools {
         let cell = 1 << (LEVELS - 1);
         let kept_size = self.kept.as_ref()?.size;
         let reach = |s: &Shot| -> Option<Room> {
-            if matches!(s.job, Job::Mark | Job::Soft { .. }) {
+            if s.job.blind() {
                 return None;
             }
             let [x, y, wide, tall] = s.at;
@@ -541,26 +581,34 @@ impl Tools {
         let holes: Vec<Room> = shots.iter().filter_map(|s| Some(s.keep?.1)).collect();
 
         let halve = self.pipes.get(from.format(), Pipe::Page("half_"));
+        self.look(device, enc, from, shots);
         let kept = self.kept.as_ref()?;
-        let taken = regions
-            .iter()
-            .flat_map(|r| match holes.iter().find(|hole| meet(**hole, *r)) {
-                Some(hole) => around(*r, *hole).to_vec(),
-                None => vec![*r],
-            })
-            .map(|[l, t, r, b]| {
-                let (w, h) = kept.window;
-                [l.min(w), t.min(h), r.min(w), b.min(h)]
-            })
-            .filter(|[l, t, r, b]| r > l && b > t);
-        for [l, t, r, b] in taken {
-            copy(enc, (from, [l, t]), (&kept.texture, [l, t]), [l, t, r, b]);
+        let take = |enc: &mut wgpu::CommandEncoder, from: &wgpu::Texture, [l, t, r, b]: Room| {
+            let (w, h) = kept.window;
+            let [l, t, r, b] = [l.min(w), t.min(h), r.min(w), b.min(h)];
+            if r > l && b > t {
+                copy(enc, (from, [l, t]), (&kept.texture, [l, t]), [l, t, r, b]);
+            }
+        };
+        let page = self.page.as_ref().filter(|_| shots.iter().any(|s| s.whole));
+        if let Some((page, _)) = page {
+            regions.iter().for_each(|r| take(enc, page, *r));
+            let now = shots.iter().filter(|s| !s.whole).filter_map(reach);
+            now.for_each(|r| take(enc, from, r));
+        } else {
+            for r in &regions {
+                let parts = match holes.iter().find(|hole| meet(**hole, *r)) {
+                    Some(hole) => around(*r, *hole).to_vec(),
+                    None => vec![*r],
+                };
+                parts.into_iter().for_each(|r| take(enc, from, r));
+            }
         }
         for s in shots {
             if let Some((id, room)) = s.hold {
                 self.hold(device, enc, id, room);
             }
-            if let Some((Some(id), _)) = s.keep {
+            if let Some((id, _)) = s.keep {
                 self.back(enc, id);
             }
         }
@@ -572,12 +620,12 @@ impl Tools {
                 tiles.push(None);
                 continue;
             };
-            let [w, h] = m.size.map(|v| (v + 2 * GUTTER).next_multiple_of(GUTTER));
+            let [w, h] = m.size.map(|v| v.next_multiple_of(TILE));
             if x + w > MIRROR_WIDE {
                 (x, y, row) = (0, y + row, 0);
             }
             let fits = w <= MIRROR_WIDE && y + h <= MIRROR_TALL;
-            tiles.push(fits.then_some([x, y, w, h]));
+            tiles.push(fits.then_some([x, y, m.size[0], m.size[1]]));
             if fits {
                 x += w;
                 row = row.max(h);
@@ -600,7 +648,7 @@ impl Tools {
         let after = self.after.clone()?;
         if let Some((_, levels)) = self.around.clone() {
             let pipe = self.pipes.get(PLAIN, Pipe::Page("mirrored"));
-            let halve = self.pipes.get(PLAIN, Pipe::Page("half_"));
+            let shrink = self.pipes.get(PLAIN, Pipe::Page("shrunk"));
             let kept = self.kept.as_ref()?;
             let (all, empty) = (&kept.all, &self.empty);
             let bind = self.reads(device, &[all, &after, empty, empty]);
@@ -610,16 +658,16 @@ impl Tools {
                     continue;
                 };
                 let size = m.size.map(|v| v as f32);
-                let one = (s.at[2] / s.grow + 2.0 * m.reach) / f64::from(m.size[0]) * s.grow;
                 let mut v = [0.0_f32; 52];
+                v[8..10].copy_from_slice(&[kept.window.0 as f32, kept.window.1 as f32]);
                 v[..8].copy_from_slice(&[
-                    (x + GUTTER) as f32,
-                    (y + GUTTER) as f32,
+                    x as f32,
+                    y as f32,
                     size[0],
                     size[1],
                     (s.page[0] - m.reach * s.grow) as f32,
                     (s.page[1] - m.reach * s.grow) as f32,
-                    one as f32,
+                    (m.one * s.grow) as f32,
                     0.0,
                 ]);
                 let near = m.near.iter().filter(|(room, _)| self.left.contains(room));
@@ -640,13 +688,23 @@ impl Tools {
             let deep = if tall > 0 { deep_around } else { 0 };
             for i in 1..=deep {
                 let bind = self.reads(device, &[&levels[i - 1]]);
-                let step = Step {
-                    pipe: halve.clone(),
-                    bind,
-                    slot: taking,
-                    room: [0, 0, MIRROR_WIDE >> i, tall >> i],
+                let part = |[x, y, w, h]: [u32; 4], i: usize| {
+                    [x >> i, y >> i, (w >> i).max(1), (h >> i).max(1)]
                 };
-                pass(enc, &levels[i], false, &[step]);
+                let mut steps = Vec::new();
+                for tile in tiles.iter().flatten() {
+                    let (to, from) = (part(*tile, i), part(*tile, i - 1));
+                    let mut v = [0.0_f32; 8];
+                    v[..4].copy_from_slice(&to.map(|v| v as f32));
+                    v[4..].copy_from_slice(&from.map(|v| v as f32));
+                    steps.push(Step {
+                        pipe: shrink.clone(),
+                        bind: bind.clone(),
+                        slot: put(bytemuck::cast_slice(&v)),
+                        room: [to[0], to[1], to[0] + to[2], to[1] + to[3]],
+                    });
+                }
+                pass(enc, &levels[i], false, &steps);
             }
         }
 
@@ -680,6 +738,39 @@ impl Tools {
                     slot,
                     room,
                 };
+                if let Some((bare, now, at)) = b.bare.and_then(|id| self.bare.get(&id)) {
+                    copy(
+                        enc,
+                        (&self.kept.as_ref()?.texture, [at[0], at[1]]),
+                        (now.texture(), [0; 2]),
+                        *at,
+                    );
+                    let empty = &self.empty;
+                    laid.push(Step {
+                        pipe: self.pipes.get(from.format(), Pipe::Page("inlaid")),
+                        bind: self.reads(device, &[bare, now, empty, empty]),
+                        slot: put(bytemuck::cast_slice(&[
+                            v[0],
+                            v[1],
+                            v[2],
+                            v[3],
+                            0.0,
+                            v[4],
+                            0.0,
+                            0.0,
+                            red,
+                            green,
+                            blue,
+                            deep,
+                            at[0] as f32,
+                            at[1] as f32,
+                            0.0,
+                            0.0,
+                        ])),
+                        room,
+                    });
+                    continue;
+                }
                 laid.push(step(from.format(), slot([0; 2], 0.0), room));
                 if b.laid {
                     let slot = slot(s.off, layer_tall);
@@ -718,6 +809,18 @@ impl Tools {
         let all = self.kept.as_ref()?.all.clone();
         // 记下现在的样子；记过的，算出后来画上去了什么。
         for s in shots {
+            if let Job::Bare(id) = s.job {
+                self.bare(device, enc, from, id, inside(s.at, (w, h)));
+                continue;
+            }
+            if let Job::Before = s.job {
+                self.before(device, enc, from, inside(s.at, (w, h)));
+                continue;
+            }
+            if let (Job::Fade(_), Some((at, _, now))) = (&s.job, &self.fading) {
+                copy(enc, (from, [at[0], at[1]]), (now.texture(), [0; 2]), *at);
+                continue;
+            }
             let room = match s.job {
                 Job::Mark => inside(s.at, (w, h)),
                 Job::Soft { .. } => self.inked.as_ref().and_then(|i| i.room),
@@ -763,7 +866,29 @@ impl Tools {
                     let slot = put(bytemuck::bytes_of(&u));
                     (self.pipes.get(format, Pipe::Knob), plain.clone(), slot)
                 }
-                Job::Look | Job::Mark => continue,
+                Job::Look | Job::Mark | Job::Bare(_) | Job::Before => continue,
+                Job::Fade(left) => {
+                    let Some((at, before, now)) = &self.fading else {
+                        continue;
+                    };
+                    let slot = put(bytemuck::cast_slice(&told([
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.0,
+                        *left,
+                        0.0,
+                        0.0,
+                        0.0,
+                        at[0] as f32,
+                        at[1] as f32,
+                        0.0,
+                        0.0,
+                    ])));
+                    let empty = &self.empty;
+                    let bind = self.reads(device, &[now, before, empty, empty]);
+                    (self.pipes.get(format, Pipe::Page("faded")), bind, slot)
+                }
                 Job::Soft {
                     sigma,
                     seen,
@@ -833,15 +958,8 @@ impl Tools {
                     // 原版给大块磨砂的底图是缩小过的，读的时候要少缩几级；这里读的是原样大小的。
                     u.uBackSkip = 0.0;
                     // 四周的画面：画布往外放一圈，单位是设计单位。放不下就直接读窗口的。
-                    if let (Some(m), Some([x, y, ..])) = (&s.mirror, *tile) {
-                        let around = around.texture();
-                        let (w, h) = (around.width() as f32, around.height() as f32);
-                        u.uPageAround = [
-                            (x + GUTTER) as f32 / w,
-                            (y + GUTTER) as f32 / h,
-                            m.size[0] as f32 / w,
-                            m.size[1] as f32 / h,
-                        ];
+                    if let Some(tile) = tile {
+                        u.uAroundTile = tile.map(|v| v as f32);
                     } else {
                         u.uAroundScale = u.uUnit;
                         let k = f64::from(u.uUnit) * s.grow;
@@ -903,6 +1021,91 @@ impl Tools {
         pass(enc, target, false, &steps);
         queue.write_buffer(&self.uniforms, (first * SLOT) as u64, &numbers);
         Some(())
+    }
+
+    /// 把现在的整个窗口存下来；好一阵没有谁要看，就不占着地方了。
+    fn look(
+        &mut self,
+        device: &wgpu::Device,
+        enc: &mut wgpu::CommandEncoder,
+        from: &wgpu::Texture,
+        shots: &[Shot],
+    ) {
+        if shots.iter().any(|s| matches!(s.job, Job::Look)) {
+            let (w, h, format) = (from.width(), from.height(), from.format());
+            let fits = |t: &wgpu::Texture| (t.width(), t.height(), t.format()) == (w, h, format);
+            let old = self.page.take().map(|(t, _)| t).filter(fits);
+            let to = old.unwrap_or_else(|| texture(device, (w, h), 1, format));
+            copy(enc, (from, [0, 0]), (&to, [0, 0]), [0, 0, w, h]);
+            self.page = Some((to, 0));
+        } else if let Some((_, idle)) = &mut self.page {
+            *idle = if shots.iter().any(|s| s.whole) {
+                0
+            } else {
+                *idle + 1
+            };
+            if *idle > 600 {
+                self.page = None;
+            }
+        }
+    }
+
+    /// 留下整块淡的东西画以前的样子。
+    fn before(
+        &mut self,
+        device: &wgpu::Device,
+        enc: &mut wgpu::CommandEncoder,
+        from: &wgpu::Texture,
+        room: Option<Room>,
+    ) {
+        let old = self.fading.take();
+        let Some(at) = room else {
+            return;
+        };
+        let (format, size) = (from.format(), (at[2] - at[0], at[3] - at[1]));
+        let fits = |t: &wgpu::Texture| t.format() == format && (t.width(), t.height()) == size;
+        let (before, now) = old
+            .filter(|(_, t, _)| fits(t.texture()))
+            .map(|(_, before, now)| (before, now))
+            .unwrap_or_else(|| {
+                let one = || texture(device, size, 1, format).create_view(&Default::default());
+                (one(), one())
+            });
+        copy(enc, (from, [at[0], at[1]]), (before.texture(), [0; 2]), at);
+        self.fading = Some((at, before, now));
+    }
+
+    /// 留下还没写字的样子。
+    fn bare(
+        &mut self,
+        device: &wgpu::Device,
+        enc: &mut wgpu::CommandEncoder,
+        from: &wgpu::Texture,
+        id: u32,
+        room: Option<Room>,
+    ) {
+        let old = self.bare.remove(&id);
+        let Some(at) = room else {
+            return;
+        };
+        let (format, size) = (from.format(), (at[2] - at[0], at[3] - at[1]));
+        let fits = |(t, _, _): &(wgpu::TextureView, wgpu::TextureView, Room)| {
+            let t = t.texture();
+            t.format() == format && (t.width(), t.height()) == size
+        };
+        let (bare, now) = old.filter(fits).map_or_else(
+            || {
+                let one = || texture(device, size, 1, format).create_view(&Default::default());
+                (one(), one())
+            },
+            |(bare, now, _)| (bare, now),
+        );
+        copy(enc, (from, [at[0], at[1]]), (bare.texture(), [0; 2]), at);
+        // 同时滑着的没有几个，剩下的是早先的。
+        if self.bare.len() > 3 {
+            self.bare.clear();
+        }
+        self.bare.insert(id, (bare, now, at));
     }
 
     /// 取到的画面留一份。

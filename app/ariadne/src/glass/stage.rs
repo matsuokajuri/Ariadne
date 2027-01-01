@@ -58,9 +58,31 @@ enum Kind {
     Sheet,
     /// 记下这时候的样子，后面的 `Soft` 只糊这以后画上去的
     Mark,
+    /// 在分段选择的底和字之间：滑动的那块要知道没有字的时候底下是什么样
+    Bare,
+    /// 在整块一起淡的东西前面：留下画它以前的样子
+    Before,
+    /// 在它后面、一样的地方：按 `a` 把留下的盖回去几分
+    Fade,
 }
 
-const KINDS: [Kind; 17] = [
+impl Kind {
+    /// 自己不是玻璃，只说明画到了哪一步。
+    fn note(self) -> bool {
+        matches!(
+            self,
+            Kind::Soft
+                | Kind::Mark
+                | Kind::Last
+                | Kind::Page
+                | Kind::Bare
+                | Kind::Before
+                | Kind::Fade
+        )
+    }
+}
+
+const KINDS: [Kind; 20] = [
     Kind::Button,
     Kind::Card,
     Kind::Clear,
@@ -78,6 +100,9 @@ const KINDS: [Kind; 17] = [
     Kind::Page,
     Kind::Sheet,
     Kind::Mark,
+    Kind::Bare,
+    Kind::Before,
+    Kind::Fade,
 ];
 
 /// 界面现在的样子。
@@ -186,8 +211,16 @@ struct Stage {
     moving: bool,
     /// 鼠标在哪几块上面：里面的滑块和外面的一条可以同时在。
     hovered: Vec<Id>,
+    /// 被打开的菜单盖住了、鼠标其实还在上面的。
+    lingering: Vec<Id>,
     /// 按下了，但还不知道按在谁身上（手指点的，悬停来得晚一点）。
     pressing: Option<[f64; 2]>,
+    /// 刚按下的地方，还没说亮的是哪一块。
+    struck: Option<[f64; 2]>,
+    /// 最近一次按在哪儿、什么时候按下的。
+    pressed: Option<([f64; 2], f64)>,
+    /// 装东西的玻璃，按画的先后；有对话框开着的时候只有它和它上面的。
+    surfaces: (u64, Vec<Id>),
     /// 正按着、拖着的滑块或者分段选择。
     grabbed: Option<Id>,
     /// 滑块、开关按着的那点光从鼠标那儿来。
@@ -234,6 +267,12 @@ fn slow() -> f64 {
 #[cfg(feature = "script")]
 pub fn set_clock(seconds: Option<f64>) {
     CLOCK.set(seconds);
+}
+
+/// 时间停住，再往前走这么多秒。
+#[cfg(feature = "script")]
+pub fn pass(seconds: f64) {
+    CLOCK.set(Some(now() + seconds));
 }
 
 fn on<T>(f: impl FnOnce(&mut Stage) -> T) -> T {
@@ -329,6 +368,7 @@ where
 pub fn pointer(at: [f64; 2]) {
     on(|s| {
         s.engine.pointer(at);
+        s.left(Some(at));
         if let Some((beam, _)) = &mut s.beam {
             *beam = at;
         }
@@ -341,12 +381,17 @@ pub fn struck() {
 }
 
 pub fn pointer_gone() {
-    on(|s| s.engine.pointer_gone());
+    on(|s| {
+        s.engine.pointer_gone();
+        s.left(None);
+    });
 }
 
 pub fn down(at: [f64; 2]) {
     on(|s| {
         s.by_key = false;
+        s.struck = Some(at);
+        s.pressed = Some((at, now()));
         s.engine.pointer(at);
         match s.topmost() {
             Some(id) => s.press(id, at),
@@ -358,7 +403,7 @@ pub fn down(at: [f64; 2]) {
 pub fn up() {
     on(|s| {
         s.engine.up();
-        (s.pressing, s.beam) = (None, None);
+        (s.pressing, s.beam, s.struck) = (None, None, None);
     });
 }
 
@@ -389,15 +434,40 @@ pub fn uninstall() {
 impl Stage {
     fn hover(&mut self, id: Id, over: bool) {
         self.hovered.retain(|h| *h != id);
+        self.lingering.retain(|h| *h != id);
         if over {
             self.hovered.push(id);
             self.engine.enter(id);
             if let Some(at) = self.pressing.take() {
                 self.press(id, at);
             }
+        } else if self.covered(id) {
+            self.lingering.push(id);
         } else {
             self.engine.leave(id);
         }
+    }
+
+    /// 鼠标没动，是打开的菜单盖住了它：还算指着。
+    fn covered(&self, id: Id) -> bool {
+        let open = self
+            .engine
+            .popups
+            .iter()
+            .any(|(other, (p, panel))| *other != id && *panel != id && !p.shut());
+        open && self.engine.within(id, self.engine.pointing())
+    }
+
+    /// 鼠标挪到了 `at`（`None` 是离开了窗口）：挪出去的那几块不再算指着。
+    fn left(&mut self, at: Option<[f64; 2]>) {
+        let engine = &mut self.engine;
+        self.lingering.retain(|id| {
+            let on = at.is_some_and(|at| engine.within(*id, at));
+            if !on {
+                engine.leave(*id);
+            }
+            on
+        });
     }
 
     /// 按在谁身上：一条玻璃上的滑块、分段选择自己管自己，外面那条不跟着动。
@@ -476,6 +546,9 @@ impl Stage {
         }
         self.sweep();
         self.notice();
+        if let Some(at) = self.struck.take() {
+            self.engine.around = self.surface_at(at).map(|id| (at, id));
+        }
         let mut running = self.engine.frame(now);
         let dt = self.last.map_or(1.0 / 60.0, |l| (now - l).min(1.0 / 30.0));
         for (id, k) in &mut self.knobs {
@@ -518,14 +591,34 @@ impl Stage {
         }
     }
 
+    /// 按在这儿，亮的是哪块装东西的玻璃。里面有自己会亮的（按钮、滑到这儿的那块）就没有；分段选择的
+    /// 底自己不亮。滑块、开关另算，按它们的时候外面那块照样亮。
+    fn surface_at(&self, at: [f64; 2]) -> Option<Id> {
+        let within = |id: &Id| self.engine.within(*id, at);
+        if self.hovered.iter().any(|id| self.knobs.contains_key(id)) {
+            let bar = |id: &&Id| !self.knobs.contains_key(id) && within(id);
+            if let Some(id) = self.hovered.iter().rfind(bar) {
+                return Some(*id);
+            }
+        }
+        let surface = self.surfaces.1.iter().rfind(|id| within(id)).copied()?;
+        let lit = self.hovered.iter().any(|id| {
+            *id != surface
+                && match self.knobs.get(id) {
+                    Some(_) => false,
+                    None if self.engine.tabs.contains_key(id) => {
+                        let lens = self.engine.views.get(id).and_then(|v| v.lens.as_ref());
+                        lens.is_some() && within(id)
+                    }
+                    None => !self.surfaces.1.contains(id),
+                }
+        });
+        (!lit).then_some(surface)
+    }
+
     /// 这一点上会打开面板的按钮。
     fn host_at(&self, at: [f64; 2]) -> Option<Id> {
-        let on = |id: &&Id| {
-            let host = self.engine.views.get(id).and_then(|v| v.host);
-            host.is_some_and(|h| {
-                (h.x..h.x + h.w).contains(&at[0]) && (h.y..h.y + h.h).contains(&at[1])
-            })
-        };
+        let on = |id: &&Id| self.engine.within(**id, at);
         let now = self
             .seen
             .iter()
@@ -653,8 +746,17 @@ impl Stage {
         }
         let old = self.seen.insert(t.id, (t, self.frame));
         let fresh = old.is_none_or(|(o, _)| o != t);
+        if self.surfaces.0 != self.frame || t.kind == Kind::Page {
+            self.surfaces = (self.frame, Vec::new());
+        }
+        if matches!(
+            t.kind,
+            Kind::Card | Kind::Clear | Kind::Dialog | Kind::Toast | Kind::Sheet
+        ) {
+            self.surfaces.1.push(t.id);
+        }
         match t.kind {
-            Kind::Soft | Kind::Mark | Kind::Last | Kind::Page => {}
+            kind if kind.note() => {}
             Kind::Slider | Kind::Switch | Kind::Check => {
                 let (kind, unit) = match t.kind {
                     Kind::Slider => (knob::Kind::Slider { length: w }, h / knob::slider::TRACK),
@@ -722,6 +824,12 @@ impl Stage {
                     v.lens = v.layer.lens(&v.make, &host, v.stretch);
                 } else if t.kind == Kind::Trigger && (new || moved) {
                     self.engine.remeasure(t.id);
+                    if let Some((at, since)) = self.pressed.filter(|_| new && !self.by_key)
+                        && (x..x + w).contains(&at[0])
+                        && (y..y + h).contains(&at[1])
+                    {
+                        self.engine.bud(t.id, at, (now() - since).min(0.25));
+                    }
                 }
             }
         }
@@ -748,6 +856,7 @@ impl Stage {
         if p.panel.is_none() {
             // 这一帧按钮已经按没有面板画了，面板从下一帧开始，不然会盖住按钮上的字。
             p.panel = Some(to);
+            p.late = p.grows();
             self.fresh = true;
         } else if p.panel != Some(to) {
             p.panel = Some(to);
@@ -781,10 +890,7 @@ impl Stage {
             .seen
             .iter()
             .filter(|(other, (t, when))| {
-                **other / 2 != id / 2
-                    && !own(**other)
-                    && !matches!(t.kind, Kind::Soft | Kind::Mark | Kind::Last | Kind::Page)
-                    && *when >= self.drawn[1]
+                **other / 2 != id / 2 && !own(**other) && !t.kind.note() && *when >= self.drawn[1]
             })
             .filter_map(|(other, _)| self.body(*other, dpr))
             .filter(|(r, _)| {
@@ -798,6 +904,7 @@ impl Stage {
         Some(Mirror {
             reach: reach * dpr,
             size: [side(m.width), side(m.height)],
+            one: dpr / AROUND_SCALE,
             near,
         })
     }
@@ -836,7 +943,19 @@ impl Stage {
             radius: m.radius * dpr,
             color: [0.0, 0.0, 0.0, PICKED[dark] * left as f32],
             laid: false,
+            bare: Some(t.id),
         })
+    }
+
+    /// 分段选择上滑的那块停着，什么也没有；`t` 是它，或者它的 `Bare`。
+    fn still(&self, t: Told) -> bool {
+        let id = match t.kind {
+            Kind::Tabs => t.id,
+            Kind::Bare => t.own[0] as Id,
+            _ => return false,
+        };
+        let v = self.engine.views.get(&id);
+        v.is_none_or(|v| v.lens.is_none())
     }
 
     /// 这块玻璃这一帧要画的。
@@ -874,11 +993,17 @@ impl Stage {
         let zoom = zoom(p, dpr);
         match t.kind {
             Kind::Last => {}
-            Kind::Page => {
-                self.held = self.frame;
+            Kind::Bare if self.still(t) => {}
+            Kind::Page | Kind::Bare => {
+                let job = if t.kind == Kind::Page {
+                    self.held = self.frame;
+                    Job::Look
+                } else {
+                    Job::Bare(t.own[0] as Id)
+                };
                 let at = p.place.map(f64::from);
                 into.push(Shot {
-                    job: Job::Look,
+                    job,
                     at,
                     page: [at[0], at[1]],
                     grow: 1.0,
@@ -886,6 +1011,29 @@ impl Stage {
                     rooms: Vec::new(),
                     mirror: None,
                     reach: 0.0,
+                    whole: false,
+                    keep: None,
+                    hold: None,
+                    under: Vec::new(),
+                    off: [0; 2],
+                });
+            }
+            Kind::Before | Kind::Fade => {
+                let at = p.place.map(f64::from);
+                into.push(Shot {
+                    job: if t.kind == Kind::Before {
+                        Job::Before
+                    } else {
+                        Job::Fade(t.own[0].clamp(0.0, 1.0) as f32)
+                    },
+                    at,
+                    page: [at[0], at[1]],
+                    grow: 1.0,
+                    shown: 1.0,
+                    rooms: rooms(at, None),
+                    mirror: None,
+                    reach: 0.0,
+                    whole: false,
                     keep: None,
                     hold: None,
                     under: Vec::new(),
@@ -920,6 +1068,7 @@ impl Stage {
                     rooms: rooms(at, None),
                     mirror: None,
                     reach: 0.0,
+                    whole: false,
                     keep: None,
                     hold: None,
                     under: Vec::new(),
@@ -943,6 +1092,7 @@ impl Stage {
                         radius: h / 2.0,
                         color: [r as f32, g as f32, b as f32, a * p.opacity],
                         laid: true,
+                        bare: None,
                     };
                     under.push(groove(GROOVE[usize::from(k.dark)], 1.0));
                     if lit > 0.0 {
@@ -962,6 +1112,7 @@ impl Stage {
                     rooms: rooms(at, None),
                     mirror: None,
                     reach: 16.0,
+                    whole: false,
                     keep: None,
                     hold: None,
                     under,
@@ -969,10 +1120,10 @@ impl Stage {
                 });
             }
             _ => {
+                // 几选一里滑动的那一块放大的是底下的字，看的是窗口。
+                let whole = self.held == self.frame && t.kind != Kind::Tabs;
+                let before = into.len();
                 let mut keep = None;
-                if t.kind == Kind::Dialog && self.held == self.frame {
-                    keep = Some((None, [0, 0, u32::MAX, u32::MAX]));
-                }
                 let cast: &[Fallen] = match t.kind {
                     Kind::Dialog => &STANDS,
                     Kind::Toast => &DRIFTS,
@@ -1012,8 +1163,11 @@ impl Stage {
                     keep = trigger
                         .and_then(|v| v.lens.as_ref())
                         .map(|m| canvas(m, dpr))
-                        .map(|at| (Some(t.id - 1), hole(at)));
+                        .filter(|_| !whole)
+                        .map(|at| (t.id - 1, hole(at)));
                 }
+                // 影子跟着它的玻璃一起画。
+                into[before..].iter_mut().for_each(|s| s.whole = whole);
                 let Some(v) = self.engine.views.get(&t.id) else {
                     return;
                 };
@@ -1023,7 +1177,7 @@ impl Stage {
                 let from = canvas(m, dpr);
                 let open = self.engine.popups.get(&t.id);
                 let hold = open
-                    .filter(|(p, _)| p.panel.is_some())
+                    .filter(|(p, _)| p.panel.is_some() && !whole)
                     .map(|_| (t.id, hole(from)));
                 let mut at = from;
                 (at[2], at[3]) = (
@@ -1070,6 +1224,7 @@ impl Stage {
                     rooms: rooms(at, v.cut),
                     mirror: self.mirror(t.id, m, at, dpr, grow).filter(|_| !thrifty),
                     reach: m.around().unwrap_or(0.0) * dpr * grow + 16.0,
+                    whole,
                     keep,
                     hold,
                     under: self.under(t, m, from, dpr).into_iter().collect(),
@@ -1155,6 +1310,7 @@ fn shadows(
                 rooms: rooms(wide, None),
                 mirror: None,
                 reach: 0.0,
+                whole: false,
                 keep: None,
                 hold: None,
                 under: Vec::new(),
@@ -1211,13 +1367,7 @@ impl glass::Glass for Glazier {
 
     /// 分段选择上滑的那块，停着的时候什么也没有：不用等底下的字画好，旁边的就能一起画。
     fn rests(&mut self, p: &Pane) -> bool {
-        let tabs = told(p).filter(|t| t.kind == Kind::Tabs);
-        tabs.is_some_and(|t| {
-            on(|s| {
-                let v = s.engine.views.get(&t.id);
-                v.is_none_or(|v| v.lens.is_none())
-            })
-        })
+        told(p).is_some_and(|t| on(|s| s.still(t)))
     }
 }
 
@@ -1265,12 +1415,12 @@ fn paint(
                 }
             }
             // 滚到外面去、一点也露不出来的不用画。
-            shots.retain(|s| {
-                !s.rooms.is_empty()
-                    || s.hold.is_some()
-                    || matches!(s.job, Job::Look | Job::Mark | Job::Soft { .. })
-            });
-            any |= easel.draw(device, queue, &mut enc, on, &shots).is_some();
+            shots.retain(|s| !s.rooms.is_empty() || s.hold.is_some() || s.job.noted());
+            // 透出页面的和透出窗口的取的不是同一张画面，一批画完再画另一批。
+            let (whole, now): (Vec<_>, Vec<_>) = shots.into_iter().partition(|s| s.whole);
+            for shots in [whole, now].iter().filter(|s| !s.is_empty()) {
+                any |= easel.draw(device, queue, &mut enc, on, shots).is_some();
+            }
         }
         all = later;
     }
@@ -1288,7 +1438,7 @@ fn in_window(p: &Pane) -> Option<(Told, Pane)> {
     let (t, mut p) = (told(p)?, *p);
     if let Some(by) = &mut p.layer {
         // 滑着的那块看的是底下的字，字在图层里，取不到。
-        if t.kind == Kind::Tabs {
+        if matches!(t.kind, Kind::Tabs | Kind::Bare | Kind::Before | Kind::Fade) {
             return None;
         }
         *by = by.map(f32::round);

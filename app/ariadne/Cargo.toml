@@ -108,7 +108,7 @@ windows = { version = "0.62", features = [
 
 [features]
 # 自动操作检查：`ariadne --script 文件`，按脚本按键、点鼠标、截图（见 src/script.rs）。
-script = []
+script = ["i-slint-backend-winit/held-clock"]
 
 [dev-dependencies]
 # 屏幕阅读器那一头看到的样子（src/aloud.rs 的测试）。

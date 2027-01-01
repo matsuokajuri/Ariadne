@@ -191,6 +191,8 @@ pub struct Popup {
     pub held: bool,
     /// 用键盘开的：不要动画。
     pub by_key: bool,
+    /// 晚了一帧才有面板：下一帧多走一步，和按下的那一帧就动的一样快。
+    pub late: bool,
 
     open: Spring,
     bridge: Spring,
@@ -783,6 +785,9 @@ impl Popup {
     pub fn step(&mut self, dt: f64, still: bool) -> bool {
         let snap = still || (self.wanted != self.was_open && self.by_key);
         self.was_open = self.wanted;
+        if std::mem::take(&mut self.late) {
+            self.advance(1.0 / 60.0, snap);
+        }
         let morphing = self.advance(dt, snap);
         self.step_swell(dt, snap) || morphing
     }

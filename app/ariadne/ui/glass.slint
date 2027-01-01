@@ -5,7 +5,7 @@
 import { P } from "look.slint";
 
 // 哪一种，次序和 `src/glass/stage.rs` 的 `KINDS` 一样
-export enum Of { button, card, clear, dialog, toast, track, tabs, trigger, panel, slider, switch, check, soft, last, page, sheet, mark }
+export enum Of { button, card, clear, dialog, toast, track, tabs, trigger, panel, slider, switch, check, soft, last, page, sheet, mark, bare, before, fade }
 
 // 一块玻璃上的东西该怎么跟着动，`src/glass/stage.rs` 每帧写
 export struct Moves {
@@ -49,7 +49,7 @@ export global G {
     public pure function number(of: Of) -> int {
         of == Of.button ? 0 : of == Of.card ? 1 : of == Of.clear ? 2 : of == Of.dialog ? 3 : of == Of.toast ? 4
             : of == Of.track ? 5 : of == Of.tabs ? 6 : of == Of.trigger ? 7 : of == Of.panel ? 8
-            : of == Of.slider ? 9 : of == Of.switch ? 10 : of == Of.check ? 11 : of == Of.soft ? 12 : of == Of.last ? 13 : of == Of.page ? 14 : of == Of.sheet ? 15 : 16
+            : of == Of.slider ? 9 : of == Of.switch ? 10 : of == Of.check ? 11 : of == Of.soft ? 12 : of == Of.last ? 13 : of == Of.page ? 14 : of == Of.sheet ? 15 : of == Of.mark ? 16 : of == Of.bare ? 17 : of == Of.before ? 18 : 19
     }
 }
 
@@ -70,7 +70,8 @@ export component Glass inherits Rectangle {
     in-out property <int> id: G.next();
     // 滑块、开关自己画底，别的几种没有玻璃就什么也没有
     private property <bool> board: root.of != Of.tabs && root.of != Of.slider && root.of != Of.switch && root.of != Of.check
-        && root.of != Of.soft && root.of != Of.mark && root.of != Of.last && root.of != Of.page;
+        && root.of != Of.soft && root.of != Of.mark && root.of != Of.last && root.of != Of.page && root.of != Of.bare
+        && root.of != Of.before && root.of != Of.fade;
     private property <bool> solid: !P.liquid && root.board;
     border-radius: min(self.width, self.height) / 2;
     border-top-right-radius: root.solid ? self.border-top-left-radius : (G.number(root.of) * 4 + (root.over ? 1 : 0) + (root.accent ? 2 : 0)) * 1px;

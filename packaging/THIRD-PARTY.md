@@ -786,7 +786,8 @@ changes by Ariadne to what the window tells screen readers, recorded in
 `third_party/i-slint-backend-winit/patches/ariadne-content-tree.patch`: an application can put a
 tree of its own, the text of a document, in the place of one of its elements; elements can have roles
 Slint has no name for, such as menus and headings; and pictures without a name, and texts that repeat
-the name of the control they are in, are left out.
+the name of the control they are in, are left out. The same record holds a switch for automated checks,
+off in the application, that stops the clock animations and timers run on.
 
 ### accesskit_windows
 

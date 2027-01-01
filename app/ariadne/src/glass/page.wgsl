@@ -32,6 +32,15 @@ fn half_(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
         + textureLoad(from_, p + vec2(0, 1), 0) + textureLoad(from_, p + vec2(1, 1), 0)) * 0.25;
 }
 
+// 一格四周的画面缩小一半：长宽是单数时和 WebGL 的 generateMipmap 一样往下取整，按比例对过去读。
+// box 是写到哪儿，more 是从上一级的哪儿读，都是左上角和大小。
+@fragment
+fn shrunk(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let p = (at.xy - g.box.xy) / g.box.zw * g.more.zw;
+    let q = g.more.xy + clamp(p, vec2(0.5), g.more.zw - 0.5);
+    return textureSampleLevel(from_, smooth_, q / vec2<f32>(textureDimensions(from_)), 0.0);
+}
+
 // 高斯的边：远在里面是 1，远在外面是 0。
 fn edge(x: f32) -> f32 {
     let a = abs(x) * 0.70710678;
@@ -46,6 +55,8 @@ fn rounded(p: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
 }
 
 fn seen(p: vec2<f32>) -> vec4<f32> {
+    // 窗口外面什么也没有，和原版一样空着，用的时候当作底色。
+    if any(p < vec2(0.0)) || any(p >= g.down.xy) { return vec4(0.0); }
     let size = vec2<f32>(textureDimensions(from_));
     for (var i = 0; i < 8; i++) {
         let b = g.near[i];
@@ -73,6 +84,29 @@ fn laid(@builtin(position) place: vec4<f32>) -> @location(0) vec4<f32> {
     let at = vec2(place.x, select(place.y, g.more.w - place.y, g.more.w > 0.0));
     let cover = clamp(0.5 - rounded(at.xy - g.box.xy, g.box.zw, g.more.y), 0.0, 1.0) * g.down.w;
     return vec4(g.down.rgb * cover, cover);
+}
+
+// 垫在字底下的纯色：from_ 是还没写字的时候，after 是写了字的，near[0].xy 是这两张图从窗口的哪儿开始。
+// 字占了多少，从两张图的差别推出来（字不是近白就是近黑）；字不染色，底下的染。
+@fragment
+fn inlaid(@builtin(position) place: vec4<f32>) -> @location(0) vec4<f32> {
+    let u = clamp(0.5 - rounded(place.xy - g.box.xy, g.box.zw, g.more.y), 0.0, 1.0) * g.down.w;
+    let at = vec2<i32>(place.xy - g.near[0].xy);
+    if u <= 0.0 || any(at < vec2(0)) || any(at >= vec2<i32>(textureDimensions(from_))) { return vec4(0.0); }
+    let bare = textureLoad(from_, at, 0).rgb;
+    let now = textureLoad(after, at, 0).rgb;
+    let d = now - bare;
+    let share = select(-d / max(bare - 0.09, vec3(0.05)), d / max(1.0 - bare, vec3(0.05)), d > vec3(0.0));
+    let ink = clamp(max(share.r, max(share.g, share.b)), 0.0, 1.0);
+    return vec4(now + (1.0 - ink) * u * (g.down.rgb - bare), 1.0);
+}
+
+// 整块一起淡（CSS 里容器的 opacity）：from_ 是整块画完以后的样子，after 是画它以前的；
+// more.x 是还剩几分以前的，down.xy 是这两张图从窗口的哪儿开始。
+@fragment
+fn faded(@builtin(position) place: vec4<f32>) -> @location(0) vec4<f32> {
+    let at = vec2<i32>(place.xy - g.down.xy);
+    return mix(textureLoad(from_, at, 0), textureLoad(after, at, 0), g.more.x);
 }
 
 // CSS 的 box-shadow：只在框的外面。more 是标准差、圆角、多深、那一层有多高；box.xy 往下挪多少在 down。

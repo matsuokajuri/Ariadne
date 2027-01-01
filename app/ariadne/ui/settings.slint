@@ -139,12 +139,14 @@ component Push inherits Drop {
     in property <bool> here;
     callback landed();
     // 窗口窄的时候给左边的名字留出地方
-    in property <length> most: max(200px, min(330px, P.window-width - 500px));
+    in property <length> most: max(200px, min(360px, P.window-width - 500px));
+    // 拉开的单子里有哪些：单子和按钮一样宽，按钮就照最长的一项来
+    in property <[string]> names;
     callback clicked();
     height: 32px;
-    width: min(root.most, row.preferred-width);
+    width: min(root.most, root.arrow ? max(256px, row.preferred-width, gauge.preferred-width + 36px) : row.preferred-width);
     of: root.arrow ? Of.trigger : Of.button;
-    b: root.on && Shape.rising ? 1 : 0;
+    b: root.arrow && Shape.rising ? 1 : 0;
     accessible-role: button;
     accessible-label: root.label == "" ? root.text : root.label;
     accessible-value: root.label == "" ? "" : root.text;
@@ -154,13 +156,18 @@ component Push inherits Drop {
     accessible-action-default => { root.clicked(); }
     accessible-action-expand => { root.clicked(); }
     Here { here: root.here; landed => { root.landed(); } }
+    // 量一量最长的一项；字体这样的长单子不必量
+    gauge := VerticalLayout {
+        visible: false;
+        for n in root.names.length > 24 ? [] : root.names: Label { accessible-role: none; text: n; font-weight: 600; }
+    }
     row := HorizontalLayout {
         width: parent.width;
-        padding-left: 14px;
-        padding-right: root.arrow ? 10px : 14px;
+        padding-left: root.arrow ? 18px : 14px;
+        padding-right: 14px;
         spacing: 6px;
-        Label { text: root.text; font-size: 12px; overflow: elide; horizontal-stretch: 1; }
-        if root.arrow: VerticalLayout { alignment: center; Icon { size: 14px; commands: Icons.down; ink: P.ink3; } }
+        Label { text: root.text; font-size: root.arrow ? 13px : 12px; font-weight: !P.liquid ? 400 : root.arrow ? 500 : 600; color: P.ink-glass; overflow: elide; horizontal-stretch: 1; }
+        if root.arrow: VerticalLayout { alignment: center; Icon { size: 16px; commands: Icons.down; ink: P.ink3; } }
     }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
@@ -374,6 +381,7 @@ component OptRow inherits VerticalLayout {
                 if root.item.kind == OptKind.list: open := Push {
                     text: root.item.text;
                     arrow: true;
+                    names: root.item.names;
                     on: root.dropped == root.item.id;
                     label: root.item.name;
                     note: root.item.note;
@@ -496,7 +504,7 @@ component TabRow inherits Rectangle {
         padding-right: 8px;
         spacing: 10px;
         VerticalLayout { alignment: center; Tile { size: 24px; icon: root.icon; tint: root.tint; } }
-        Label { text: root.text; font-weight: root.on ? 600 : 400; horizontal-stretch: 1; overflow: elide; }
+        Label { text: root.text; font-weight: root.on || P.liquid ? 600 : 400; color: P.ink-glass; horizontal-stretch: 1; overflow: elide; }
     }
     ta := TouchArea {
         changed has-hover => { G.hover(root.glass, self.has-hover); }
@@ -549,7 +557,7 @@ export component SettingsPage inherits Rectangle {
     property <Picked> taken;
     property <length> drop-y;
     // 在按钮下面 12；放不下就往上开
-    property <length> drop-want: min(360px, root.drop-names.length * 32px + 16px);
+    property <length> drop-want: min(300px, root.drop-names.length * 32px + 12px);
     property <length> drop-below: root.height - 8px - root.drop-top - root.drop-h - 12px;
     property <length> drop-above: root.drop-top - 20px;
     property <bool> drop-rising: root.drop-below < root.drop-want && root.drop-above > root.drop-below;
@@ -558,11 +566,15 @@ export component SettingsPage inherits Rectangle {
     property <int> drop-host;
     property <length> drop-right;
     property <length> drop-w: 120px;
-    // 刚收起来，还在往回缩
-    property <bool> drop-going;
+    // 拉开的单子，是从哪颗按钮出来的；收起来还在往回缩的时候也在，缩完了才空
+    property <[int]> lists;
     property <bool> drop-up: root.dropped != "";
-    changed drop-up => { root.drop-going = !root.drop-up && !P.still; }
-    Timer { interval: 1500ms; running: root.drop-going; triggered => { root.drop-going = false; } }
+    changed drop-up => { if (!root.drop-up && P.still) { root.lists = []; } }
+    Timer { interval: 1500ms; running: !root.drop-up && root.lists.length > 0; triggered => { root.lists = []; } }
+    // 第 `at` 个露在中间时滚到哪里
+    pure function centred(at: int) -> length {
+        -max(0px, min(root.drop-names.length * 32px - (root.drop-tall - 12px), at * 32px - (root.drop-tall - 12px) / 2 + 16px))
+    }
     property <length> drop-top;
     property <length> drop-h;
     property <bool> tight: root.width < 820px;
@@ -570,6 +582,8 @@ export component SettingsPage inherits Rectangle {
     property <length> side: max(root.tight ? 176px : 212px, min(root.tight ? 256px : 272px, sorts.preferred-width));
     // 点进去以前看到哪里
     property <length> kept-y;
+    // 窗口已经全出来了。正在出来的时候里面不再另外浮一次，只跟着窗口一起
+    in property <bool> here: true;
     // 换了一类：新的一页浮上来
     property <float> k: 1;
     property <bool> snap;
@@ -614,15 +628,28 @@ export component SettingsPage inherits Rectangle {
     public function walk(by: int) -> bool {
         if (root.dropped == "") { return false; }
         root.drop-on = max(0, min(root.drop-names.length - 1, root.drop-on + by));
-        root.drop-y = min(-(root.drop-on * 32px - (root.drop-tall - 16px) + 32px), max(-(root.drop-on * 32px), root.drop-y));
-        root.drop-y = min(0px, max(root.drop-tall - 16px - root.drop-names.length * 32px, root.drop-y));
+        root.drop-y = min(-(root.drop-on * 32px - (root.drop-tall - 12px) + 32px), max(-(root.drop-on * 32px), root.drop-y));
+        root.drop-y = min(0px, max(root.drop-tall - 12px - root.drop-names.length * 32px, root.drop-y));
         true
+    }
+    function take-row(i: int) {
+        if (root.dropped == "") { return; }
+        root.drop-at = i;
+        Options.set(root.dropped, i);
+        root.dropped = "";
     }
     // 收起单子，说出选的是哪项的第几个；没拉开就是空的。由 app 去改，这里不能回头叫它
     public function choose() -> Picked {
         root.taken = { id: root.dropped, at: root.drop-on };
+        if (root.dropped != "") { root.drop-at = root.drop-on; }
         root.dropped = "";
         root.taken
+    }
+
+    // 正往回缩的又点开，就从缩到的地方再出来；换了一颗按钮的是另一份
+    function pull(host: int) {
+        if (root.lists.length == 0 || root.drop-host != host) { root.lists = [host]; }
+        root.drop-host = host;
     }
 
     function pick(i: int) {
@@ -655,6 +682,17 @@ export component SettingsPage inherits Rectangle {
         background: P.picked;
         opacity: root.lively ? G.moves[tabs.id].lit : 1;
         animate y { duration: root.lively ? 0ms : P.glide; easing: ease-out-quint; }
+    }
+
+    // 写字以前的样子，给滑过去的那片玻璃
+    Glass {
+        visible: tabs.visible;
+        x: tabs.x - 4px;
+        y: tabs.y - 4px;
+        width: tabs.width + 8px;
+        height: tabs.height + 8px;
+        of: Of.bare;
+        a: tabs.id;
     }
 
     sorts := VerticalLayout {
@@ -785,7 +823,7 @@ export component SettingsPage inherits Rectangle {
         content-width: self.width;
         content-height: max(self.height, all.preferred-height);
         property <int> turn: Options.turn;
-        changed turn => { self.content-y = 0px; root.dropped = ""; root.rise(); }
+        changed turn => { self.content-y = 0px; root.dropped = ""; if (root.here) { root.rise(); } }
         flicked => { root.dropped = ""; }
         all := VerticalLayout {
             x: 0;
@@ -842,8 +880,9 @@ export component SettingsPage inherits Rectangle {
                                     root.drop-w = w;
                                     root.drop-h = h;
                                     Shape.rising = root.drop-rising;
-                                    root.drop-host = P.liquid ? G.host-at((right - w / 2) / 1px, (top + h / 2) / 1px) : 0;
+                                    root.drop-y = root.centred(r.at);
                                     root.dropped = r.id;
+                                    root.pull(P.liquid ? G.host-at((right - w / 2) / 1px, (top + h / 2) / 1px) : 0);
                                 }
                             }
                         }
@@ -881,36 +920,32 @@ export component SettingsPage inherits Rectangle {
 
     // 拉开的单子：点别处就收起
     if root.dropped != "": TouchArea {
-        clicked => { root.dropped = ""; }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.dropped = ""; } }
         scroll-event(e) => { accept }
     }
-    if root.dropped != "" || root.drop-going: pulled := Grown {
+    for host in root.lists: pulled := Grown {
         going: root.dropped == "";
-        host: root.drop-host;
-        pad: 8;
+        host: host;
+        pad: 6;
         count: min(root.drop-names.length, floor(root.drop-tall / 32px));
-        closed => { root.drop-going = false; }
-        x: max(8px, min(root.width - self.width - 8px, root.drop-right - root.drop-w / 2 - self.width / 2));
+        closed => { root.lists = []; }
+        // 和按钮一样宽，正对着它
+        x: root.drop-right - root.drop-w;
         y: root.drop-rising ? root.drop-top - 12px - self.height : root.drop-top + root.drop-h + 12px;
         transform-origin: { x: root.drop-right - root.drop-w / 2 - self.x, y: root.drop-rising ? self.height : 0px };
-        width: max(260px, min(360px, gauge.preferred-width + 60px));
+        width: root.drop-w;
         height: root.drop-tall;
-        // 量一量最长的一项；字体这样的长单子不必量
-        gauge := VerticalLayout {
-            visible: false;
-            for n in root.drop-names.length > 24 ? [] : root.drop-names: Label { accessible-role: none; text: n; }
-        }
         names := ListView {
             accessible-role: list;
-            x: 8px;
-            y: 8px;
-            width: parent.width - 16px;
-            height: parent.height - 16px;
+            x: 6px;
+            y: 6px;
+            width: parent.width - 12px;
+            height: parent.height - 12px;
             content-y <=> root.drop-y;
+            // 各项都出来了才有滚动条
+            vertical-scrollbar-policy: pulled.items < 0.64 || pulled.going ? ScrollBarPolicy.always-off : ScrollBarPolicy.as-needed;
             // 选中的那个露在中间
-            init => {
-                self.content-y = -max(0px, min(root.drop-names.length * 32px - self.height, root.drop-at * 32px - self.height / 2 + 16px));
-            }
+            init => { self.content-y = root.centred(root.drop-at); }
             for n[i] in root.drop-names: Rectangle {
                 height: 32px;
                 // 一项项出来：第几项从看得见的第一项数起
@@ -922,15 +957,14 @@ export component SettingsPage inherits Rectangle {
                 accessible-item-count: root.drop-names.length;
                 accessible-item-selectable: true;
                 accessible-item-selected: i == root.drop-at;
-                accessible-action-default => { Options.set(root.dropped, i); root.dropped = ""; }
+                accessible-action-default => { root.take-row(i); }
                 Here { here: i == root.drop-on; landed => { root.drop-on = i; } }
-                Rectangle { border-radius: P.r-card; background: one.pressed && !P.liquid ? P.press : i == root.drop-on ? P.row : transparent; }
-                if i == root.drop-at: Icon { x: 9px; size: 16px; commands: Icons.check; ink: P.accent; }
-                Label { x: 34px; y: 6px * (1 - parent.in); height: 32px; width: parent.width - 44px; text: n; overflow: elide; }
+                Rectangle { border-radius: P.r-card; background: one.pressed && !P.liquid ? P.press : i == root.drop-on && !pulled.going ? P.row : transparent; }
+                Label { x: 12px; y: 6px * (1 - parent.in); height: 32px; width: parent.width - 24px; text: n; font-weight: i == root.drop-at ? 600 : P.liquid ? 500 : 400; color: P.ink-glass; overflow: elide; }
                 one := TouchArea {
                     changed has-hover => { if (self.has-hover) { root.drop-on = i; } }
                     changed pressed => { if (self.pressed && root.drop-host > 0 && P.liquid) { G.choice(root.drop-host + 1, self.width / 1px, self.height / 1px); } }
-                    clicked => { if (root.dropped != "") { Options.set(root.dropped, i); root.dropped = ""; } }
+                    clicked => { root.take-row(i); }
                 }
             }
         }

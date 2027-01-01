@@ -719,7 +719,7 @@ export component SpeedButton inherits Rectangle {
     accessible-action-expand => { root.go(); }
     Stop { on: root.enabled; over: root.over; round: root.border-radius; press => { root.go(); } }
     // 不是正常速度时亮起来，免得忘了
-    Label { text: root.speed; font-weight: 600; color: root.speed != "1×" ? (root.over ? P.accent-over : P.accent) : root.over ? P.ink-over : P.ink; }
+    Label { text: root.speed; font-weight: 600; opacity: root.bare ? Shape.left(root.absolute-position.x, root.absolute-position.y) : 1; color: root.speed != "1×" ? (root.over ? P.accent-over : P.accent) : root.over ? P.ink-over : P.ink-glass; }
     ta := Tap { enabled: root.enabled; clicked => { root.go(); } }
     Hint {
         text: T.t("倍速");
@@ -759,7 +759,7 @@ export component Volume inherits HorizontalLayout {
         // 100% 的地方做个记号
         from: Tune.most > 1 ? 1 / Tune.most : -1;
         over: root.over;
-        fill: root.muted ? P.ink3 : root.over ? P.ink-over : P.ink;
+        fill: root.muted ? P.ink3 : root.over ? P.ink-over : P.ink-glass;
         dragged(v) => { root.set(v * Tune.most); }
     }
 }

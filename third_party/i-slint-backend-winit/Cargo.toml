@@ -53,6 +53,8 @@ accessibility = [
     "i-slint-core/accessibility-text",
 ]
 default = []
+# Lets automated checks stop the clock that animations and timers run on.
+held-clock = []
 image-pixel-format-gray8 = [
     "i-slint-core/image-pixel-format-gray8",
     "i-slint-renderer-femtovg?/image-pixel-format-gray8",

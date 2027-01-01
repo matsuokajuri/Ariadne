@@ -29,6 +29,8 @@ export global P {
     out property <color> sheet-card: root.liquid ? (root.dark ? #ffffff12 : #ffffffa8) : root.dark ? #2c2c31 : #ffffff;
     out property <color> scrim: root.liquid ? #0000004d : root.dark ? #0000008c : #1c1b1f66;
     out property <color> ink: root.dark ? #ebe9ea : #1c1b1f;
+    // 玻璃控件上的字和图标：原项目是纯白和 #171717
+    out property <color> ink-glass: !root.liquid ? root.ink : root.dark ? #ffffff : #171717;
     // 次要的字是半透明的黑白，叠在什么颜色的玻璃上都看得清
     out property <color> ink2: root.dark ? #ffffffb8 : #000000b0;
     out property <color> ink3: root.dark ? #ffffff9e : #0000009e;
@@ -49,7 +51,7 @@ export global P {
     out property <color> accent-over: Palette.color-scheme == ColorScheme.light ? Palette.accent-background.mix(white, 45%) : Palette.accent-background;
     out property <color> accent: root.over-picture ? root.accent-over : Palette.accent-background;
     // 直接压在画面上的字和图标，不跟主题走
-    out property <color> ink-over: #e7e9ed;
+    out property <color> ink-over: root.liquid ? #ffffff : #e7e9ed;
     out property <color> on-accent: Palette.accent-foreground;
     // 不要动画：设置里关了，或者系统关了
     in property <bool> still;
@@ -58,7 +60,7 @@ export global P {
     // 玻璃会折射，还是只磨砂
     in property <bool> bends;
     // 菜单里指着的那一行，行与行之间的线
-    out property <color> row: root.liquid ? root.ink.with-alpha(10%) : root.hover;
+    out property <color> row: root.liquid ? (root.dark ? #ffffff1f : #00000014) : root.hover;
     out property <color> rule: root.liquid ? root.ink.with-alpha(15%) : root.line;
     // 几选一里选中的那一格
     out property <color> picked: !root.liquid ? root.slot : root.dark ? #00000057 : #00000013;

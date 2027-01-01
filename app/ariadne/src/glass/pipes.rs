@@ -104,7 +104,7 @@ fn likely(bends: bool) -> Vec<Key> {
     lens.extend([face, plain, lit].map(|p| Parts { near: true, ..p }));
     let mut keys = vec![
         (WINDOW, Pipe::Page("half_")),
-        (PLAIN, Pipe::Page("half_")),
+        (PLAIN, Pipe::Page("shrunk")),
         (PLAIN, Pipe::Page("mirrored")),
         (WINDOW, Pipe::Page("thrown")),
         (WINDOW, Pipe::Knob),
@@ -117,7 +117,9 @@ fn likely(bends: bool) -> Vec<Key> {
         (PLAIN, Pipe::Page("thrown")),
         (WINDOW, Pipe::Page("laid")),
         (PLAIN, Pipe::Page("laid")),
+        (WINDOW, Pipe::Page("inlaid")),
         (WINDOW, Pipe::Page("soft")),
+        (WINDOW, Pipe::Page("faded")),
         (WINDOW, Pipe::Page("taken")),
         (SIGNED, Pipe::Page("added")),
         (SIGNED, Pipe::Page("half_")),
@@ -229,7 +231,8 @@ impl Pipes {
                 let m = module(&self.page, include_str!("page.wgsl"));
                 match step {
                     "thrown" | "laid" => (small, m, step, true),
-                    "mirrored" | "soft" | "added" => (whole, m, step, false),
+                    "inlaid" => (whole, m, step, true),
+                    "mirrored" | "soft" | "added" | "faded" => (whole, m, step, false),
                     _ => (small, m, step, false),
                 }
             }

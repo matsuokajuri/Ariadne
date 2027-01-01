@@ -242,6 +242,12 @@ impl Film {
 
     fn frame(&self, ms: f64) -> bool {
         stage::set_clock(Some(ms / 1e3));
+        // 录像里的面板是按原网站的时刻来的，没有晚一帧。
+        stage::reach(|e| {
+            for (p, _) in e.popups.values_mut() {
+                p.late = false;
+            }
+        });
         stage::frame(self.dpr, self.view, self.look, false)
     }
 

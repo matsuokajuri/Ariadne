@@ -1,7 +1,16 @@
 diff --git a/Cargo.toml b/Cargo.toml
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -138,40 +138,6 @@
+@@ -53,6 +53,8 @@ accessibility = [
+     "i-slint-core/accessibility-text",
+ ]
+ default = []
++# Lets automated checks stop the clock that animations and timers run on.
++held-clock = []
+ image-pixel-format-gray8 = [
+     "i-slint-core/image-pixel-format-gray8",
+     "i-slint-renderer-femtovg?/image-pixel-format-gray8",
+@@ -138,40 +140,6 @@ x11 = [
  name = "i_slint_backend_winit"
  path = "lib.rs"
  
@@ -363,6 +372,32 @@ diff --git a/accesskit.rs b/accesskit.rs
          }
      }
  }
+diff --git a/clock.rs b/clock.rs
+new file mode 100644
+--- /dev/null
++++ b/clock.rs
+@@ -0,0 +1,21 @@
++//! A clock that automated checks can stop and move on by hand, so that every frame of an
++//! animation is pictured at a known moment, however long taking the picture itself takes.
++
++use std::cell::Cell;
++use std::sync::OnceLock;
++use std::time::{Duration, Instant};
++
++thread_local! {
++    static HELD: Cell<Option<Duration>> = const { Cell::new(None) };
++}
++
++/// The time since the program started, or the moment the clock is stopped at.
++pub fn now() -> Duration {
++    static START: OnceLock<Instant> = OnceLock::new();
++    HELD.get().unwrap_or_else(|| START.get_or_init(Instant::now).elapsed())
++}
++
++/// Stops the clock at `at`. Only forwards: timers and animations never see time run back.
++pub fn hold(at: Duration) {
++    HELD.set(Some(at.max(now())));
++}
 diff --git a/content.rs b/content.rs
 new file mode 100644
 --- /dev/null
@@ -473,12 +508,26 @@ new file mode 100644
 diff --git a/lib.rs b/lib.rs
 --- a/lib.rs
 +++ b/lib.rs
-@@ -122,6 +122,8 @@
+@@ -122,6 +122,10 @@ mod renderer {
  
  #[cfg(enable_accesskit)]
  mod accesskit;
 +#[cfg(enable_accesskit)]
 +pub mod content;
++#[cfg(feature = "held-clock")]
++pub mod clock;
  #[cfg(muda)]
  mod muda;
  #[cfg(xdg_desktop_settings)]
+@@ -881,6 +885,11 @@ impl Drop for Backend {
+ }
+ 
+ impl i_slint_core::platform::Platform for Backend {
++    #[cfg(feature = "held-clock")]
++    fn duration_since_start(&self) -> core::time::Duration {
++        clock::now()
++    }
++
+     fn bind_context(&self, _ctx: i_slint_core::SlintContextWeak, _: i_slint_core::InternalToken) {
+         let _ = self.shared_data.context.set(_ctx.clone());
+         #[cfg(xdg_desktop_settings)]

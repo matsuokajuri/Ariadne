@@ -594,7 +594,7 @@ export component IconButton inherits Rectangle {
     }
     changed on => { if (root.on && !root.menu) { root.born(); } }
     stop := Stop { on: root.enabled; menu: root.menu; sheet: root.sheet; over: root.over; round: root.round; uses(t) => { root.uses(t) } press => { root.go(); } }
-    property <color> shade: !root.enabled ? P.ink3.transparentize(50%) : root.lit ? P.accent : root.over ? P.ink-over : P.ink;
+    property <color> shade: !root.enabled ? P.ink3.transparentize(50%) : root.lit ? P.accent : root.over ? P.ink-over : P.ink-glass;
     property <bool> lively: root.enabled && ta.has-hover;
     near := Spring { to: root.lively ? 1 : 0; speed: 16.53; damp: 0.68; }
     push := Spring { to: root.enabled && ta.pressed && !root.calm ? 1 : 0; speed: ta.pressed ? 26.18 : 15.71; damp: ta.pressed ? 0.78 : 0.8; }
@@ -617,6 +617,7 @@ export component IconButton inherits Rectangle {
         y: (parent.height - self.height) / 2 + self.down;
         width: root.icon-size;
         height: root.icon-size;
+        opacity: root.bare ? Shape.left(root.absolute-position.x, root.absolute-position.y) : 1;
         transform-scale: 1 + 0.08 * push.now + (root.move == Move.swell ? 0.1 * near.now : 0);
         transform-rotation: root.move == Move.turn ? 60deg * near.now : root.move == Move.tilt ? -14deg * near.now : 0deg;
         if root.other == "": Icon { size: root.icon-size; commands: root.icon; filled: root.filled; ink: root.shade; }
@@ -683,7 +684,9 @@ export component Stepper inherits Rectangle {
             accessible-action-default => { if (root.can-press) { root.pressed(); } }
             Stop { on: root.can-press; menu: root.menu; round: 16px; press => { root.pressed(); } }
             Here { here: root.here; landed => { root.landed(); } }
-            t := Label { text: root.text; font-size: 12px; color: P.ink2; }
+            // 在玻璃上就是一颗玻璃按钮的字
+            property <bool> glassy: root.bare && P.liquid;
+            t := Label { text: root.text; font-size: 12px; font-weight: self.glassy ? 600 : 400; color: self.glassy ? P.ink-glass : P.ink2; property <bool> glassy: parent.glassy; }
             ta := Tap { enabled: root.can-press; clicked => { root.pressed(); } }
             Hint {
                 text: root.tip;
@@ -856,7 +859,7 @@ export component CaptionButton inherits Rectangle {
             viewbox-height: 10;
             commands: root.icon;
             fill: transparent;
-            stroke: root.danger && ta.has-hover ? #ffffff : P.ink;
+            stroke: root.danger && ta.has-hover ? #ffffff : P.ink-glass;
             stroke-width: 1px;
         }
     }
@@ -947,6 +950,8 @@ export component Segments inherits Rectangle {
                 opacity: root.lively ? G.moves[glass.id].lit : 1;
                 animate x, width { duration: root.lively ? 0ms : P.glide; easing: ease-out-quint; }
             }
+            // 到这里为止是底，后面是字
+            Glass { visible: root.lively; x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px; of: bare; a: glass.id; }
             HorizontalLayout {
                 for n[i] in root.names: seg := Rectangle {
                     property <length> left: self.x + 1px;
@@ -978,9 +983,9 @@ export component Segments inherits Rectangle {
                     Stop { round: 15px; menu: root.menu; press => { root.picked(i); } }
                     Here { here: root.here && i == root.at; landed => { root.landed(); } }
                     HorizontalLayout {
-                        padding-left: root.snug ? 12px : 8px;
+                        padding-left: root.snug ? 14px : 8px;
                         padding-right: self.padding-left;
-                        Label { text: n; font-size: 12px; horizontal-alignment: center; overflow: root.snug ? clip : elide; color: seg.mine ? P.ink : P.ink2; }
+                        Label { text: n; font-size: root.snug ? 13px : 12px; font-weight: P.liquid ? 600 : 400; horizontal-alignment: center; overflow: root.snug ? clip : elide; color: seg.mine || P.liquid ? P.ink-glass : P.ink2; }
                     }
                     seg-ta := TouchArea {
                         changed has-hover => { G.hover(glass.id, self.has-hover); }
@@ -1209,6 +1214,13 @@ export global Shape {
     out property <length> ctl-h;
     // 开着的菜单是哪块玻璃，0 是淡出来的那种
     in-out property <int> panel;
+    // 在一条玻璃上临时鼓出来、长成菜单的那一滴，0 是没有
+    in-out property <int> bead;
+    // 刚点的那颗按钮上的字和图标，跟着那一滴玻璃走掉、回来
+    public pure function left(x: length, y: length) -> float {
+        // 按着的时候整条玻璃会带着它挪几像素
+        root.bead > 0 && abs(root.ctl-x - x) < 12px && abs(root.ctl-y - y) < 12px ? G.moves[root.bead].label : 1
+    }
     // 关上的菜单收完一个就加一
     in-out property <int> done;
     // 设置里的单子往上开
@@ -1264,6 +1276,7 @@ export component Menu inherits Rectangle {
     init => {
         root.tell();
         Shape.panel = P.liquid && !root.spot ? (root.host > 0 ? root.host : bead.id) + 1 : 0;
+        Shape.bead = root.beaded ? bead.id : 0;
         // 先读一次，才会动着出来
         if (root.seen < 1) { root.seen = 1; }
     }
@@ -1361,7 +1374,7 @@ export component MenuRow inherits Rectangle {
                 alignment: center;
                 Rectangle { width: 12px; height: 12px; border-radius: self.height / 2; border-width: 1px; border-color: P.line2; background: root.swatch; }
             }
-            Label { text: root.text; overflow: root.wraps ? clip : elide; wrap: root.wraps ? word-wrap : no-wrap; horizontal-stretch: 1; color: root.dim ? P.ink3 : P.ink; }
+            Label { text: root.text; overflow: root.wraps ? clip : elide; wrap: root.wraps ? word-wrap : no-wrap; horizontal-stretch: 1; font-weight: P.liquid && !root.free ? 500 : 400; color: root.dim ? P.ink3 : P.ink-glass; }
             if root.note != "": Label { text: root.note; font-size: 12px; color: P.ink3; }
             if root.keys != "": VerticalLayout { alignment: center; Keycap { text: root.keys; } }
             if root.more: VerticalLayout { alignment: center; Icon { size: 12px; commands: Icons.right; ink: P.ink3; } }

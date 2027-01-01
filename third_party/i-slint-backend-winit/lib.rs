@@ -124,6 +124,8 @@ mod renderer {
 mod accesskit;
 #[cfg(enable_accesskit)]
 pub mod content;
+#[cfg(feature = "held-clock")]
+pub mod clock;
 #[cfg(muda)]
 mod muda;
 #[cfg(xdg_desktop_settings)]
@@ -883,6 +885,11 @@ impl Drop for Backend {
 }
 
 impl i_slint_core::platform::Platform for Backend {
+    #[cfg(feature = "held-clock")]
+    fn duration_since_start(&self) -> core::time::Duration {
+        clock::now()
+    }
+
     fn bind_context(&self, _ctx: i_slint_core::SlintContextWeak, _: i_slint_core::InternalToken) {
         let _ = self.shared_data.context.set(_ctx.clone());
         #[cfg(xdg_desktop_settings)]

@@ -258,6 +258,8 @@ export component AppWindow inherits Window {
     callback stirred();
 
     // 盖在画面上的控件：鼠标不停的话留着；菜单开着、键盘停在上面也留着
+    // 一按下就关菜单；松手以前还挡着，这一下不算点到画面
+    property <bool> fending;
     property <bool> stirring: !root.idle || root.menu != 0 || Keys.held;
     // 全屏、放映时停着不动，鼠标箭头也收起来；菜单、设置页和别的窗口上要用它
     out property <bool> pointer-away: root.bare && !root.stirring && root.active && !Options.open;
@@ -1238,10 +1240,16 @@ export component AppWindow inherits Window {
     }
 
     // 菜单开着时，点别处就是关掉它，不会点到画面
-    if root.menu != 0: TouchArea {
-        clicked => { root.menu = 0; }
+    if root.menu != 0 || root.fending: TouchArea {
         // 右键点在内容的别处：菜单换到那里
         pointer-event(e) => {
+            if (e.button == PointerEventButton.left) {
+                if (e.kind == PointerEventKind.down) {
+                    root.fending = true;
+                    root.menu = 0;
+                }
+                if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.fending = false; }
+            }
             if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
                 let again = root.menu == 11 || (root.menu == 8 && root.reads);
                 let x = self.mouse-x - stage.x;
@@ -1435,16 +1443,25 @@ export component AppWindow inherits Window {
         property <bool> open: Options.open;
         property <float> k: veil.open ? 1 : 0;
         animate k { duration: P.still ? 0ms : veil.open ? 200ms : 150ms; easing: veil.open ? ease-out : cubic-bezier(0.23, 1, 0.32, 1); }
+        // 后面压暗的快慢和窗口的不是同一条（原版的 ease-out 换成了自己的这条）
+        property <float> dim: veil.open ? 1 : 0;
+        animate dim { duration: P.still ? 0ms : veil.open ? 200ms : 150ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
         // 从小一点弹到正好，过一点再回来；走的时候缩一点
         veil-come := Pop { }
         changed open => { if (veil.open) { veil-come.play(); } }
         property <length> bar: root.full ? 0px : title-bar.height;
         property <bool> fills: root.width < 820px || root.height < 560px;
-        visible: self.k > 0.004;
+        // 先看 dim：没算过的属性一打开就直接到头，不走动画
+        visible: self.dim > 0.004 || self.k > 0.004;
+        // 窗口是一整块一起淡的：先留下底下的画面，玻璃和里面的东西都照不淡的画，画完再把留下的盖回去几分
+        property <bool> whole: P.liquid && !veil.fills;
+        property <bool> fading: veil.whole && veil.k < 1;
+        // 连影子和弹过头的一点
+        property <length> spread: 96px;
         function leave() { if (!settings.fold()) { root.act("settings"); } }
         // 设置的玻璃透出的是没有压暗的界面
         if P.liquid && !veil.fills: Glass { of: page; width: 100%; height: 100%; border-radius: 0px; }
-        Rectangle { background: P.scrim; opacity: veil.k; }
+        Rectangle { background: P.scrim; opacity: veil.dim; }
         // 标题栏上照样拖得动窗口；最小化那几个按钮让出来
         if !root.full && Options.open: Rectangle {
             x: 0;
@@ -1466,7 +1483,15 @@ export component AppWindow inherits Window {
             clicked => { veil.leave(); }
             scroll-event(e) => { accept }
         }
-        Rectangle {
+        if veil.fading: Glass {
+            of: before;
+            border-radius: 0px;
+            x: frame.x - veil.spread;
+            y: frame.y - veil.spread;
+            width: frame.width + 2 * veil.spread;
+            height: frame.height + 2 * veil.spread;
+        }
+        frame := Rectangle {
             width: veil.fills ? root.width : min(960px, root.width - 96px);
             height: veil.fills ? root.height - veil.bar : min(760px, root.height - veil.bar - 56px);
             x: (root.width - self.width) / 2;
@@ -1476,17 +1501,27 @@ export component AppWindow inherits Window {
             accessible-id: "role:dialog";
             accessible-label: T.t("设置");
             if veil.fills: Rectangle { background: P.sheet; opacity: veil.k; }
-            if !veil.fills: Glass { width: 100%; height: 100%; of: dialog; border-radius: P.r-dialog; lift: 48px; opacity: veil.k; }
+            if !veil.fills: Glass { width: 100%; height: 100%; of: dialog; border-radius: P.r-dialog; lift: 48px; opacity: veil.whole ? 1 : veil.k; }
             settings := SettingsPage {
                 width: 100%;
                 height: 100%;
                 round: veil.fills ? 0px : P.r-dialog;
-                opacity: veil.k;
+                opacity: veil.whole ? 1 : veil.k;
+                here: veil.k >= 1;
                 picture: root.picture;
                 has-picture: root.has-picture && root.desk == Desk.video;
                 leave-text => { keys.focus(); }
                 shut => { root.act("settings"); }
             }
+        }
+        if veil.fading: Glass {
+            of: fade;
+            a: 1 - veil.k;
+            border-radius: 0px;
+            x: frame.x - veil.spread;
+            y: frame.y - veil.spread;
+            width: frame.width + 2 * veil.spread;
+            height: frame.height + 2 * veil.spread;
         }
     }
 

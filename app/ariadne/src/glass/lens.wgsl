@@ -33,6 +33,8 @@ struct Lens {
     uNearPair: array<vec4<f32>, 4>,
     // 从玻璃自己的画布换到读的那张图：左上角和大小（都是那张图的几分之几）。原版没有，等于 (0, 0, 1, 1)。
     uPage: vec4<f32>, uPageAround: vec4<f32>,
+    // 四周的画面另外取了的话，它在那张图里的左上角和大小，点；没有另外取是 0。
+    uAroundTile: vec4<f32>,
     // 画布放大了几倍、多显、画在上下颠倒的层里时那一层有多高（不颠倒是 0）。
     uGrow: vec4<f32>,
     uDrop: vec3<f32>, uDropCount: f32,
@@ -91,11 +93,27 @@ fn backdrop(st: vec2<f32>, lod: f32) -> vec3<f32> {
     let c = textureSampleLevel(uBack, smooth_, g.uPage.xy + st * g.uPage.zw, max(lod - g.uBackSkip, 0.0));
     return c.rgb + (1.0 - c.a) * g.uSurface;
 }
+// One level of its own picture of the surroundings: each level is half the last, rounded down, as
+// WebGL makes them for a texture of its own.
+fn aroundAt(st: vec2<f32>, level: f32) -> vec4<f32> {
+    let i = min(level, f32(textureNumLevels(uAround)) - 1.0);
+    let k = exp2(i);
+    let size = max(floor(g.uAroundTile.zw / k), vec2(1.0));
+    let at = floor(g.uAroundTile.xy / k) + clamp(st * size, vec2(0.5), size - 0.5);
+    return textureSampleLevel(uAround, smooth_, at / vec2<f32>(textureDimensions(uAround, i32(i))), i);
+}
 // What surrounds the glass (GlassLens.reflection), at a point of the canvas in design units and
 // blurred over spread. Where the picture is empty, or there is none, it is the surface colour.
 fn around(d: vec2<f32>, spread: f32) -> vec3<f32> {
     let st = clamp((d - g.uAroundBox.xy) / g.uAroundBox.zw, vec2(0.002), vec2(0.998));
-    let c = textureSampleLevel(uAround, smooth_, g.uPageAround.xy + st * g.uPageAround.zw, log2(max(spread * g.uAroundScale, 1.0)));
+    let lod = log2(max(spread * g.uAroundScale, 1.0));
+    var c: vec4<f32>;
+    if g.uAroundTile.z > 0.0 {
+        let least = floor(lod);
+        c = mix(aroundAt(st, least), aroundAt(st, least + 1.0), lod - least);
+    } else {
+        c = textureSampleLevel(uAround, smooth_, g.uPageAround.xy + st * g.uPageAround.zw, lod);
+    }
     return c.rgb + (1.0 - c.a) * g.uSurface;
 }
 

@@ -534,13 +534,25 @@ impl App {
             && want
                 .iter()
                 .zip(&self.options.shown)
-                .all(|((n, a), (m, b))| {
-                    n == m
-                        && a.len() == b.row_count()
-                        && a.iter().zip(b.iter()).all(|(a, b)| a.id == b.id)
+                .all(|((_, a), (_, b))| {
+                    a.len() == b.row_count() && a.iter().zip(b.iter()).all(|(a, b)| a.id == b.id)
                 });
+        // 换了语言，名字全变了，行还是那些行：原地改，正收起来的单子和它的按钮才接得上。
         if same {
-            for ((_, new), (_, old)) in want.into_iter().zip(&self.options.shown) {
+            let groups = page.get_groups();
+            let all = want.into_iter().zip(&mut self.options.shown).enumerate();
+            for (at, ((name, new), (was, old))) in all {
+                if *was != name {
+                    let rows = ModelRc::from(Rc::clone(old));
+                    groups.set_row_data(
+                        at,
+                        OptGroup {
+                            name: (&name).into(),
+                            rows,
+                        },
+                    );
+                    *was = name;
+                }
                 for (i, o) in new.into_iter().enumerate() {
                     if old.row_data(i).as_ref() != Some(&o) {
                         old.set_row_data(i, o);

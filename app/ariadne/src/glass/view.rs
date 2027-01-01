@@ -279,6 +279,7 @@ pub struct Uniforms {
     pub uNearPair: [[f32; 4]; NEAR],
     pub uPage: [f32; 4],
     pub uPageAround: [f32; 4],
+    pub uAroundTile: [f32; 4],
     pub uGrow: [f32; 4],
     pub uDrop: [f32; 3],
     pub uDropCount: f32,
@@ -492,7 +493,7 @@ impl Lens {
         }
     }
 
-    /// 着色器的全部参数。`uPage`、`uPageAround`、`uFrostPass`、`uAroundBox` 里和底图放在哪有关的由画的人填。
+    /// 着色器的全部参数。`uPage`、`uPageAround`、`uAroundTile`、`uFrostPass`、`uAroundBox` 里和底图放在哪有关的由画的人填。
     pub fn uniforms(&self, a: &Around<'_>) -> Uniforms {
         let m = self;
         let mut u = Uniforms::zeroed();
@@ -510,11 +511,13 @@ impl Lens {
         u.uAroundBox = [0.0, 0.0, 1.0, 1.0];
         u.uAroundScale = 1.0;
         if let Some(reach) = m.around() {
+            // 点数往上取整，所以比要的大一点，位置照取整以后的算。
+            let side = |v: f64| ((v + 2.0 * reach) * AROUND_SCALE).ceil().max(2.0) / AROUND_SCALE;
             u.uAroundBox = f([
                 -reach / to,
                 -reach / to,
-                (m.width + 2.0 * reach) / to,
-                (m.height + 2.0 * reach) / to,
+                side(m.width) / to,
+                side(m.height) / to,
             ]);
             u.uAroundScale = (AROUND_SCALE * to) as f32;
             u.uReach = (reach / to) as f32;

@@ -5,6 +5,7 @@
 //! `double x y`、`triple x y`、`down x y`、`up x y`、`wheel x y 距离`、`size 宽 高`、`state 说明`、`snap 文件`、`shine 文件`（HDR 上屏的数值，存成 PFM）、`quit`、
 //! `set 编号 数`、`press 编号`、`restore 编号`（改一项设置，编号见 `settings.rs` 的表）、`away on|off`（当作最小化了）、
 //! `hear on|off`（当作有、没有屏幕阅读器开着）、`panel on|off`（登记到系统的媒体控件里；平时检查不去碰它）、
+//! `hold`（时间停住，之后只在 `wait`、`film` 里往前走，一步 16 毫秒）、`film 名字 张数 毫秒 x y 宽 高`（每走这么多毫秒拍一张，只留这一块，存成 `名字-几.pam`）、
 //! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）、`stall 说明`（打印从上一次问起，界面最长停了多久）。
 
 use std::cell::{Cell, RefCell};
@@ -18,10 +19,68 @@ use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString, Timer, 
 use crate::AppWindow;
 use crate::app::App;
 
+type Shot = slint::SharedPixelBuffer<slint::Rgba8Pixel>;
+
 thread_local! {
     /// 界面的线程上一次有空是什么时候，两次之间最长隔了多久。
     static IDLE: Cell<(Option<Instant>, Duration)> = const { Cell::new((None, Duration::ZERO)) };
     static PULSE: Timer = Timer::default();
+    /// 时间停住了。
+    static HELD: Cell<bool> = const { Cell::new(false) };
+}
+
+/// 停住的时间往前走一小步，画一次；走完了再做后面的。
+fn pass(ui: slint::Weak<AppWindow>, left: f64, then: impl FnOnce() + 'static) {
+    use i_slint_backend_winit::clock;
+    let d = left.min(16.0);
+    if d <= 0.0 {
+        return then();
+    }
+    clock::hold(clock::now() + Duration::from_secs_f64(d / 1e3));
+    stage::pass(d / 1e3);
+    // 先让计时和动画走到这一刻，连带着变的也变完，再画。
+    Timer::single_shot(Duration::ZERO, move || {
+        Timer::single_shot(Duration::ZERO, move || {
+            let Some(w) = ui.upgrade() else { return };
+            let _ = w.window().take_snapshot();
+            pass(ui, left - d, then);
+        });
+    });
+}
+
+/// 从图里剪一块出来：左、上、宽、高，像素。
+fn cut(from: &Shot, [x, y, w, h]: [usize; 4]) -> Shot {
+    let mut to = Shot::new(w as u32, h as u32);
+    let rows = from.as_bytes().chunks_exact(from.width() as usize * 4);
+    for (to, from) in to
+        .make_mut_bytes()
+        .chunks_exact_mut(w * 4)
+        .zip(rows.skip(y))
+    {
+        to.copy_from_slice(&from[x * 4..][..w * 4]);
+    }
+    to
+}
+
+/// 走一段拍一张。
+fn film(ui: slint::Weak<AppWindow>, name: String, n: Vec<f64>, at: usize, then: Box<dyn FnOnce()>) {
+    if at == n[0] as usize {
+        return then();
+    }
+    let w = ui.clone();
+    pass(ui.clone(), n[1], move || {
+        if let Some(w) = w.upgrade()
+            && let Ok(b) = w.window().take_snapshot()
+        {
+            let k = f64::from(w.window().scale_factor());
+            let b = match n.get(2..6) {
+                Some(&[x, y, w, h]) => cut(&b, [x, y, w, h].map(|v| (v * k).round() as usize)),
+                _ => b,
+            };
+            save(&format!("{name}-{at}.pam"), &b);
+        }
+        film(ui, name, n, at + 1, then);
+    });
 }
 
 /// 一直数着，好知道界面停过没有。
@@ -83,6 +142,23 @@ fn step(ui: slint::Weak<AppWindow>, app: Weak<RefCell<App>>, lines: Rc<Vec<Strin
     let done = Duration::from_millis(wait);
     if cmd == "settle" {
         return settle(ui, app, lines, at, Instant::now());
+    }
+    if cmd == "hold" {
+        HELD.set(true);
+        stage::pass(0.0);
+        i_slint_backend_winit::clock::hold(Duration::ZERO);
+    }
+    if cmd == "film" {
+        let mut w = rest.split_whitespace();
+        let name = w.next().unwrap_or("film").to_owned();
+        let n: Vec<f64> = w.filter_map(|v| v.parse().ok()).collect();
+        let (u, then) = (ui.clone(), move || step(ui, app, lines, at + 1));
+        return film(u, name, n, 0, Box::new(then));
+    }
+    if HELD.get() && wait > 0 {
+        return pass(ui.clone(), wait as f64, move || {
+            step(ui, app, lines, at + 1)
+        });
     }
     let rest = rest.to_owned();
     let cmd = cmd.to_owned();
