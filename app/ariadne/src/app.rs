@@ -1508,7 +1508,7 @@ impl App {
         let fixed = show.then(|| input::in_show(text, ctrl, alt)).flatten();
         let side = [Key::LeftArrow, Key::RightArrow].map(slint::SharedString::from);
         let fixed = match fixed {
-            Some(a) if self.leftward() && side.iter().any(|k| k == text) => match a {
+            Some(a) if self.backwards() && side.iter().any(|k| k == text) => match a {
                 Act::NextPage => Some(Act::PrevPage),
                 _ => Some(Act::NextPage),
             },

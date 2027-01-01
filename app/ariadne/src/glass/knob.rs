@@ -214,6 +214,8 @@ pub struct Knob {
     pub unit: f64,
     /// 控件的左上角在窗口里的哪儿：滑块是轨道的左上角。
     pub at: [f64; 2],
+    /// 从右往左：界面左右翻转了。这里别处都按从左往右算，只有鼠标在哪儿、画在哪儿翻过来。
+    pub flip: bool,
     pub dark: bool,
     pub surface: Rgb,
     pub off: bool,
@@ -242,6 +244,7 @@ impl Knob {
             kind,
             unit,
             at: [0.0; 2],
+            flip: false,
             dark: false,
             surface: tokens(false).surface,
             off: false,
@@ -282,14 +285,33 @@ impl Knob {
         }
     }
 
+    /// 控件多宽（设计单位）。
+    fn wide(&self) -> f64 {
+        match self.kind {
+            Kind::Slider { length } => length / self.unit,
+            Kind::Switch => switch::TRACK[0],
+            Kind::Check { .. } => check::BOX,
+        }
+    }
+
+    /// 离控件左边 `x` 个像素的地方，从值是 0 的那一头量起是多少。
+    fn along(&self, x: f64) -> f64 {
+        if self.flip {
+            self.wide() * self.unit - x
+        } else {
+            x
+        }
+    }
+
     /// 画布（玻璃和影子可能到的地方）的左上角和大小，在窗口里的像素。
     pub fn canvas(&self) -> [f64; 4] {
         let [x, top, bottom] = self.margin();
-        let (w, h, down) = match self.kind {
+        let w = self.wide();
+        let (h, down) = match self.kind {
             // 滑块的画布从轨道正中往上、往下算。
-            Kind::Slider { length } => (length / self.unit, 0.0, slider::TRACK / 2.0),
-            Kind::Switch => (switch::TRACK[0], switch::TRACK[1], 0.0),
-            Kind::Check { .. } => (check::BOX, check::BOX, 0.0),
+            Kind::Slider { .. } => (0.0, slider::TRACK / 2.0),
+            Kind::Switch => (switch::TRACK[1], 0.0),
+            Kind::Check { .. } => (check::BOX, 0.0),
         };
         [
             self.at[0] - x * self.unit,
@@ -299,7 +321,7 @@ impl Knob {
         ]
     }
 
-    /// 轨道的颜色填到哪（离左端多少像素）、填得多浓；勾选框是勾了几成。
+    /// 轨道的颜色填到哪（离值是 0 的那一头多少像素）、填得多浓；勾选框是勾了几成。
     pub fn filled(&self) -> [f64; 2] {
         match self.kind {
             Kind::Slider { length } => [
@@ -373,6 +395,7 @@ impl Knob {
         if self.off || self.drag.is_some() {
             return None;
         }
+        let x = self.along(x);
         self.pressed = true;
         let mut start = self.target;
         let mut gone = None;
@@ -395,6 +418,7 @@ impl Knob {
 
     /// 按着移到 `x`。滑块返回新的位置。
     pub fn drag_to(&mut self, x: f64, ms: f64) -> Option<f64> {
+        let x = self.along(x);
         let d = self.drag.as_mut()?;
         let dx = x - d.from;
         match self.kind {
@@ -422,7 +446,7 @@ impl Knob {
         self.pressed = false;
         let at = self.dragged.take();
         let d = self.drag.take()?;
-        let Some(x) = x else {
+        let Some(x) = x.map(|x| self.along(x)) else {
             return (matches!(self.kind, Kind::Slider { .. }) && !d.moved).then_some(d.before);
         };
         if self.off || self.kind != Kind::Switch {
@@ -543,7 +567,11 @@ impl Knob {
 
     /// 着色器这一帧的参数。`pointer` 是鼠标在窗口里的位置，`mix` 是光跟着它几成。
     pub fn uniforms(&mut self, dpr: f64, pointer: [f64; 2], mix: f64) -> KnobUniforms {
-        let s = self.shape();
+        let mut s = self.shape();
+        if self.flip {
+            s.x = self.margin()[0] * 2.0 + self.wide() - s.x;
+            s.shift = -s.shift;
+        }
         self.last = [s.x, s.y, s.hx * s.stretch[0], s.hy * s.stretch[1]];
         let [left, top, w, h] = self.canvas();
         let d = [
@@ -639,4 +667,55 @@ pub struct KnobUniforms {
     pub uShOff: f32,
     pub uShOp: f32,
     pub uOver: f32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 翻转了的和没翻转的，按在对称的地方，每一步都对称。
+    #[test]
+    fn a_flipped_knob_is_the_mirror_image() {
+        for (kind, unit, wide) in [
+            (Kind::Slider { length: 300.0 }, 0.25, 300.0),
+            (Kind::Switch, 0.4, switch::TRACK[0] * 0.4),
+        ] {
+            let mut plain = Knob::new(kind, unit, 0.0);
+            let mut flipped = Knob::new(kind, unit, 0.0);
+            flipped.flip = true;
+            let across = plain.margin()[0] * 2.0 + plain.wide();
+            let mut pair = |x: f64, step: usize| {
+                let ms = step as f64 * 16.0;
+                let other = wide - x;
+                let said = match step {
+                    0 => [plain.down(x, ms), flipped.down(other, ms)],
+                    1..40 => [plain.drag_to(x, ms), flipped.drag_to(other, ms)],
+                    _ => [plain.up(Some(x), ms), flipped.up(Some(other), ms)],
+                };
+                match said {
+                    [Some(a), Some(b)] => assert!((a - b).abs() < 1e-9, "{kind:?} {step}"),
+                    [a, b] => assert_eq!(a, b),
+                }
+                for (k, to) in [(&mut plain, said[0]), (&mut flipped, said[1])] {
+                    // 挪到了哪儿，由界面再告诉它。
+                    if let Some(to) = to {
+                        k.head_for(to);
+                    }
+                    k.step(1.0 / 60.0, false, None);
+                }
+                let [a, b] = [&mut plain, &mut flipped].map(|k| k.uniforms(1.0, [0.0; 2], 0.0));
+                assert!((a.uCenter[0] as f64 + b.uCenter[0] as f64 - across).abs() < 1e-3);
+                assert!((a.uCenter[1] - b.uCenter[1]).abs() < 1e-4);
+                assert!((a.uShift[0] + b.uShift[0]).abs() < 1e-4);
+                assert_eq!(a.uHalf, b.uHalf);
+                a.uCenter[0]
+            };
+            let start = pair(10.0, 0);
+            let mut last = start;
+            for step in 1..=40 {
+                last = pair(10.0 + step as f64 * wide / 50.0, step);
+            }
+            assert!(last > start + 20.0, "{kind:?} {start} {last}");
+        }
+    }
 }

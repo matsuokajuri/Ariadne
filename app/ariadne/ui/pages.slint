@@ -489,6 +489,8 @@ export component Song inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             VerticalLayout {
+                // 放着的进度和前后都是从左到右
+                property <bool> ltr: true;
                 width: root.desk-w;
                 Slider {
                     height: 24px;

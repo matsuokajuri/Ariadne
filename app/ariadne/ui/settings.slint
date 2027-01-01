@@ -1,6 +1,6 @@
 // 设置页：左边分类，右边一组组的选项。有哪些项由 `src/settings.rs` 里的表定，这里只管每种长什么样。
 
-import { T } from "words.slint";
+import { T, Flow } from "words.slint";
 import { ListView } from "std-widgets.slint";
 import { P, Keys, Icons, Icon, Label, Keycap, IconButton, Stepper, Here, Segments, Spring, Shape, Drop, G, Glass, Of, Grown, Move } from "parts.slint";
 import { Toggle } from "glass.slint";
@@ -293,6 +293,7 @@ component BandSlider inherits Rectangle {
 
 // 字幕和画面调成什么样，马上在这里看到：正看着视频的话，用的就是它的画面
 component Sample inherits Rectangle {
+    property <bool> ltr: true;
     in property <image> picture;
     in property <bool> has-picture;
     in property <bool> words;
@@ -474,6 +475,8 @@ component OptRow inherits VerticalLayout {
         Chips { names: root.item.names; ons: root.item.ons; aim: root.part; landed(i) => { Options.land(root.item.id, i); } flipped(i) => { Options.set(root.item.id, i); } }
     }
     if root.item.kind == OptKind.bands: HorizontalLayout {
+        // 频率从低到高
+        property <bool> ltr: true;
         padding: 16px;
         padding-top: 12px;
         height: 208px;
@@ -681,8 +684,11 @@ export component SettingsPage inherits Rectangle {
     Rectangle {
         x: 0;
         width: root.side;
-        border-top-left-radius: root.round;
-        border-bottom-left-radius: root.round;
+        // 靠窗口边的两个角是圆的
+        border-top-left-radius: Flow.rtl ? 0px : root.round;
+        border-bottom-left-radius: self.border-top-left-radius;
+        border-top-right-radius: Flow.rtl ? root.round : 0px;
+        border-bottom-right-radius: self.border-top-right-radius;
         background: P.sheet-side;
     }
     // 选中的那一类：换一个，一片玻璃从这里浮起来滑过去
@@ -901,7 +907,7 @@ export component SettingsPage inherits Rectangle {
                                     Shape.rising = root.drop-rising;
                                     root.drop-y = root.centred(r.at);
                                     root.dropped = r.id;
-                                    root.pull(P.liquid ? G.host-at((right - w / 2) / 1px, (top + h / 2) / 1px) : 0);
+                                    root.pull(P.liquid ? G.host-at((Flow.rtl ? Flow.width - right + w / 2 : right - w / 2) / 1px, (top + h / 2) / 1px) : 0);
                                 }
                             }
                         }

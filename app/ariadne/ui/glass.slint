@@ -62,7 +62,7 @@ export component Glass inherits Rectangle {
     // 染成强调色
     in property <bool> accent;
     // 面板：列表离边多远、有几项；会打开面板的按钮：怎么打开（0 从按钮里拉出来，1 按钮变成面板，
-    // 2 从按钮那边长大），是不是从下往上；滑块：现在的值；变糊：多糊
+    // 2 从按钮那边长大），是不是从下往上；滑块、开关：现在的值，是不是从右往左；变糊：多糊
     in property <float> a;
     in property <float> b;
     // 实心的时候影子多大
@@ -122,6 +122,8 @@ export component Drop inherits Rectangle {
     in property <float> shown: 1;
     out property <int> id: pane.id;
     private property <Moves> now: G.moves[pane.id];
+    private property <bool> mirrored;
+    private property <length> aside: (root.mirrored ? -1px : 1px) * root.now.x;
     pane := Glass {
         width: 100%;
         height: 100%;
@@ -139,13 +141,13 @@ export component Drop inherits Rectangle {
     if root.softly: Blur {
         from: true;
         by: root.now.blur;
-        x: root.now.x * 1px;
+        x: root.aside;
         y: root.now.y * 1px;
         width: root.width;
         height: root.height;
     }
     Rectangle {
-        x: root.now.x * 1px;
+        x: root.aside;
         y: root.now.y * 1px;
         width: root.width;
         height: root.height;
@@ -160,7 +162,7 @@ export component Drop inherits Rectangle {
     }
     if root.softly: Blur {
         by: root.now.blur;
-        x: root.now.x * 1px;
+        x: root.aside;
         y: root.now.y * 1px;
         width: root.width;
         height: root.height;
@@ -206,6 +208,7 @@ export component Rail inherits Rectangle {
     in property <bool> blank;
     in-out property <int> id <=> pill.id;
     private property <Moves> now: G.moves[root.id];
+    private property <bool> mirrored;
     // 钮不动的时候多长，中间在哪
     private property <length> long: root.height * 132 / 32;
     private property <length> middle: max(root.long / 2, min(root.width - root.long / 2, root.value * root.width));
@@ -219,7 +222,7 @@ export component Rail inherits Rectangle {
         background: root.fill;
         opacity: root.now.alive ? root.now.lit : root.value > 0 ? 1 : 0;
     }
-    pill := Glass { visible: P.liquid && !root.blank; of: slider; over: root.over; width: 100%; height: 100%; a: root.value; }
+    pill := Glass { visible: P.liquid && !root.blank; of: slider; over: root.over; width: 100%; height: 100%; a: root.value; b: root.mirrored ? 1 : 0; }
     if !P.liquid && !root.blank: Rectangle {
         x: root.middle - self.width / 2;
         width: root.long;
@@ -238,6 +241,7 @@ export component Toggle inherits Rectangle {
     in property <bool> over: P.over-picture;
     in-out property <int> id <=> pill.id;
     private property <float> plain: root.on ? 1 : 0;
+    private property <bool> mirrored;
     animate plain { duration: P.glide; easing: ease-out-quint; }
     private property <length> gap: root.height * 4.5 / 60;
     changed on => { G.value(root.id, root.on ? 1 : 0); }
@@ -249,7 +253,7 @@ export component Toggle inherits Rectangle {
         background: P.accent;
         opacity: root.plain;
     }
-    pill := Glass { visible: P.liquid; of: switch; over: root.over; width: 100%; height: 100%; a: root.on ? 1 : 0; }
+    pill := Glass { visible: P.liquid; of: switch; over: root.over; width: 100%; height: 100%; a: root.on ? 1 : 0; b: root.mirrored ? 1 : 0; }
     if !P.liquid: Rectangle {
         width: root.height * 81 / 60;
         height: root.height * 51 / 60;

@@ -135,7 +135,7 @@ impl App {
         }
         if let Some(on) = self.hand.swiped() {
             if self.show.is_some() {
-                return self.step_show(on);
+                return self.step_show(on != self.backwards());
             }
             let pages = self
                 .reader
@@ -146,7 +146,7 @@ impl App {
             }
             let photo = self.reader.is_none() && self.desk() == Desk::Picture;
             if photo && !self.ui().global::<Side>().get_ruler() {
-                return self.turn_page(on);
+                return self.turn_page(on != self.backwards());
             }
         }
         let speed = self.hand.flick.speed(Instant::now());

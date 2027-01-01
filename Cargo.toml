@@ -341,6 +341,9 @@ i-slint-renderer-femtovg = { path = "third_party/i-slint-renderer-femtovg" }
 # Slint's winit backend that lets the application give the accessibility tree of what it draws as
 # pictures (third_party/i-slint-backend-winit/patches): the text of pages, the cells of tables.
 i-slint-backend-winit = { path = "third_party/i-slint-backend-winit" }
+# Slint's compiler that can mirror the whole interface for languages written from right to left
+# (third_party/i-slint-compiler/patches).
+i-slint-compiler = { path = "third_party/i-slint-compiler" }
 # AccessKit's Windows adapter with the level of headings where Windows' own Narrator looks for it
 # (third_party/accesskit_windows/patches).
 accesskit_windows = { path = "third_party/accesskit_windows" }

@@ -132,6 +132,12 @@ impl App {
             (K::DownArrow, Way::Down),
         ];
         let way = way.into_iter().find(|(k, _)| is(*k)).map(|(_, w)| w);
+        // 界面从右往左时，往左就是往后。
+        let way = way.map(|w| match w {
+            Way::Left if ariadne_lang::current().rtl => Way::Right,
+            Way::Right if ariadne_lang::current().rtl => Way::Left,
+            w => w,
+        });
         let enter = is(K::Return) || is(K::Space);
         match aim {
             Aim::Tabs => {
@@ -220,6 +226,8 @@ impl App {
             }
             // 几条竖着的：左右换一条，上下调它。
             OptKind::Bands if flat => {
+                // 频率总是从左往右排。
+                let by = if ariadne_lang::current().rtl { -by } else { by };
                 let to = part.saturating_add_signed(by as isize);
                 let to = to.min(eq::BANDS.len() - 1);
                 self.aim(Some(Aim::Row(o.id.to_string(), to)));

@@ -1,6 +1,6 @@
 // 看文档：页面、左边的缩略图和目录。
 
-import { T } from "words.slint";
+import { T, Flow } from "words.slint";
 import { ListView } from "std-widgets.slint";
 import { P, Keys, Icons, Icon, Label, IconButton, Segments, Scroller, MenuRow, RowStop, Float, Pane, Glass, Move } from "parts.slint";
 import { Leaf, Fault, Thumb, Choice, Doc, Side, Desk, Find, NoteRow, NoteSpot, Remarks } from "types.slint";
@@ -346,7 +346,9 @@ export component Said inherits Float {
     in property <length> room-w;
     in property <length> room-h;
     property <length> below: Remarks.said-by.y + Remarks.said-by.h + 8px;
-    x: max(8px, min(Remarks.said-by.x, root.room-w - self.width - 20px));
+    // 批注的位置说的是画面上的左右
+    property <length> left: max(8px, min(Remarks.said-by.x, root.room-w - self.width - 20px));
+    x: Flow.rtl ? root.room-w - self.width - root.left : root.left;
     y: root.below + self.height + 8px < root.room-h ? root.below : max(8px, Remarks.said-by.y - self.height - 8px);
     width: min(320px, root.room-w - 32px);
     height: min(cards.preferred-height + 6px, max(80px, root.room-h * 60%));
@@ -501,6 +503,8 @@ export component Rail inherits Rectangle {
 
 // 写页码的格子：点一下就能改
 export component PageField inherits Rectangle {
+    // 第几页在前，一共几页在后
+    property <bool> ltr: true;
     callback left();
     height: 32px;
     width: row.preferred-width;

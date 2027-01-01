@@ -510,7 +510,27 @@ impl Command {
     pub fn shown(&self) -> Vec<String> {
         match self.own(&settings::now().keys) {
             Some(p) => vec![told(&p.to_string())],
-            None => self.keys.iter().map(|k| told(k)).collect(),
+            None => self.usual().map(|k| told(&k)).collect(),
+        }
+    }
+
+    /// 平时的键。界面从右往左时，换文件、换图的左右键是反过来的。
+    fn usual(&self) -> impl Iterator<Item = String> {
+        let turned = ariadne_lang::current().rtl && self.turns();
+        self.keys.iter().map(move |k| match turned {
+            true => other_way(k),
+            false => (*k).to_owned(),
+        })
+    }
+
+    /// 左右键跟着界面的方向走，见 `input::key`。
+    fn turns(&self) -> bool {
+        match self.act {
+            Act::NextFile | Act::PrevFile => true,
+            Act::NextPage | Act::PrevPage => {
+                DESKS.iter().any(|d| (self.on)(*d) && input::looks(*d))
+            }
+            _ => false,
         }
     }
 }
@@ -557,7 +577,7 @@ pub fn set(id: &str, p: &Press) -> Result<(), String> {
         return Err(who);
     }
     // 换回了平时的键，就当没换过。
-    if !c.keys.iter().any(|k| Press::read(k).as_ref() == Some(p)) {
+    if !c.usual().any(|k| Press::read(&k).as_ref() == Some(p)) {
         own.insert(id.to_owned(), p.to_string());
     }
     settings::change(|s| s.keys = own);
@@ -565,7 +585,7 @@ pub fn set(id: &str, p: &Press) -> Result<(), String> {
 }
 
 pub fn restore(id: &str) -> Result<(), String> {
-    match find(id).and_then(|c| Press::read(c.keys[0])) {
+    match find(id).and_then(|c| Press::read(&c.usual().next()?)) {
         // 平时的键可能已经给了别的动作。
         Some(p) => set(id, &p),
         None => Ok(()),
@@ -589,19 +609,32 @@ fn taken(own: &Own, c: &Command, p: &Press) -> Option<String> {
     })
 }
 
-/// 界面里写着的平时的键，换成现在的。认不出来的原样留着。
+fn other_way(keys: &str) -> String {
+    let other = |c| match c {
+        '←' => '→',
+        '→' => '←',
+        c => c,
+    };
+    keys.chars().map(other).collect()
+}
+
+/// 界面里写着的平时的键（照从左往右的说），换成现在的。认不出来的原样留着。
 pub fn now(d: Desk, text: &str) -> String {
     // 欢迎页上写的播放、切换这些键，照视频的说。
     let d = if d == Desk::Empty { Desk::Video } else { d };
     let own = &settings::now().keys;
-    if own.is_empty() {
+    let rtl = ariadne_lang::current().rtl;
+    if own.is_empty() && !rtl {
         return told(text);
     }
     let one = |t: &str| {
         let p = Press::read(t)?;
-        let a = p.does(d)?;
+        let a = input::usual(d, false, &p.text(), p.ctrl, p.alt, p.shift)?;
         let c = commands().find(|c| c.act == a && (c.on)(d))?;
-        Some(c.own(own)?.to_string())
+        match c.own(own) {
+            Some(p) => Some(p.to_string()),
+            None => (rtl && c.turns()).then(|| other_way(t)),
+        }
     };
     let all = text.split("  ");
     let all: Vec<_> = all

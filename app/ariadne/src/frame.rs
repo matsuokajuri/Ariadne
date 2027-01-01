@@ -146,7 +146,7 @@ pub fn browse(url: &str) -> bool {
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     use windows::core::{HSTRING, PCWSTR, w};
-    if rehearsed("打开网址", url.as_ref()) {
+    if rehearsed("browse", url.as_ref()) {
         return true;
     }
     let url = HSTRING::from(url);
@@ -172,7 +172,7 @@ pub fn reveal(file: &std::path::Path) -> bool {
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
     use windows::Win32::UI::Shell::{ILCreateFromPathW, ILFree, SHOpenFolderAndSelectItems};
     use windows::core::HSTRING;
-    if rehearsed("在资源管理器里选中", file) {
+    if rehearsed("reveal", file) {
         return true;
     }
     // SAFETY: 没有别的前提；成功了，下面关一次。
@@ -363,6 +363,7 @@ mod snap {
 
     /// 界面里按钮的位置（见 `parts.slint` 的 `CaptionButton` 和 `app.slint` 的标题栏）：
     /// 从右往左第二个，宽 44；右边是关闭按钮，连同到窗口边的空隙宽 52。标题栏高 48；最上面 5 个像素用来拖动窗口边。
+    /// 界面从右往左时，这些都从窗口的左边量起。
     const WIDTH: f32 = 44.0;
     const CLOSE: f32 = 52.0;
     const HEIGHT: f32 = 48.0;
@@ -370,15 +371,16 @@ mod snap {
     const ID: usize = 0x706c_6179;
 
     /// 按钮占的范围：左、上、右、下。
-    fn button(width: i32, scale: f32, zoomed: bool) -> [i32; 4] {
+    fn button(width: i32, scale: f32, zoomed: bool, rtl: bool) -> [i32; 4] {
         let px = |v: f32| (v * scale).round() as i32;
         let top = if zoomed { 0 } else { px(EDGE) };
-        [
-            width - px(CLOSE + WIDTH),
-            top,
-            width - px(CLOSE),
-            px(HEIGHT),
-        ]
+        let (near, far) = (px(CLOSE), px(CLOSE + WIDTH));
+        let (left, right) = if rtl {
+            (near, far)
+        } else {
+            (width - far, width - near)
+        };
+        [left, top, right, px(HEIGHT)]
     }
 
     fn inside([l, t, r, b]: [i32; 4], x: i32, y: i32) -> bool {
@@ -430,7 +432,8 @@ mod snap {
         let zoomed = unsafe { IsZoomed(hwnd) }.as_bool();
         // SAFETY: 同上。
         let style = unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32;
-        let area = button(r.right, dpi as f32 / 96.0, zoomed);
+        let rtl = ariadne_lang::current().rtl;
+        let area = button(r.right, dpi as f32 / 96.0, zoomed, rtl);
         // 全屏时没有这个按钮，winit 也去掉了窗口的这个样式。
         (known && style & WS_MAXIMIZEBOX.0 != 0 && !super::is_full() && inside(area, p.x, p.y))
             .then_some(p)
@@ -659,13 +662,18 @@ mod snap {
         #[test]
         fn button_area_follows_scale_and_width() {
             // 1180 宽、1.5 倍缩放：按钮在界面坐标 1084–1128。
-            let a = button(1770, 1.5, false);
+            let a = button(1770, 1.5, false, false);
             assert_eq!(a, [1626, 8, 1692, 72]);
             assert!(inside(a, 1666, 30));
             // 左右两个按钮、窗口上边都不算。
             assert!(!inside(a, 1625, 30) && !inside(a, 1692, 30) && !inside(a, 1666, 4));
             // 最大化之后贴着屏幕顶，最上面一行也算。
-            assert!(inside(button(3440, 1.5, true), 3340, 0));
+            assert!(inside(button(3440, 1.5, true, false), 3340, 0));
+            // 界面从右往左时在另一头，和原来正好对称。
+            assert_eq!(
+                button(1770, 1.5, false, true),
+                [1770 - a[2], 8, 1770 - a[0], 72]
+            );
         }
 
         #[test]
@@ -777,7 +785,14 @@ pub fn fullscreen(w: &slint::Window, on: bool) {
         return pretend(w, on);
     }
     #[cfg(windows)]
-    w.with_winit_window(|w| edges(w, !on));
+    w.with_winit_window(|w| {
+        edges(w, !on);
+        // 最小化以后由别的程序恢复的，winit 还当它最小化着，样式一概不换：
+        // 标题栏的样式留着，最大化的窗口全屏时就比屏幕四边各大一圈。先让它看清楚。
+        if w.is_minimized() == Some(false) {
+            w.set_minimized(false);
+        }
+    });
     w.set_fullscreen(on);
     #[cfg(windows)]
     if !on && let Some(h) = handle(w) {

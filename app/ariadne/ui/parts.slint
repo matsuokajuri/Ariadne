@@ -10,7 +10,7 @@
 // 让字和图标跟着它。别的颜色、大小的小变化用 `P` 里的几个时长。系统关了动画效果就都没有；翻页、缩放、
 // 滚动、换文件和打字不加动画，不让人等；放完就停，不留一直动着的。
 
-import { T } from "words.slint";
+import { T, Flow } from "words.slint";
 import { P } from "look.slint";
 import { Blur, Drop, G, Glass, Moves, Of, Pane, Rail, Float } from "glass.slint";
 
@@ -153,10 +153,11 @@ export global Icons {
     out property <string> next: "M17.5 6v12M6 6.2v11.6l8.5-5.8z";
     out property <string> play: "M8 5.6v12.8a.9.9 0 0 0 1.4.75l9.9-6.4a.9.9 0 0 0 0-1.5L9.4 4.85A.9.9 0 0 0 8 5.6z";
     out property <string> pause: "M7.6 5h1.8a.9.9 0 0 1 .9.9v12.2a.9.9 0 0 1-.9.9H7.6a.9.9 0 0 1-.9-.9V5.9a.9.9 0 0 1 .9-.9zM14.6 5h1.8a.9.9 0 0 1 .9.9v12.2a.9.9 0 0 1-.9.9h-1.8a.9.9 0 0 1-.9-.9V5.9a.9.9 0 0 1 .9-.9z";
-    out property <string> left: "M14 7l-5 5 5 5";
+    // 往回、往前：界面左右翻转的时候换过来
+    out property <string> left: Flow.rtl ? "M10 7l5 5-5 5" : "M14 7l-5 5 5 5";
     out property <string> cased: "M3.5 17.5l4.2-11 4.2 11M5 13.7h5.4M20.3 11v6.5M20.3 14.3a3.1 3.1 0 1 1-6.2 0 3.1 3.1 0 0 1 6.2 0z";
     out property <string> whole: "M4 16.5v2.2h16v-2.2M10.4 8.3v5.6M10.4 11.1a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 0 1 5.4 0zM13.6 5.2v8.7M13.6 11.1a2.7 2.7 0 1 0 5.4 0 2.7 2.7 0 0 0-5.4 0z";
-    out property <string> right: "M10 7l5 5-5 5";
+    out property <string> right: Flow.rtl ? "M14 7l-5 5 5 5" : "M10 7l5 5-5 5";
     out property <string> minus: "M7 12h10";
     out property <string> plus: "M12 7v10M7 12h10";
     out property <string> check: "M5.5 12.5l4.2 4.2 8.8-9.2";
@@ -171,16 +172,16 @@ export global Icons {
     out property <string> document: "M7 3.5h6.5L18.5 8.500v10.5a1.500 1.500 0 0 1-1.5 1.500H7a1.500 1.500 0 0 1-1.500-1.500V5A1.500 1.500 0 0 1 7 3.500zM13.500 3.500V8.500h5M8.500 13h7M8.500 16.500h4.500";
     // 折了角的纸，中间断开
     out property <string> broken: "M5.500 10.500V5A1.500 1.500 0 0 1 7 3.500h6.500L18.500 8.500v2M13.500 3.500V8.500h5M5.500 15v4a1.500 1.500 0 0 0 1.500 1.500h10a1.500 1.500 0 0 0 1.500-1.500v-4M3.500 12.700l3 1.300 3.700-2.600 3.700 2.600 3.600-2.600 3 1.300";
-    out property <string> list: "M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01M8.500 6.500H20M8.500 12H20M8.500 17.500H20";
+    out property <string> list: Flow.rtl
+        ? "M19.500 6.500h.01M19.500 12h.01M19.500 17.500h.01M15.500 6.500H4M15.500 12H4M15.500 17.500H4"
+        : "M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01M8.500 6.500H20M8.500 12H20M8.500 17.500H20";
     out property <string> layers: "M12 4L20.500 8.700L12 13.400L3.500 8.700ZM4.700 12.700L12 16.700L19.300 12.700M4.700 16.200L12 20.200L19.300 16.200";
     out property <string> cube: "M12 3.200L19.500 7.500V16.500L12 20.800L4.500 16.500V7.500ZM4.500 7.500L12 11.800L19.500 7.500M12 11.800V20.800";
     out property <string> keyboard: "M5 6.500h14A1.500 1.500 0 0 1 20.500 8v8a1.500 1.500 0 0 1-1.500 1.500H5A1.500 1.500 0 0 1 3.500 16V8A1.500 1.500 0 0 1 5 6.500zM7 10h.500M10.400 10h.500M13.800 10h.500M17 10h.500M8.500 14h7";
     out property <string> movie: "M5.500 5h13A2 2 0 0 1 20.500 7v10a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10.200 9.200v5.600l4.600-2.800z";
     out property <string> note: "M9.500 17.500V6.200l9.500-2v11.300M9.500 17.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0zM19 15.500a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0z";
     // 左边的缩略图和目录
-    out property <string> rail: "M6 4.500h12A1.500 1.500 0 0 1 19.500 6v12a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 18V6A1.500 1.500 0 0 1 6 4.500zM9.700 4.500v15";
-    // 右边的面板
-    out property <string> panel: "M6 4.500h12A1.500 1.500 0 0 1 19.500 6v12a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 18V6A1.500 1.500 0 0 1 6 4.500zM14.300 4.500v15";
+    out property <string> rail: Flow.rtl ? "M6 4.500h12A1.500 1.500 0 0 1 19.500 6v12a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 18V6A1.500 1.500 0 0 1 6 4.500zM14.300 4.500v15" : "M6 4.500h12A1.500 1.500 0 0 1 19.500 6v12a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 18V6A1.500 1.500 0 0 1 6 4.500zM9.700 4.500v15";
     // 放映：幕布，支在架子上
     out property <string> present: "M3.500 4.500h17M5 4.500v9.500a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4.500M12 15v2.200M8.500 20l3.500-2.800L15.500 20M10.500 7.700v4l3.400-2z";
     out property <string> rotate: "M19 12a7 7 0 1 1-2.200-5.100M19 4v3.500h-3.500";
@@ -229,7 +230,9 @@ export global Icons {
     out property <string> scan: "M4.500 8V6A1.500 1.500 0 0 1 6 4.500h2M16 4.500h2A1.500 1.500 0 0 1 19.500 6v2M19.500 16v2a1.500 1.500 0 0 1-1.500 1.500h-2M8 19.500H6A1.500 1.500 0 0 1 4.500 18v-2M7.500 9.500h9M7.500 12h9M7.500 14.500h9";
     out property <string> gear: "M10.02 6.23L10.43 3.85L13.57 3.85L13.98 6.23L16.01 7.40L18.27 6.57L19.84 9.28L17.99 10.83L17.99 13.17L19.84 14.72L18.27 17.43L16.01 16.60L13.98 17.77L13.57 20.15L10.43 20.15L10.02 17.77L7.99 16.60L5.73 17.43L4.16 14.72L6.01 13.17L6.01 10.83L4.16 9.28L5.73 6.57L7.99 7.40zM12 9.4a2.600 2.600 0 1 0 0 5.200 2.600 2.600 0 0 0 0-5.200z";
     out property <string> sliders: "M4.500 8.500H13M17.500 8.500h2M4.500 15.500h2M11 15.500h8.500M15.250 6.250a2.250 2.250 0 1 0 0 4.500 2.250 2.250 0 0 0 0-4.500zM8.750 13.250a2.250 2.250 0 1 0 0 4.500 2.250 2.250 0 0 0 0-4.500z";
-    out property <string> undo: "M5 9.500h9.500a4.500 4.500 0 0 1 0 9H9.500M8.500 5.500l-4 4l4 4";
+    out property <string> undo: Flow.rtl
+        ? "M19 9.500h-9.500a4.500 4.500 0 0 0 0 9H14.500M15.500 5.500l4 4l-4 4"
+        : "M5 9.500h9.500a4.500 4.500 0 0 1 0 9H9.500M8.500 5.500l-4 4l4 4";
     out property <string> keys: "M5 5h14a1.500 1.500 0 0 1 1.500 1.500v11A1.500 1.500 0 0 1 19 19H5a1.500 1.500 0 0 1-1.500-1.500v-11A1.500 1.500 0 0 1 5 5zM9.200 5v7.500M14.800 5v7.500M9.200 12.500V19M14.800 12.500V19";
 }
 
@@ -468,7 +471,10 @@ export component Hint inherits Pane {
     in property <length> anchor-h;
     property <bool> ready;
     property <length> want: root.anchor-w / 2 - self.width / 2;
-    x: max(8px - root.anchor-x, min(P.window-width - root.anchor-x - self.width - 8px, root.want));
+    property <bool> mirrored;
+    // 界面左右翻转、这一块不翻转的时候，量的是画面上的左边
+    property <length> start: Flow.rtl && !root.mirrored ? P.window-width - root.anchor-x - root.anchor-w : root.anchor-x;
+    x: max(8px - root.start, min(P.window-width - root.start - self.width - 8px, root.want));
     transform-scale: 0.97 + 0.03 * root.shown;
     transform-origin: { x: self.width / 2, y: root.below ? 0px : self.height };
     y: root.below ? root.anchor-h + 8px : -self.height - 8px;
@@ -737,6 +743,7 @@ export component Slider inherits Rectangle {
     // 正拖着，和拖到了哪儿：值由玻璃的那颗钮说了算
     property <bool> held;
     property <bool> stirred;
+    property <bool> mirrored;
     property <float> last;
     property <float> at: max(0, min(1, ta.mouse-x / max(1px, root.width)));
     function heard(v: float) {
@@ -768,8 +775,8 @@ export component Slider inherits Rectangle {
         focus-gained => { root.told = root.said; Keys.held = true; Keys.held-menu = root.menu; Keys.list = 0; }
         uses(key) => {
             if (root.runs) { return false; }
-            if (key == Key.LeftArrow || (key == Key.DownArrow && !root.menu)) { root.step-to(root.value - 0.05); return true; }
-            if (key == Key.RightArrow || (key == Key.UpArrow && !root.menu)) { root.step-to(root.value + 0.05); return true; }
+            if (key == (root.mirrored ? Key.RightArrow : Key.LeftArrow) || (key == Key.DownArrow && !root.menu)) { root.step-to(root.value - 0.05); return true; }
+            if (key == (root.mirrored ? Key.LeftArrow : Key.RightArrow) || (key == Key.UpArrow && !root.menu)) { root.step-to(root.value + 0.05); return true; }
             false
         }
     }
@@ -927,6 +934,7 @@ export component Segments inherits Rectangle {
     property <bool> lively: P.liquid && P.bends;
     property <length> slot-x;
     property <length> slot-w;
+    property <bool> mirrored;
     property <bool> held;
     property <bool> moved;
     property <length> began;
@@ -961,9 +969,10 @@ export component Segments inherits Rectangle {
             HorizontalLayout {
                 for n[i] in root.names: seg := Rectangle {
                     property <length> left: self.x + 1px;
+                    property <length> shown: root.mirrored ? root.width - self.left - self.width : self.left;
                     function put() {
                         if (self.width <= 0px) { return; }
-                        G.slot(glass.id, i, self.left / 1px, 1, self.width / 1px, 30);
+                        G.slot(glass.id, i, self.shown / 1px, 1, self.width / 1px, 30);
                         if (i == root.at) {
                             root.slot-x = self.left;
                             root.slot-w = self.width;
@@ -973,6 +982,7 @@ export component Segments inherits Rectangle {
                     init => { self.put(); }
                     changed mine => { self.put(); }
                     changed left => { self.put(); }
+                    changed shown => { self.put(); }
                     changed width => { self.put(); }
                     horizontal-stretch: root.snug ? 0 : 1;
                     min-width: root.snug ? 0px : 48px;
@@ -1105,6 +1115,11 @@ export component Grown inherits Rectangle {
     property <bool> lively: P.liquid && root.host > 0;
     property <Moves> now: G.moves[root.host + 1];
     property <bool> alive: root.now.alive;
+    // 程序算的是画面上的左右
+    property <bool> mirrored;
+    property <length> aside: (root.mirrored ? -1px : 1px) * root.now.x;
+    property <length> cut-left: (root.mirrored ? root.now.right : root.now.left) * 1px;
+    property <length> cut-right: (root.mirrored ? root.now.left : root.now.right) * 1px;
     property <int> own: G.next();
     // 淡出来的那种，出来了几分
     property <float> seen: root.morphs ? 1 : 0;
@@ -1156,7 +1171,7 @@ export component Grown inherits Rectangle {
     // 还没清楚的时候
     property <bool> softly: root.lively && root.now.soft > 0.05;
     hold := Rectangle {
-        x: root.left + (root.lively ? root.now.x * 1px : 0px);
+        x: root.left + (root.lively ? root.aside : 0px);
         y: root.top + (root.lively ? root.now.y * 1px : 0px);
         width: root.wide;
         height: root.tall;
@@ -1166,9 +1181,9 @@ export component Grown inherits Rectangle {
         // 玻璃还没到的地方看不见
         frame := Rectangle {
             property <bool> cut: root.lively && root.now.cut;
-            x: self.cut ? root.now.left * 1px : 0px;
+            x: self.cut ? root.cut-left : 0px;
             y: self.cut ? root.now.top * 1px : 0px;
-            width: max(0px, parent.width - self.x - (self.cut ? root.now.right * 1px : 0px));
+            width: max(0px, parent.width - self.x - (self.cut ? root.cut-right : 0px));
             height: max(0px, parent.height - self.y - (self.cut ? root.now.bottom * 1px : 0px));
             border-radius: self.cut ? root.now.round * 1px : 0px;
             // 正糊着就先不裁，糊好了再裁
@@ -1290,7 +1305,10 @@ export component Menu inherits Rectangle {
     property <bool> ours: abs(Shape.ctl-x + Shape.ctl-w / 2 - root.middle) < 12px;
     // 标题栏里会打开菜单的按钮自成一滴，菜单就是它变的；别处的按钮是一条玻璃上的一颗，在它上面
     // 临时鼓出一滴来
-    property <int> host: P.liquid && !root.spot && root.from < 0px ? G.host-at(root.middle / 1px, 22) : 0;
+    property <bool> mirrored;
+    property <length> aside: (root.mirrored ? -1px : 1px) * root.now.x;
+    property <length> heart: (root.spot ? root.point : root.middle) - root.x;
+    property <int> host: P.liquid && !root.spot && root.from < 0px ? G.host-at((root.mirrored ? P.window-width - root.middle : root.middle) / 1px, 22) : 0;
     property <bool> beaded: P.liquid && !root.spot && root.host == 0;
     // 一出来就是满的：和它连着的面板不淡，它淡的话中间会暗一块
     property <float> seen: 1;
@@ -1318,13 +1336,13 @@ export component Menu inherits Rectangle {
     if root.softly: Blur {
         from: true;
         by: root.now.blur;
-        x: bead.x + root.now.x * 1px;
+        x: bead.x + root.aside;
         y: bead.y + root.now.y * 1px;
         width: bead.width;
         height: bead.height;
     }
     if root.faced: Rectangle {
-        x: bead.x + root.now.x * 1px;
+        x: bead.x + root.aside;
         y: bead.y + root.now.y * 1px;
         width: bead.width;
         height: bead.height;
@@ -1336,7 +1354,7 @@ export component Menu inherits Rectangle {
     }
     if root.softly: Blur {
         by: root.now.blur;
-        x: bead.x + root.now.x * 1px;
+        x: bead.x + root.aside;
         y: bead.y + root.now.y * 1px;
         width: bead.width;
         height: bead.height;
@@ -1360,7 +1378,7 @@ export component Menu inherits Rectangle {
         was-h: Shape.was-h;
         was-x: Shape.was-x - root.x;
         was-y: Shape.was-y - root.y;
-        transform-origin: { x: (root.spot ? root.point : root.middle) - root.x, y: root.spot ? root.point-y - root.y : root.from < 0px ? 0px : root.height };
+        transform-origin: { x: root.mirrored ? self.width - root.heart : root.heart, y: root.spot ? root.point-y - root.y : root.from < 0px ? 0px : root.height };
         closed => {
             if (root.beaded) { root.seen = 0; left.running = true; } else { Shape.done += 1; }
         }
@@ -1417,7 +1435,7 @@ export component MenuRow inherits Rectangle {
             round: root.free ? P.r-small : P.r-card;
             press => { root.clicked(); }
             uses(key) => {
-                if (root.more && key == Key.RightArrow) { root.clicked(); return true; }
+                if (root.more && key == (Flow.rtl ? Key.LeftArrow : Key.RightArrow)) { root.clicked(); return true; }
                 false
             }
         }

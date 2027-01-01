@@ -177,6 +177,7 @@ fn use_soundfont() {
 /// 界面里写着的文字换成现在的语言，连同字体。
 fn wear_words(ui: &AppWindow) {
     let words = ui.global::<T>();
+    ui.global::<Flow>().set_rtl(ariadne_lang::current().rtl);
     words.set_font(ariadne_lang::current().font.into());
     words.set_lang(ariadne_lang::index() as i32);
     use_fallbacks();

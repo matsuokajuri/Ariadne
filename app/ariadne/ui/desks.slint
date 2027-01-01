@@ -1,6 +1,6 @@
 // 各类内容自己的那些东西：右边的面板、底下的标签和胶片条、播放用的控件、盖在画面上的读数。
 
-import { T } from "words.slint";
+import { T, Flow } from "words.slint";
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, Words, IconButton, Segments, Slider, MenuRow, MenuLine, Hint, Stop, Float, Pane, Glass, Drop, Tap, Swap, Move, Shape, Spring } from "parts.slint";
 import { Choice, Coding, Leaf, Film, Fact, Desk, Side, Doc, Tune } from "types.slint";
@@ -136,6 +136,7 @@ export component Panel inherits Pane {
         border-radius: 8px;
         background: P.surface;
         clip: true;
+        property <bool> ltr: true;
         accessible-role: image;
         accessible-label: T.t("直方图");
         Image { y: 4px; width: 100%; height: parent.height - 4px; source: Side.histogram; image-fit: ImageFit.fill; image-rendering: smooth; }
@@ -190,6 +191,7 @@ export component Panel inherits Pane {
         Rectangle {
             height: 188px;
             Rectangle {
+                property <bool> ltr: true;
                 y: 14px;
                 width: 160px;
                 height: 160px;
@@ -289,6 +291,8 @@ export component Foot inherits Rectangle {
         y: 0;
         width: max(0px, parent.width - 16px - (words.visible ? words.preferred-width + 24px : 0px));
         height: root.line;
+        // 界面左右翻转的时候，按住拖的方向正好是反的：只用滚轮
+        interactive: !Flow.rtl;
         content-width: max(self.width, tabs.preferred-width);
         content-height: self.height;
         tabs := HorizontalLayout {
@@ -317,6 +321,7 @@ export component Foot inherits Rectangle {
 
 // 模型自带的动画：停住、接着放，放到哪儿了
 export component ActBar inherits Rectangle {
+    property <bool> ltr: true;
     callback play();
     // 点在条上不当成转模型
     TouchArea { }
@@ -754,6 +759,7 @@ export component SpeedButton inherits Rectangle {
 }
 
 export component Volume inherits HorizontalLayout {
+    property <bool> ltr: true;
     in property <float> value;
     in property <bool> muted;
     in property <bool> over;

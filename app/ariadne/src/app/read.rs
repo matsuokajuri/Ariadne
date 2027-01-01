@@ -755,6 +755,14 @@ impl App {
     }
 
     /// 从右往左翻的书，左边才是下一页。
+    /// 往左是不是往后：文档看它自己怎么装订，别的跟着界面的方向。
+    pub(super) fn backwards(&self) -> bool {
+        match &self.reader {
+            Some(_) => self.leftward(),
+            None => ariadne_lang::current().rtl,
+        }
+    }
+
     pub(super) fn leftward(&self) -> bool {
         self.reader.as_ref().is_some_and(|r| r.strip.leftward())
     }

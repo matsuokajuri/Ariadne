@@ -259,7 +259,30 @@ fn on_us_board(c: KeyCode) -> Option<char> {
 }
 
 /// 按键对应的动作；`None` 表示不处理。`show` 是正在放映。
+/// 界面从右往左的时候，换文件、换图的左右键跟着看到的方向走。文档翻页看文档自己怎么装订
+/// （见 `App::backwards`），快进快退和表格里走动不变。
 pub fn key(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) -> Option<Act> {
+    let act = usual(d, show, text, ctrl, alt, shift)?;
+    let side = |k: K| text == char::from(k).to_string();
+    if !ariadne_lang::current().rtl || !(side(K::LeftArrow) || side(K::RightArrow)) {
+        return Some(act);
+    }
+    Some(match act {
+        Act::NextFile => Act::PrevFile,
+        Act::PrevFile => Act::NextFile,
+        Act::NextPage if looks(d) => Act::PrevPage,
+        Act::PrevPage if looks(d) => Act::NextPage,
+        a => a,
+    })
+}
+
+/// 里面的几张、几层跟着界面的方向排的。
+pub fn looks(d: Desk) -> bool {
+    !desk::reads(d) && !matches!(d, Desk::Flash | Desk::Table)
+}
+
+/// 界面从左往右时，一个键做什么。
+pub fn usual(d: Desk, show: bool, text: &str, ctrl: bool, alt: bool, shift: bool) -> Option<Act> {
     let mut chars = text.chars();
     let (Some(c), None) = (chars.next(), chars.next()) else {
         return None;

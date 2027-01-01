@@ -1,3 +1,12 @@
+// 界面从哪边往哪边排。都按从左往右写；`rtl` 开着的时候，编译器（third_party/i-slint-compiler 的
+// `passes/mirror.rs`）把每样东西翻到另一边，写法不用变。写了 `ltr: true` 的里面不翻：画面、纸、
+// 播放的进度，不管哪种文字都是从左往右。里面写一句 `property <bool> mirrored;`，就知道这里翻了没有
+export global Flow {
+    in property <bool> rtl;
+    // 窗口多宽
+    in-out property <length> width;
+}
+
 // 界面里的文字。都写中文原文，显示时换成现在语言的译文；译文在 `ariadne-lang` 里。
 
 export global T {

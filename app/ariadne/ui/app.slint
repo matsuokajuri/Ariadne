@@ -2,7 +2,7 @@
 //
 // 每一类内容有自己的工具（标题栏右边）和自己的版式；换文件、打开、全屏对谁都一样，位置不变。
 
-import { T } from "words.slint";
+import { T, Flow } from "words.slint";
 import { ListView, Palette } from "std-widgets.slint";
 import { G, Moves, Of } from "glass.slint";
 import { P, Keys, Icons, Icon, Move, Spring, Pop, Blur, Glass, Drop, Group, Pane, Float, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments, Stop, Shape } from "parts.slint";
@@ -15,7 +15,7 @@ import { SettingsPage, Options, Opt, OptGroup, OptKind, Band, Picked } from "set
 import { Panel, CodingButton, Foot, Strip, Notes, EdgeArrow, SliceBar, RulerLine, Axes, Overlay, ActBar, SpeedButton, Volume } from "desks.slint";
 
 export { G, Moves, Of }
-export { Options, Opt, OptGroup, OptKind, Band, Look, Keys, T }
+export { Options, Opt, OptGroup, OptKind, Band, Look, Keys, T, Flow }
 export { Track, Lyric, Caption, Picture, Piece, P, Desk, Choice, Coding, Leaf, Tick, Curve, Trail, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, NoteRow, NoteSpot, Remarks }
 
 // 琴键上的音名和它的高度
@@ -221,9 +221,10 @@ export component AppWindow inherits Window {
     out property <length> area-h: stage.height;
     // 内容铺到窗口边，从标题栏、侧栏这些玻璃底下过。区域还是上面那么大，这里是四边各多出来多少
     property <bool> bleeds: !root.bare && (root.desk == Desk.empty || root.desk == Desk.picture || root.desk == Desk.music || (root.reads && root.desk != Desk.font));
-    out property <length> past-left: root.bleeds ? stage.x : 0px;
+    // 给画面用的：界面左右翻转了，这里说的还是画面上的左边和右边
+    out property <length> past-left: !root.bleeds ? 0px : Flow.rtl ? root.width - stage.x - stage.width : stage.x;
     out property <length> past-top: root.bleeds ? stage.y : 0px;
-    out property <length> past-right: root.bleeds ? root.width - stage.x - stage.width : 0px;
+    out property <length> past-right: !root.bleeds ? 0px : Flow.rtl ? stage.x : root.width - stage.x - stage.width;
     out property <length> past-bottom: root.bleeds ? root.foot-h : 0px;
     // 曲目列表在右边；窗口太窄或者全屏时收起，把地方让给内容
     property <bool> list-shown: root.song-list && root.tracks.length > 1 && !root.full && root.width - root.panel-w >= 900px;
@@ -331,20 +332,19 @@ export component AppWindow inherits Window {
     public function walk-options(by: int) -> bool { settings.walk(by) }
     public function choose-option() -> Picked { settings.choose() }
     // 在内容的这一点弹出右键菜单
-    public function page-menu(x: length, y: length) {
+    public function page-menu(x: length, y: length) { root.menu-at(8, root.on-stage(x), y); }
+    function menu-at(which: int, x: length, y: length) {
         Shape.morph = false;
         root.menu-x = stage.x + x;
         root.menu-y = stage.y + y;
-        root.menu = 8;
+        root.menu = which;
     }
+    // 画面上的左右和界面里写的左右，互相换算
+    pure function on-stage(x: length) -> length { Flow.rtl ? stage.width - x : x }
+    pure function on-window(x: length) -> length { Flow.rtl ? root.width - x : x }
     // 图片、视频、音乐这些的右键菜单；速度、字幕、音轨从它里面点进去，还开在这里
     property <bool> at-point;
-    public function media-menu(x: length, y: length) {
-        Shape.morph = false;
-        root.menu-x = stage.x + x;
-        root.menu-y = stage.y + y;
-        root.menu = 11;
-    }
+    public function media-menu(x: length, y: length) { root.menu-at(11, root.on-stage(x), y); }
     // 下一层从上一层那一块变过来
     function deeper(which: int) { Shape.keep(); root.at-point = true; root.menu = which; }
     // 从“更多”里点进选择编辑软件
@@ -381,9 +381,9 @@ export component AppWindow inherits Window {
         key-released(e) => { root.key-up(e.text); reject }
     }
     forward-focus: keys;
-    init => { P.window-width = root.width; }
+    init => { P.window-width = root.width; Flow.width = root.width; }
     changed page-w => { root.resized(); }
-    changed width => { P.window-width = root.width; root.menu = 0; }
+    changed width => { P.window-width = root.width; Flow.width = root.width; root.menu = 0; }
     changed cramped => { root.menu = 0; }
     changed bare => { P.over-picture = root.bare; root.menu = 0; }
     changed panel-w => { root.take-keys(); }
@@ -399,11 +399,13 @@ export component AppWindow inherits Window {
 
     // 画面和纸。铺到窗口边的，左上角比 `stage` 多出 `past-left`、`past-top`；里面的位置都以 `stage` 为准
     canvas := Rectangle {
+        property <bool> ltr: true;
         // 纸和窗口一样大，没有边
         property <bool> joined: root.desk == Desk.text || root.desk == Desk.book;
         // 不铺到边的，挨着窗框的角是圆的；挨着窗口边的，窗口自己有圆角
         property <length> round: root.bare || root.bleeds ? 0px : P.r-small;
-        x: stage.x - root.past-left;
+        // 里面不翻转，量的都是画面上的左右；它自己在哪儿还照翻转的算
+        x: stage.x - (Flow.rtl ? root.past-right : root.past-left);
         y: stage.y - root.past-top;
         width: stage.width + root.past-left + root.past-right;
         height: stage.height + root.past-top + root.past-bottom;
@@ -522,6 +524,7 @@ export component AppWindow inherits Window {
         }
     }
 
+    // 界面左右翻转的时候，内容和放着的进度还是从左到右：这些各自写着 `ltr`
     stage := Rectangle {
         // 表格、试写的字体自己带着底，角也要圆
         property <length> round: !root.bare && (root.desk == Desk.table || root.desk == Desk.font) ? P.r-small : 0px;
@@ -538,6 +541,7 @@ export component AppWindow inherits Window {
         changed height => { root.resized(); }
 
         hand := TouchArea {
+            property <bool> ltr: true;
             property <length> last-x;
             property <length> last-y;
             property <length> travelled;
@@ -609,7 +613,7 @@ export component AppWindow inherits Window {
             lyric-at: root.lyric-at;
             lyrics-timed: root.lyrics-timed;
             pick-lyric(i) => { root.pick-lyric(i); }
-            menu(x, y) => { root.media-menu(x - stage.absolute-position.x, y - stage.absolute-position.y); }
+            menu(x, y) => { root.menu-at(11, x - stage.absolute-position.x, y - stage.absolute-position.y); }
             playing: root.playing;
             can-play: root.can-play;
             many: root.tracks.length > 1;
@@ -635,6 +639,7 @@ export component AppWindow inherits Window {
         }
 
         if root.desk == Desk.table: Table {
+            property <bool> ltr: true;
             width: stage.width;
             height: stage.height;
             wheel(dx, dy, ctrl) => { root.wheel(dx, dy, 0px, 0px, ctrl); }
@@ -663,6 +668,7 @@ export component AppWindow inherits Window {
 
         // 字体试写：写了字就盖住样张
         if root.desk == Desk.font && Doc.trial != "": Rectangle {
+            property <bool> ltr: true;
             background: Doc.paper;
             TouchArea { }
             Flickable {
@@ -677,18 +683,19 @@ export component AppWindow inherits Window {
         }
 
         // 字幕按画面露在外面的部分排，放大了也看得见
-        if root.desk == Desk.video && root.has-picture: Captions {
-            x: max(0px, root.pic-x);
-            y: max(0px, root.pic-y);
-            width: min(stage.width, root.pic-x + root.pic-w) - self.x;
-            height: min(stage.height, root.pic-y + root.pic-h) - self.y;
-            below: Look.sub-below ? max(0px, stage.height - self.y - self.height) : 0px;
-            covered: root.controls-shown ? max(0px, self.y + self.height + self.below - (stage.height - play-bar.room)) : 0px;
-            bottom: root.caps-bottom;
-            top: root.caps-top;
-            free: root.caps-free;
-        }
         if root.desk == Desk.video && root.has-picture: Rectangle {
+            property <bool> ltr: true;
+            Captions {
+                x: max(0px, root.pic-x);
+                y: max(0px, root.pic-y);
+                width: min(stage.width, root.pic-x + root.pic-w) - self.x;
+                height: min(stage.height, root.pic-y + root.pic-h) - self.y;
+                below: Look.sub-below ? max(0px, stage.height - self.y - self.height) : 0px;
+                covered: root.controls-shown ? max(0px, self.y + self.height + self.below - (stage.height - play-bar.room)) : 0px;
+                bottom: root.caps-bottom;
+                top: root.caps-top;
+                free: root.caps-free;
+            }
             for p in root.cap-pictures: Image {
                 x: p.x;
                 y: p.y;
@@ -702,6 +709,7 @@ export component AppWindow inherits Window {
 
         // 视频：控件是浮在画面底下的一条，看着看着自己滑出去
         play-bar := Rectangle {
+            property <bool> ltr: true;
             property <bool> there: root.desk == Desk.video && root.controls-shown;
             // 窄的时候进度条另起一行
             property <bool> slim: self.width < 640px;
@@ -782,7 +790,7 @@ export component AppWindow inherits Window {
         if root.desk == Desk.picture && root.has-files && !root.show: EdgeArrow {
             x: 16px;
             y: (parent.height - self.height) / 2;
-            near: hand.has-hover && hand.mouse-x < max(96px, stage.width * 0.16);
+            near: hand.has-hover && root.on-stage(hand.mouse-x) < max(96px, stage.width * 0.16);
             tip: T.t("上一张");
             clicked => { root.act("prev"); }
         }
@@ -790,13 +798,14 @@ export component AppWindow inherits Window {
             x: parent.width - self.width - 16px;
             y: (parent.height - self.height) / 2;
             right: true;
-            near: hand.has-hover && hand.mouse-x > stage.width - max(96px, stage.width * 0.16);
+            near: hand.has-hover && root.on-stage(hand.mouse-x) > stage.width - max(96px, stage.width * 0.16);
             tip: T.t("下一张");
             clicked => { root.act("next"); }
         }
 
         // 断层：四角的读数和右边的一条
         if root.desk == Desk.scan: Rectangle {
+            property <bool> ltr: true;
             if root.page-name != "": Text { x: 16px; y: root.full ? 56px : 12px; text: root.page-name; font-size: 12px; color: #d6dae0; }
             if Side.window-text != "": Text { x: 16px; y: parent.height - self.height - 12px; text: Side.window-text; font-size: 12px; color: #d6dae0; }
             if root.page-count > 1: Text { x: parent.width - self.width - 56px; y: parent.height - self.height - 12px; text: (root.page-at + 1) + " / " + root.page-count; font-size: 12px; color: #d6dae0; }
@@ -840,33 +849,37 @@ export component AppWindow inherits Window {
             ActBar { play => { root.act("play"); } }
         }
 
-        for m in Side.spots: Rectangle { x: m.x - 1px; y: m.y - 1px; width: m.w + 2px; height: m.h + 2px; border-radius: 2px; background: #ffc62e70; }
-        for m in Side.spot-now: Rectangle { x: m.x - 3px; y: m.y - 3px; width: m.w + 6px; height: m.h + 6px; border-radius: 3px; background: #ff8a1f80; border-width: 1px; border-color: #ff8a1f; }
-        if root.measures && !root.draws: Overlay { width: parent.width; height: parent.height; }
-        if root.measures && Side.axes.shown: Axes { width: parent.width; height: parent.height; }
-        if root.measures: RulerLine { width: parent.width; height: parent.height; reads: !root.draws; }
-        // 图像上的比例尺垫一层深色，读数在它下面
-        if root.measures && !root.draws && Side.scale-w > 0px: Rectangle {
-            x: 12px;
-            // 断层的窗位、窗宽写在左下角，让开它
-            y: parent.height - self.height - (Side.ruler && Side.readout != "" ? 48px : root.desk == Desk.scan && Side.window-text != "" ? 34px : 12px);
-            width: max(Side.scale-w, bar.preferred-width) + 16px;
-            height: 32px;
-            border-radius: P.r-small;
-            background: #00000090;
-            bar := Label { x: (parent.width - self.width) / 2; y: 4px; height: 15px; text: Side.scale-text; font-size: 11px; color: white; }
-            Rectangle { x: (parent.width - self.width) / 2; y: 22px; width: Side.scale-w; height: 3px; background: white; }
-        }
-        // 地图的比例尺
-        if root.desk == Desk.map && Side.scale-w > 0px: Rectangle {
-            x: 16px;
-            y: parent.height - 38px;
-            width: Side.scale-w;
-            height: 24px;
-            Label { y: 0; height: 16px; text: Side.scale-text; font-size: 11px; horizontal-alignment: center; }
-            Rectangle { y: parent.height - 2px; height: 2px; background: P.ink; }
-            Rectangle { x: 0; y: parent.height - 7px; width: 2px; height: 7px; background: P.ink; }
-            Rectangle { x: parent.width - 2px; y: parent.height - 7px; width: 2px; height: 7px; background: P.ink; }
+        // 找到的字、图像上的标注、坐标和比例尺，都跟着内容
+        Rectangle {
+            property <bool> ltr: true;
+            for m in Side.spots: Rectangle { x: m.x - 1px; y: m.y - 1px; width: m.w + 2px; height: m.h + 2px; border-radius: 2px; background: #ffc62e70; }
+            for m in Side.spot-now: Rectangle { x: m.x - 3px; y: m.y - 3px; width: m.w + 6px; height: m.h + 6px; border-radius: 3px; background: #ff8a1f80; border-width: 1px; border-color: #ff8a1f; }
+            if root.measures && !root.draws: Overlay { width: parent.width; height: parent.height; }
+            if root.measures && Side.axes.shown: Axes { width: parent.width; height: parent.height; }
+            if root.measures: RulerLine { width: parent.width; height: parent.height; reads: !root.draws; }
+            // 图像上的比例尺垫一层深色，读数在它下面
+            if root.measures && !root.draws && Side.scale-w > 0px: Rectangle {
+                x: 12px;
+                // 断层的窗位、窗宽写在左下角，让开它
+                y: parent.height - self.height - (Side.ruler && Side.readout != "" ? 48px : root.desk == Desk.scan && Side.window-text != "" ? 34px : 12px);
+                width: max(Side.scale-w, bar.preferred-width) + 16px;
+                height: 32px;
+                border-radius: P.r-small;
+                background: #00000090;
+                bar := Label { x: (parent.width - self.width) / 2; y: 4px; height: 15px; text: Side.scale-text; font-size: 11px; color: white; }
+                Rectangle { x: (parent.width - self.width) / 2; y: 22px; width: Side.scale-w; height: 3px; background: white; }
+            }
+            // 地图的比例尺
+            if root.desk == Desk.map && Side.scale-w > 0px: Rectangle {
+                x: 16px;
+                y: parent.height - 38px;
+                width: Side.scale-w;
+                height: 24px;
+                Label { y: 0; height: 16px; text: Side.scale-text; font-size: 11px; horizontal-alignment: center; }
+                Rectangle { y: parent.height - 2px; height: 2px; background: P.ink; }
+                Rectangle { x: 0; y: parent.height - 7px; width: 2px; height: 7px; background: P.ink; }
+                Rectangle { x: parent.width - 2px; y: parent.height - 7px; width: 2px; height: 7px; background: P.ink; }
+            }
         }
 
         if root.reads && !root.show && !(root.desk == Desk.font && Doc.trial != ""): Scroller {
@@ -908,7 +921,8 @@ export component AppWindow inherits Window {
         }
 
         list := TrackList {
-            x: parent.width - 308px;
+            // 卷帘从左边画起，单子就总在它右边
+            x: Flow.rtl && root.desk == Desk.midi ? 8px : parent.width - 308px;
             y: 8px;
             width: 300px;
             height: stage.height - 16px;
@@ -1002,7 +1016,7 @@ export component AppWindow inherits Window {
         find-come := Spring { to: Find.open ? 1 : 0; speed: Find.open ? 14.28 : 22.44; damp: Find.open ? 0.7 : 1; }
         y: (root.bare ? 48px : stage.y) + 8px - 16px * (1 - find-come.now);
         transform-scale: 0.86 + 0.14 * find-come.now;
-        transform-origin: { x: self.width * 0.7, y: 0px };
+        transform-origin: { x: self.width * (Flow.rtl ? 0.3 : 0.7), y: 0px };
         shown: max(0, min(1, find-come.now));
         // 一打开就要能打字；看不见的收不到焦点
         visible: Find.open || self.shown > 0.004;
@@ -1048,6 +1062,7 @@ export component AppWindow inherits Window {
         y: root.height - 52px;
         width: root.width - 16px;
         height: 44px;
+        property <bool> ltr: true;
         Drop {
             width: 100%;
             height: 100%;
@@ -1159,11 +1174,14 @@ export component AppWindow inherits Window {
         shown: root.idle ? 0 : 1;
         animate shown { duration: P.quick; easing: ease-out; }
         show-row := HorizontalLayout {
+            // 文档翻页不随界面翻转
+            property <bool> ltr: root.reads;
+            property <bool> flips: Flow.rtl && root.reads;
             padding: 4px;
             spacing: 2px;
-            IconButton { bare: true; tip: T.t("上一张"); keys: "←"; exact: true; icon: Icons.left; clicked => { root.act("show-back"); } }
+            IconButton { bare: true; tip: T.t("上一张"); keys: Flow.rtl && !root.reads ? "→" : "←"; exact: true; icon: show-row.flips ? Icons.right : Icons.left; clicked => { root.act("show-back"); } }
             Label { text: root.reads ? (Doc.page-real == "" ? Doc.page-no : Doc.page-real) + " / " + Doc.pages : root.place; min-width: 56px; horizontal-alignment: center; font-size: 12px; }
-            IconButton { bare: true; tip: T.t("下一张"); keys: "空格"; exact: true; icon: Icons.right; clicked => { root.act("show-next"); } }
+            IconButton { bare: true; tip: T.t("下一张"); keys: "空格"; exact: true; icon: show-row.flips ? Icons.left : Icons.right; clicked => { root.act("show-next"); } }
             if !root.reads: IconButton { bare: true; tip: root.playing ? T.t("暂停自动放映") : T.t("继续自动放映"); icon: Icons.play; other: Icons.pause; turned: root.playing; filled: true; clicked => { root.act("show-hold"); } }
             IconButton { bare: true; tip: T.t("结束放映"); keys: "Esc"; exact: true; icon: Icons.cross; clicked => { root.act("show"); } }
         }
@@ -1278,7 +1296,7 @@ export component AppWindow inherits Window {
                 let x = self.mouse-x - stage.x;
                 let y = self.mouse-y - stage.y;
                 root.menu = 0;
-                if (again && x >= 0px && x < root.page-w && y >= 0px && y < stage.height) { root.click(x, y, true); }
+                if (again && x >= 0px && x < root.page-w && y >= 0px && y < stage.height) { root.click(root.on-stage(x), y, true); }
             }
         }
     }
@@ -1300,7 +1318,7 @@ export component AppWindow inherits Window {
                 double-clicked => { if (!root.full) { root.act("maximize"); } }
                 pointer-event(e) => {
                     if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right && !root.full) {
-                        root.window-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                        root.window-menu(root.on-window(self.absolute-position.x + self.mouse-x), self.absolute-position.y + self.mouse-y);
                     }
                 }
             }
@@ -1504,7 +1522,7 @@ export component AppWindow inherits Window {
                     double-clicked => { root.act("maximize"); }
                     pointer-event(e) => {
                         if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) {
-                            root.window-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                            root.window-menu(root.on-window(self.absolute-position.x + self.mouse-x), self.absolute-position.y + self.mouse-y);
                         }
                     }
                     scroll-event(e) => { accept }

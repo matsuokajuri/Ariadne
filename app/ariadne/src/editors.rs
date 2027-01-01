@@ -1123,7 +1123,7 @@ mod system {
     ///
     /// “打开方式”里有它就让系统照登记的办法打开（商店里的程序只能这样），不然直接运行它。
     pub fn hand(p: &Program, file: &Path) -> Result<(), String> {
-        if crate::frame::rehearsed("交给编辑软件", file) {
+        if crate::frame::rehearsed("edit", file) {
             return Ok(());
         }
         let _com = Com::start().ok_or("COM")?;

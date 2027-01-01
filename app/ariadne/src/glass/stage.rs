@@ -787,6 +787,7 @@ impl Stage {
                     .entry(t.id)
                     .or_insert_with(|| Knob::new(kind, unit, t.own[0]));
                 (k.kind, k.unit, k.at) = (kind, unit, [x, y]);
+                k.flip = t.own[1] > 0.5;
                 if fresh {
                     self.dress(&t);
                 }

@@ -792,6 +792,17 @@ the name of the control they are in, are left out. The same record holds a switc
 off in the application, that stops the clock animations and timers run on; and the area in which a
 window's corner can be dragged is wider.
 
+### i-slint-compiler
+
+i-slint-compiler 1.19.1 (GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR
+LicenseRef-Slint-Software-3.0, © SixtyFPS GmbH; used here under GPL-3.0-only) is vendored to
+`third_party/i-slint-compiler`, without its tests and benchmarks, and used through
+`[patch.crates-io]`, with one step added by Ariadne, recorded in
+`third_party/i-slint-compiler/patches/ariadne-mirror.patch`: in an application that asks for it, the
+whole user interface can be mirrored for languages written from right to left, except the parts that
+read from left to right in every language. It is only used while building; no part of it is in the
+application.
+
 ### accesskit_windows
 
 accesskit_windows 0.35.2 (MIT OR Apache-2.0, © The AccessKit Authors; parts derived from Chromium
