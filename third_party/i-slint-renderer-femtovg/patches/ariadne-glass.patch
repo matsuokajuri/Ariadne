@@ -518,7 +518,7 @@ index c151079..dbae771 100644
          let scale_factor = self.scale_factor;
  
 diff --git a/lib.rs b/lib.rs
-index c5af559..22bfce8 100644
+index c5af559..702ebb2 100644
 --- a/lib.rs
 +++ b/lib.rs
 @@ -11,7 +11,7 @@ use std::num::NonZeroU32;
@@ -603,7 +603,19 @@ index c5af559..22bfce8 100644
          window_inner
              .draw_contents(|components, post_render| -> Result<(), PlatformError> {
                  // self.canvas is checked for being Some(...) at the beginning of this function
-@@ -266,6 +300,34 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
+@@ -260,12 +294,46 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
+                     self.with_graphics_api(|api| {
+                         notifier_fn.notify(RenderingState::BeforeRendering, &api)
+                     })?;
++                    // The callback may have changed the condition or the model of a repeater. A
++                    // cached layer that sees it while it is still dirty would never hear of it
++                    // again, and leave the new elements out until something else redraws it.
++                    i_slint_core::properties::evaluate_no_tracking(|| {
++                        window_inner.ensure_tree_instantiated()
++                    });
+                 }
+ 
+                 self.graphics_cache.clear_cache_if_scale_factor_changed(window);
                  self.layer_cache.clear_cache_if_scale_factor_changed(window);
                  self.box_shadow_cache.clear_cache_if_scale_factor_changed(window);
  
@@ -638,7 +650,7 @@ index c5af559..22bfce8 100644
                  let mut item_renderer = self::itemrenderer::GLItemRenderer::new(
                      &canvas,
                      &self.graphics_cache,
-@@ -277,6 +339,7 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
+@@ -277,6 +345,7 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                      window_size.width,
                      window_size.height,
                      render_target,
@@ -646,7 +658,7 @@ index c5af559..22bfce8 100644
                  );
  
                  if let Some(window_item_rc) = window_inner.window_item_rc() {
-@@ -315,6 +378,9 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
+@@ -315,6 +384,9 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                      collector.measure_frame_rendered(&mut item_renderer, metrics);
                  }
  
@@ -656,7 +668,7 @@ index c5af559..22bfce8 100644
                  let commands = canvas.borrow_mut().flush_to_output(surface.render_output());
                  self.graphics_backend.submit_commands(commands);
  
-@@ -326,6 +392,12 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
+@@ -326,6 +398,12 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
              })
              .unwrap_or(Ok(()))?;
  
@@ -669,7 +681,7 @@ index c5af559..22bfce8 100644
          if let Some(callback) = self.rendering_notifier.borrow_mut().as_mut() {
              self.with_graphics_api(|api| callback.notify(RenderingState::AfterRendering, &api))?;
          }
-@@ -486,6 +558,8 @@ impl<B: GraphicsBackend> FemtoVGRendererExt for FemtoVGRenderer<B> {
+@@ -486,6 +564,8 @@ impl<B: GraphicsBackend> FemtoVGRendererExt for FemtoVGRenderer<B> {
              text_layout_cache: Default::default(),
              rendering_metrics_collector: Default::default(),
              rendering_first_time: Cell::new(true),

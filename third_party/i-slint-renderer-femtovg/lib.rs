@@ -294,6 +294,12 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                     self.with_graphics_api(|api| {
                         notifier_fn.notify(RenderingState::BeforeRendering, &api)
                     })?;
+                    // The callback may have changed the condition or the model of a repeater. A
+                    // cached layer that sees it while it is still dirty would never hear of it
+                    // again, and leave the new elements out until something else redraws it.
+                    i_slint_core::properties::evaluate_no_tracking(|| {
+                        window_inner.ensure_tree_instantiated()
+                    });
                 }
 
                 self.graphics_cache.clear_cache_if_scale_factor_changed(window);
