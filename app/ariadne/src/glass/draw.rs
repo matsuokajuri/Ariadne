@@ -184,12 +184,13 @@ struct Kept {
     levels: Vec<wgpu::TextureView>,
 }
 
-/// 画一次：用哪条管线、读什么、第几格的数、画在哪。
+/// 画一次：用哪条管线、读什么、第几格的数、画在哪，是不是玻璃自己（`pass`）。
 struct Step {
     pipe: wgpu::RenderPipeline,
     bind: wgpu::BindGroup,
     slot: usize,
     room: Room,
+    glass: bool,
 }
 
 fn pass(enc: &mut wgpu::CommandEncoder, to: &wgpu::TextureView, clear: bool, steps: &[Step]) {
@@ -219,8 +220,15 @@ fn pass(enc: &mut wgpu::CommandEncoder, to: &wgpu::TextureView, clear: bool, ste
         if r > l && b > t {
             pass.set_pipeline(&s.pipe);
             pass.set_bind_group(0, &s.bind, &[(s.slot * SLOT) as u32]);
-            pass.set_scissor_rect(l, t, r - l, b - t);
-            pass.draw(0..3, 0..1);
+            // 显卡两点一列、两点一行地成组算。画布从奇数位置开始时，头一列那组的左边一点不画，
+            // 有的软件显卡这时会把右边那点也算错，玻璃外面多出一条亮线。所以玻璃都从偶数位置画起，
+            // 真正的起点告诉着色器，多出来的由它空着。
+            let (x, y, from) = match s.glass {
+                true => (l & !1, t & !1, l | t << 16),
+                false => (l, t, 0),
+            };
+            pass.set_scissor_rect(x, y, r - x, b - y);
+            pass.draw(0..3, from..from + 1);
         }
     }
 }
@@ -681,6 +689,7 @@ impl Tools {
                     bind: bind.clone(),
                     slot: put(bytemuck::cast_slice(&v)),
                     room: [x, y, x + w, y + h],
+                    glass: false,
                 });
             }
             pass(enc, &levels[0], false, &steps);
@@ -702,6 +711,7 @@ impl Tools {
                         bind: bind.clone(),
                         slot: put(bytemuck::cast_slice(&v)),
                         room: [to[0], to[1], to[0] + to[2], to[1] + to[3]],
+                        glass: false,
                     });
                 }
                 pass(enc, &levels[i], false, &steps);
@@ -737,6 +747,7 @@ impl Tools {
                     bind: blank.clone(),
                     slot,
                     room,
+                    glass: false,
                 };
                 if let Some((bare, now, at)) = b.bare.and_then(|id| self.bare.get(&id)) {
                     copy(
@@ -768,6 +779,7 @@ impl Tools {
                             0.0,
                         ])),
                         room,
+                        glass: false,
                     });
                     continue;
                 }
@@ -801,6 +813,7 @@ impl Tools {
                     bind: bind.clone(),
                     slot: taking,
                     room: r.map(|v| v >> i),
+                    glass: false,
                 })
                 .collect();
             pass(enc, &kept.levels[i], false, &steps);
@@ -999,6 +1012,7 @@ impl Tools {
                             bind: plain.clone(),
                             slot: put(bytemuck::bytes_of(&before)),
                             room: [0, 0, fw as u32, fh as u32],
+                            glass: false,
                         };
                         pass(enc, &view, true, &[step]);
                         let around = if tile.is_some() { &around } else { &all };
@@ -1011,11 +1025,13 @@ impl Tools {
                 room: flip(g.room),
                 ..g
             }));
+            let glass = matches!(s.job, Job::Lens { .. } | Job::Knob(_));
             steps.extend(s.rooms.iter().map(|room| Step {
                 pipe: pipe.clone(),
                 bind: bind.clone(),
                 slot,
                 room: flip(moved(*room, s.off)),
+                glass,
             }));
         }
         pass(enc, target, false, &steps);
@@ -1172,6 +1188,7 @@ impl Tools {
                 bind: self.bind(device, &[target]),
                 slot,
                 room: [0, 0, r - l, b - t],
+                glass: false,
             };
             return pass(enc, to, false, &[step]);
         }
@@ -1245,6 +1262,7 @@ impl Tools {
                 pipe: self.pipes.get(SIGNED, Pipe::Page("added")),
                 slot: any,
                 room: [0, 0, w, h],
+                glass: false,
             };
             pass(enc, &i.levels[0], false, &[step]);
             for n in 1..i.levels.len() {
@@ -1253,6 +1271,7 @@ impl Tools {
                     bind: self.reads(device, &[&i.levels[n - 1]]),
                     slot: any,
                     room: [0, 0, (w >> n).max(1), (h >> n).max(1)],
+                    glass: false,
                 };
                 pass(enc, &i.levels[n], false, &[step]);
             }

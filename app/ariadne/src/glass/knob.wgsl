@@ -25,10 +25,16 @@ struct Lens {
 @group(0) @binding(1) var smooth_: sampler;
 @group(0) @binding(2) var uBack: texture_2d<f32>;
 
+struct Spot {
+    @builtin(position) place: vec4<f32>,
+    // 画布在画面上从哪一点开始（draw.rs 的 `pass`）：它左边、上边多画的那一列、一行不显示。
+    @location(0) @interpolate(flat) from_: vec2<f32>,
+}
+
 @vertex
-fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) from_: u32) -> Spot {
     let a = array(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
-    return vec4(a[i], 0.0, 1.0);
+    return Spot(vec4(a[i], 0.0, 1.0), vec2(f32(from_ & 0xffffu), f32(from_ >> 16u)));
 }
 
 // GLSL 的 smoothstep：两头颠倒也照公式算（WGSL 的不保证）。
@@ -49,9 +55,11 @@ fn look(at: vec2<f32>, lod: f32) -> vec3<f32> {
 }
 
 @fragment
-fn fs(@builtin(position) place: vec4<f32>) -> @location(0) vec4<f32> {
+fn fs(spot: Spot) -> @location(0) vec4<f32> {
+    let place = spot.place;
     let at = vec2(place.x, select(place.y, g.uGrow.w - place.y, g.uGrow.w > 0.0));
-    return drawn((at - g.uAt) / g.uGrow.xy) * g.uGrow.z;
+    let seen = drawn((at - g.uAt) / g.uGrow.xy) * g.uGrow.z;
+    return select(vec4(0.0), seen, all(place.xy > spot.from_));
 }
 
 fn drawn(px: vec2<f32>) -> vec4<f32> {
@@ -61,8 +69,7 @@ fn drawn(px: vec2<f32>) -> vec4<f32> {
     // The lens: this pixel from its centre, and how far outside its edge (negative inside)
     let local = (p - g.uCenter) / g.uStretch;
     let dist = box(corner(local));
-    // （画布最边上的一列，旁边那个点不在画布里：有的软件显卡在那里给的是乱的，所以最多算 8 像素。）
-    let wide = min(fwidth(dist), 8.0 * g.uDevicePx);
+    let wide = fwidth(dist);
 
     // Surface normal from the bevel height field (0 at the rim, 1 across the flat middle)
     let h = rise(dist);
