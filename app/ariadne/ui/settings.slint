@@ -356,7 +356,7 @@ component OptRow inherits VerticalLayout {
         height: 0px;
         visible: false;
         gauge := HorizontalLayout {
-            for n in root.item.kind == OptKind.pick ? root.item.names : []: Label { accessible-role: none; text: n; font-size: 13px; font-weight: P.liquid ? 600 : 400; }
+            for n in root.item.kind == OptKind.pick ? root.item.names : []: Label { accessible-role: none; text: n; font-size: 13px; }
         }
     }
     if !root.wide: Rectangle {
@@ -525,7 +525,7 @@ component TabRow inherits Rectangle {
         padding-right: 8px;
         spacing: 10px;
         VerticalLayout { alignment: center; Tile { size: 24px; icon: root.icon; tint: root.tint; } }
-        Label { text: root.text; font-weight: root.on || P.liquid ? 600 : 400; color: P.ink-glass; horizontal-stretch: 1; overflow: elide; }
+        Label { text: root.text; font-weight: root.on ? 600 : 400; color: P.ink-glass; horizontal-stretch: 1; overflow: elide; }
     }
     ta := TouchArea {
         changed has-hover => { G.hover(root.glass, self.has-hover); }

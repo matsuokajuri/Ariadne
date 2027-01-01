@@ -950,7 +950,7 @@ impl Stage {
         if t.kind != Kind::Tabs || left <= 0.0 {
             return None;
         }
-        let dark = usize::from(t.over || self.look.dark);
+        let [r, g, b, a] = PICKED[usize::from(t.over || self.look.dark)];
         Some(Under {
             at: [
                 from[0] + m.cx * dpr,
@@ -959,7 +959,7 @@ impl Stage {
                 m.hy * dpr,
             ],
             radius: m.radius * dpr,
-            color: [0.0, 0.0, 0.0, PICKED[dark] * left as f32],
+            color: [r, g, b, a * left as f32],
             laid: false,
             bare: Some(t.id),
         })
@@ -1273,8 +1273,9 @@ fn hole([x, y, w, h]: [f64; 4]) -> Room {
     [x, y, x + w, y + h].map(|v| v.max(0.0).round() as u32)
 }
 
-/// 分段选择里选中那格盖上多少黑，亮的和暗的（glass-tabs.tsx 的 `highlight`）。
-const PICKED: [f32; 2] = [0.075, 0.34];
+/// 分段选择里选中那格的颜色，浅色和深色，和 `look.slint` 的 `picked` 一样。
+/// 原版（glass-tabs.tsx 的 `highlight`）是盖一层黑，深色里几乎看不出选中了哪个，改成了比别的亮。
+const PICKED: [[f32; 4]; 2] = [[1.0; 4], [1.0, 1.0, 1.0, 61.0 / 255.0]];
 
 /// 开关的槽，浅色和深色：#c6c5c9、#34353b。
 const GROOVE: [Rgb; 2] = [

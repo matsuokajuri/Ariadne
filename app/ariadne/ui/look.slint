@@ -65,8 +65,8 @@ export global P {
     // 菜单里指着的那一行，行与行之间的线
     out property <color> row: root.liquid ? (root.dark ? #ffffff1f : #00000014) : root.hover;
     out property <color> rule: root.liquid ? root.ink.with-alpha(15%) : root.line;
-    // 几选一里选中的那一格
-    out property <color> picked: !root.liquid ? root.slot : root.dark ? #00000057 : #00000013;
+    // 几选一里选中的那一格：比别的亮，深色里也是（玻璃滑过去时垫的是 `stage.rs` 的 `PICKED`，要一样）
+    out property <color> picked: !root.liquid ? root.slot : root.dark ? #ffffff3d : #ffffff;
     // 悬停、按下、开关的颜色和大小
     out property <duration> quick: root.still ? 0ms : 140ms;
     // 选中的标记滑过去，面板、菜单出来

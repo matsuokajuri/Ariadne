@@ -950,6 +950,8 @@ export component Segments inherits Rectangle {
     changed at => { G.pick(glass.id, root.at, true); }
     changed count => { G.slots(glass.id, root.count); }
     if P.liquid: Glass { width: 100%; height: 100%; of: track; }
+    // 浅色里选中的那格是白的，底下正好是白纸时靠这一层分出来
+    if P.liquid && !P.dark: Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 15px; background: #0000000d; }
     HorizontalLayout {
         padding: 1px;
         Rectangle {
@@ -1001,7 +1003,7 @@ export component Segments inherits Rectangle {
                     HorizontalLayout {
                         padding-left: root.snug ? 14px : 8px;
                         padding-right: self.padding-left;
-                        Label { text: n; font-size: root.snug ? 13px : 12px; font-weight: P.liquid ? 600 : 400; horizontal-alignment: center; overflow: root.snug ? clip : elide; color: seg.mine || P.liquid ? P.ink-glass : P.ink2; }
+                        Label { text: n; font-size: root.snug ? 13px : 12px; horizontal-alignment: center; overflow: root.snug ? clip : elide; color: seg.mine || seg-ta.has-hover ? P.ink-glass : P.ink2; animate color { duration: P.quick; easing: ease-out; } }
                     }
                     seg-ta := TouchArea {
                         changed has-hover => { G.hover(glass.id, self.has-hover); }
