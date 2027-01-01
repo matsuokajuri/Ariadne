@@ -1,0 +1,78 @@
+// 颜色、圆角和时长。整个界面只从这里取，改一处全都跟着变。
+
+import { Palette } from "std-widgets.slint";
+
+export global P {
+    in-out property <length> window-width;
+    // 全屏时控件盖在画面上，一律用深色。
+    in-out property <bool> over-picture;
+    out property <bool> dark: root.over-picture || Palette.color-scheme != ColorScheme.light;
+    // 窗口后面有系统的云母背景：底色都是半透明的，叠在它上面。
+    in-out property <bool> glass;
+    // 圆角只有这几档，往里一层减去隔开的 8：弹出的窗口、浮着的板子、板子里的卡片和行、
+    // 卡片里的小图、画面上的记号。只有一行字的（按钮、提示、输入框）一律两头是半圆
+    out property <length> r-dialog: 32px;
+    out property <length> r-board: 24px;
+    out property <length> r-card: 16px;
+    out property <length> r-small: 8px;
+    out property <length> r-mark: 4px;
+    // 从远到近：窗口（标题栏和控制栏）、画面后面的底、卡片、浮在上面的菜单
+    out property <color> base: root.glass ? transparent : root.surface;
+    out property <color> ground: root.glass ? (root.dark ? #00000059 : #0000000f) : root.dark ? #101012 : #e8e6e3;
+    out property <color> surface: root.glass ? (root.dark ? #ffffff0d : #ffffffa6) : root.dark ? #1b1b1e : #f6f4f1;
+    out property <color> raised: root.dark ? #29292d : #ffffff;
+    // 设置里的一组、曲目列表：摆在托盘上的卡片
+    out property <color> card: root.glass ? (root.dark ? #ffffff0d : #ffffffb0) : root.dark ? #1d1d21 : #fbfaf8;
+    // 悬浮窗：一边是分类，一边是选项，选项放在卡片里。是玻璃的话，底由玻璃给，这几样只差一点深浅
+    out property <color> sheet-side: root.liquid ? (root.dark ? #00000038 : #2b21190d) : root.dark ? #1c1c1f : #f0eeea;
+    out property <color> sheet: root.dark ? #232327 : #faf9f7;
+    out property <color> sheet-card: root.liquid ? (root.dark ? #ffffff12 : #ffffffa8) : root.dark ? #2c2c31 : #ffffff;
+    out property <color> scrim: root.liquid ? #0000004d : root.dark ? #0000008c : #1c1b1f66;
+    out property <color> ink: root.dark ? #ebe9ea : #1c1b1f;
+    // 次要的字是半透明的黑白，叠在什么颜色的玻璃上都看得清
+    out property <color> ink2: root.dark ? #ffffffb8 : #000000b0;
+    out property <color> ink3: root.dark ? #ffffff9e : #0000009e;
+    out property <color> line: root.dark ? #ffffff12 : #1c1b1f14;
+    out property <color> line2: root.dark ? #ffffff24 : #1c1b1f26;
+    out property <color> hover: root.dark ? #ffffff14 : #1c1b1f0f;
+    out property <color> press: root.dark ? #ffffff22 : #1c1b1f1a;
+    out property <color> track: root.dark ? #ffffff2c : #1c1b1f26;
+    // 几选一：选中的那一块，和底下的一条
+    out property <color> slot: root.dark ? #ffffff2b : #ffffffe6;
+    out property <color> slots: root.dark ? #ffffff15 : #7676801f;
+    // 浮着的东西：影子，和深色里才看得出的一道边
+    out property <color> shade: root.dark ? #00000085 : #2b211938;
+    out property <color> edge: root.dark ? #ffffff1f : #1c1b1f12;
+    // 图标上的朱红
+    out property <color> sun: #f0512a;
+    // 浅色主题的强调色是深蓝，压在画面上看不清，兑白了用。
+    out property <color> accent-over: Palette.color-scheme == ColorScheme.light ? Palette.accent-background.mix(white, 45%) : Palette.accent-background;
+    out property <color> accent: root.over-picture ? root.accent-over : Palette.accent-background;
+    // 直接压在画面上的字和图标，不跟主题走
+    out property <color> ink-over: #e7e9ed;
+    out property <color> on-accent: Palette.accent-foreground;
+    // 不要动画：设置里关了，或者系统关了
+    in property <bool> still;
+    // 控件和悬浮的板子是玻璃，还是实心的
+    in property <bool> liquid;
+    // 玻璃会折射，还是只磨砂
+    in property <bool> bends;
+    // 菜单里指着的那一行，行与行之间的线
+    out property <color> row: root.liquid ? root.ink.with-alpha(10%) : root.hover;
+    out property <color> rule: root.liquid ? root.ink.with-alpha(15%) : root.line;
+    // 几选一里选中的那一格
+    out property <color> picked: !root.liquid ? root.slot : root.dark ? #00000057 : #00000013;
+    // 悬停、按下、开关的颜色和大小
+    out property <duration> quick: root.still ? 0ms : 140ms;
+    // 选中的标记滑过去，面板、菜单出来
+    out property <duration> glide: root.still ? 0ms : 240ms;
+    // 整页出来，封面放大缩小
+    out property <duration> slow: root.still ? 0ms : 420ms;
+    // 停在按钮上时说它做什么
+    in property <bool> hints: true;
+    // 从 0 慢慢到 1：在 `from` 以前是 0，过了 `to` 是 1
+    public pure function smooth(from: float, to: float, x: float) -> float {
+        let t = max(0, min(1, (x - from) / (to - from)));
+        t * t * (3 - 2 * t)
+    }
+}

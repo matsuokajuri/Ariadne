@@ -48,6 +48,8 @@ pub struct WGPUBackend {
     pre_present_callback: RefCell<Option<Box<dyn Fn()>>>,
     /// The first parts of a frame with glass in it. Many small submits cost more than one.
     pending: RefCell<Vec<wgpu::CommandBuffer>>,
+    /// The layers the canvas draws into, which it does not hand out itself.
+    layers: RefCell<Vec<(femtovg::ImageId, wgpu::Texture)>>,
 }
 
 pub enum WGPUWindowSurface {
@@ -264,10 +266,12 @@ impl GraphicsBackend for WGPUBackend {
             snapshot_output: Default::default(),
             pre_present_callback: Default::default(),
             pending: Default::default(),
+            layers: Default::default(),
         }
     }
 
     fn clear_graphics_context(&self) {
+        self.layers.borrow_mut().clear();
         self.surface_config.borrow_mut().take();
         self.usual.take();
         self.scene.borrow_mut().take();
@@ -357,18 +361,56 @@ impl GraphicsBackend for WGPUBackend {
         self.pending.borrow_mut().extend(commands);
     }
 
+    fn new_layer(
+        &self,
+        canvas: &mut femtovg::Canvas<Self::Renderer>,
+        width: u32,
+        height: u32,
+    ) -> Option<femtovg::ImageId> {
+        let texture = self.device.borrow().as_ref()?.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let info = femtovg::ImageInfo::new(
+            femtovg::ImageFlags::PREMULTIPLIED | femtovg::ImageFlags::FLIP_Y,
+            width as usize,
+            height as usize,
+            femtovg::PixelFormat::Rgba8,
+        );
+        let id = canvas.create_image_from_native_texture(texture.clone(), info).ok()?;
+        self.layers.borrow_mut().push((id, texture));
+        Some(id)
+    }
+
+    fn forget_layers(&self, canvas: &femtovg::Canvas<Self::Renderer>) {
+        self.layers.borrow_mut().retain(|(id, _)| canvas.image_info(*id).is_ok());
+    }
+
     fn draw_glass(
         &self,
         surface: &Self::WindowSurface,
-        layer: Option<wgpu::Texture>,
+        layer: Option<femtovg::ImageId>,
         panes: &[crate::glass::Pane],
     ) {
         let (device, queue) = (self.device.borrow(), self.queue.borrow());
         let (Some(device), Some(queue)) = (device.as_ref(), queue.as_ref()) else { return };
         let output: femtovg::renderer::WGPURenderOutput = surface.render_output().into();
-        let layer = layer.map(|l| l.create_view(&Default::default()));
-        let target = layer.as_ref().unwrap_or(&output.view);
-        self.pending.borrow_mut().extend(crate::glass::draw(device, queue, target, panes));
+        let target = match layer {
+            None => output.view.clone(),
+            Some(id) => {
+                let layers = self.layers.borrow();
+                let Some((_, layer)) = layers.iter().find(|(l, _)| *l == id) else { return };
+                layer.create_view(&Default::default())
+            }
+        };
+        let drawn = crate::glass::draw(device, queue, &output.view, &target, panes);
+        self.pending.borrow_mut().extend(drawn);
     }
 
     fn present_surface(

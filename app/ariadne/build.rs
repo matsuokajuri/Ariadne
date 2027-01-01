@@ -4,7 +4,14 @@
 const NAME: &str = "Ariadne";
 
 fn main() {
-    slint_build::compile("ui/app.slint").expect("编译界面");
+    // 检查用的那份多一个测试页。
+    let script = std::env::var_os("CARGO_FEATURE_SCRIPT").is_some();
+    let page = if script {
+        "ui/lab.slint"
+    } else {
+        "ui/app.slint"
+    };
+    slint_build::compile(page).expect("编译界面");
     resource();
 }
 

@@ -1,9 +1,9 @@
 diff --git a/glass.rs b/glass.rs
 new file mode 100644
-index 00000000..6764d321
+index 0000000..e58f73b
 --- /dev/null
 +++ b/glass.rs
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,97 @@
 +// Added by Ariadne (see patches/ariadne-glass.patch), under the crate's licence.
 +// SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
 +
@@ -37,24 +37,34 @@ index 00000000..6764d321
 +    pub opacity: f32,
 +    /// Left, top, right and bottom of what may be drawn on.
 +    pub clip: [f32; 4],
-+    /// The target is a layer, which holds its rows from the bottom up. The numbers above count
-+    /// from the top all the same.
-+    pub upside_down: bool,
++    /// The target is a layer: something that fades as a whole, or has its corners cut off. What to
++    /// add to a place in it to come to where that shows in the window, right for the middle of the
++    /// pane. A layer holds its rows from the bottom up; the numbers above count from the top all
++    /// the same.
++    pub layer: Option<[f32; 2]>,
 +}
 +
 +/// See [`set`].
 +#[cfg(feature = "wgpu-30")]
 +pub trait Glass {
-+    /// Records how to draw `panes` onto `target`, which will hold everything that lies under
-+    /// them. They don't overlap one another. All the commands of a frame are submitted together:
-+    /// what is written to a buffer in one call must not be written over in the next.
++    /// Records how to draw `panes` onto `target`: the window, or a layer that will be laid onto it.
++    /// `window` will hold everything that lies under them but one another and what else is in the
++    /// layer: where they overlap, a later one lies on top. All the commands of a frame are submitted
++    /// together: what is written to a buffer in one call must not be written over in the next.
 +    fn draw(
 +        &mut self,
 +        device: &wgpu::Device,
 +        queue: &wgpu::Queue,
++        window: &wgpu::TextureView,
 +        target: &wgpu::TextureView,
 +        panes: &[Pane],
 +    ) -> Option<wgpu::CommandBuffer>;
++
++    /// Whether `pane` shows nothing for now. It is still handed to [`Self::draw`], but what lies
++    /// under it need not be there yet.
++    fn rests(&mut self, _pane: &Pane) -> bool {
++        false
++    }
 +}
 +
 +#[cfg(feature = "wgpu-30")]
@@ -77,19 +87,35 @@ index 00000000..6764d321
 +}
 +
 +#[cfg(feature = "wgpu-30")]
++pub(crate) fn rests(pane: &Pane) -> bool {
++    GLASS.with(|g| g.borrow_mut().as_mut().is_some_and(|g| g.rests(pane)))
++}
++
++#[cfg(feature = "wgpu-30")]
 +pub(crate) fn draw(
 +    device: &wgpu::Device,
 +    queue: &wgpu::Queue,
++    window: &wgpu::TextureView,
 +    target: &wgpu::TextureView,
 +    panes: &[Pane],
 +) -> Option<wgpu::CommandBuffer> {
-+    GLASS.with(|g| g.borrow_mut().as_mut()?.draw(device, queue, target, panes))
++    GLASS.with(|g| g.borrow_mut().as_mut()?.draw(device, queue, window, target, panes))
 +}
 diff --git a/itemrenderer.rs b/itemrenderer.rs
-index c151079a..0b6d1013 100644
+index c151079..dbae771 100644
 --- a/itemrenderer.rs
 +++ b/itemrenderer.rs
-@@ -31,6 +31,7 @@ use i_slint_core::{Brush, Color, ImageInner, SharedString};
+@@ -2,7 +2,8 @@
+ // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
+ 
+ // cSpell: ignore blitting
+-use std::cell::RefCell;
++use std::cell::{Cell, RefCell};
++use std::hash::{Hash, Hasher};
+ use std::pin::Pin;
+ use std::rc::Rc;
+ 
+@@ -31,6 +32,7 @@ use i_slint_core::{Brush, Color, ImageInner, SharedString};
  use crate::images::TextureImporter;
  
  use super::PhysicalSize;
@@ -97,19 +123,33 @@ index c151079a..0b6d1013 100644
  use super::images::{Texture, TextureCacheKey};
  use super::{PhysicalBorderRadius, PhysicalLength, PhysicalPoint, PhysicalRect, font_cache};
  
-@@ -99,8 +100,30 @@ pub struct GLItemRenderer<'a, R: femtovg::Renderer + TextureImporter> {
+@@ -81,6 +83,9 @@ struct State {
+     scissor: LogicalRect,
+     global_alpha: f32,
+     current_render_target: femtovg::RenderTarget,
++    /// Where the target lies in the window, in device pixels: how much larger it shows, then how
++    /// far from the corner.
++    lies: [f32; 4],
+ }
+ 
+ pub struct GLItemRenderer<'a, R: femtovg::Renderer + TextureImporter> {
+@@ -99,8 +104,34 @@ pub struct GLItemRenderer<'a, R: femtovg::Renderer + TextureImporter> {
      /// track the state manually since femtovg don't have accessor for its state
      state: Vec<State>,
      metrics: RenderingMetrics,
 +    /// Reaches the graphics backend, when it draws glass.
 +    glass: Option<&'a dyn Fn(femtovg::RenderTarget, GlassStep)>,
 +    open_glass: Option<OpenGlass>,
++    /// See [`Self::layers_lay`].
++    layers_lay: std::hash::DefaultHasher,
  }
  
 +pub(super) enum GlassStep<'a> {
 +    /// Hands over what the canvas has recorded, to be drawn before anything that follows.
 +    Flush,
 +    Draw(&'a [Pane]),
++    /// Makes a layer of this width and height that glass can be drawn onto.
++    Layer(u32, u32, &'a Cell<Option<femtovg::ImageId>>),
 +}
 +
 +/// Glass that waits for more: what was drawn since is still in the canvas and comes after it.
@@ -128,7 +168,7 @@ index c151079a..0b6d1013 100644
  fn append_rect_with_radius_to_path(
      path: &mut femtovg::Path,
      rect: PhysicalRect,
-@@ -296,6 +319,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
+@@ -296,6 +327,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
          // Since we're filling a straight rectangle with either color or gradient, save
          // the extra stroke triangle strip around the edges
          .with_anti_alias(false);
@@ -136,7 +176,7 @@ index c151079a..0b6d1013 100644
          self.canvas.borrow_mut().fill_path(&path, &paint);
      }
  
-@@ -321,6 +345,9 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
+@@ -321,6 +353,9 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
              None
          };
  
@@ -146,7 +186,7 @@ index c151079a..0b6d1013 100644
          let mut canvas = self.canvas.borrow_mut();
          if let Some(paint) = fill_paint {
              let background_path =
-@@ -512,6 +539,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
+@@ -512,6 +547,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
                  paint
              });
  
@@ -157,7 +197,7 @@ index c151079a..0b6d1013 100644
          let offset = offset * self.scale_factor;
          self.canvas.borrow_mut().save_with(|canvas| {
              canvas.translate(offset.x, offset.y);
-@@ -642,6 +673,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
+@@ -642,6 +681,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
                  box_shadow.logical_border_radius() * self.scale_factor,
              );
              let shadow_image_paint = shadow_image.as_paint();
@@ -165,7 +205,7 @@ index c151079a..0b6d1013 100644
              self.canvas.borrow_mut().save_with(|canvas| {
                  canvas.translate(-inset_pad, -inset_pad);
                  canvas.fill_path(&geometry_path, &shadow_image_paint);
-@@ -653,6 +685,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
+@@ -653,6 +693,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
          let pad = ((box_shadow.blur() + box_shadow.spread()) * self.scale_factor).get();
          let offset = LogicalPoint::from_lengths(box_shadow.offset_x(), box_shadow.offset_y())
              * self.scale_factor;
@@ -176,7 +216,15 @@ index c151079a..0b6d1013 100644
          let mut shadow_image_rect = femtovg::Path::new();
          shadow_image_rect.rect(
              0.,
-@@ -760,6 +796,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
+@@ -739,6 +783,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
+         }
+ 
+         if !clip_radius.is_zero() {
++            self.note_layer(1.);
+             if let Some((layer_origin, layer_image)) =
+                 i_slint_core::item_rendering::render_layer(self, item_rc)
+                 && let Some(layer_image_size) = layer_image.size()
+@@ -760,6 +805,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
                      clip_radius * self.scale_factor,
                  );
  
@@ -184,7 +232,7 @@ index c151079a..0b6d1013 100644
                  self.canvas.borrow_mut().save_with(|canvas| {
                      // Blit the layer on whole device pixels, or the texture is resampled and its
                      // content looks blurry, as in a context menu opened at the fractional pointer
-@@ -861,10 +898,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
+@@ -861,10 +907,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
              Some(ItemGraphicsCacheEntry::ColorizedImage { .. }) => unreachable!(),
              None => return,
          };
@@ -198,7 +246,7 @@ index c151079a..0b6d1013 100644
          let fill_paint = femtovg::Paint::image(image_id, 0., 0., width, height, 0.0, 1.0);
          let mut path = femtovg::Path::new();
          path.rect(0., 0., width, height);
-@@ -936,6 +973,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
+@@ -936,6 +982,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
          let mut path = femtovg::Path::new();
          path.rect(0., 0., source_width, source_height);
  
@@ -206,7 +254,7 @@ index c151079a..0b6d1013 100644
          self.canvas.borrow_mut().save_with(|canvas| {
              canvas.fill_path(&path, &fill_paint);
          })
-@@ -1071,12 +1109,23 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
+@@ -1071,12 +1118,23 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
          let mut canvas = self.canvas.borrow_mut();
          let restore_alignment = Self::pixel_align_origin(&mut canvas, PhysicalPoint::default());
  
@@ -230,7 +278,7 @@ index c151079a..0b6d1013 100644
              .peekable();
  
          // Faux italic for a font without an italic face: lean the glyphs to the right around
-@@ -1106,6 +1155,14 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
+@@ -1106,6 +1164,14 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
          if restore_alignment {
              canvas.restore();
          }
@@ -245,7 +293,7 @@ index c151079a..0b6d1013 100644
      }
  
      fn fill_rectangle(
-@@ -1150,6 +1207,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
+@@ -1150,6 +1216,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GlyphRenderer for GLItemRendere
              })
          });
  
@@ -253,7 +301,44 @@ index c151079a..0b6d1013 100644
          let mut canvas = self.canvas.borrow_mut();
          canvas.fill_path(&path, &fill_paint);
          if let Some(sp) = stroke_paint.as_ref() {
-@@ -1225,6 +1283,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> LayerRenderer<'a> for GLItemRen
+@@ -1187,6 +1254,16 @@ impl<'a, R: femtovg::Renderer + TextureImporter> LayerRenderer<'a> for GLItemRen
+ 
+         reused.or_else(|| {
+             *self.metrics.layers_created.as_mut().unwrap() += 1;
++            if let Some(glass) = self.glass
++                && size.width > 0
++                && size.height > 0
++            {
++                let made = Cell::new(None);
++                glass(self.current_render_target(), GlassStep::Layer(size.width, size.height, &made));
++                if let Some(id) = made.get() {
++                    return Some(Texture::adopt(&self.canvas, id));
++                }
++            }
+             Texture::new_empty_on_gpu(&self.canvas, size.width, size.height)
+         })
+     }
+@@ -1202,11 +1279,19 @@ impl<'a, R: femtovg::Renderer + TextureImporter> LayerRenderer<'a> for GLItemRen
+         let previous_render_target = self.current_render_target();
+         let physical_origin = bounding_rect.origin.cast() * self.scale_factor;
+ 
++        // Where it will be laid: on whole pixels, unless it is scaled.
++        let [a, _, _, d, x, y] = self.canvas.borrow().transform().0;
++        let [wide, tall, left, top] = self.state.last().unwrap().lies;
++        let (x, y) = (x + a * physical_origin.x, y + d * physical_origin.y);
++        let whole = a.approx_eq(&1.) && d.approx_eq(&1.);
++        let (x, y) = if whole { (x.round(), y.round()) } else { (x, y) };
++
+         self.save_state();
+         *self.state.last_mut().unwrap() = State {
+             scissor: bounding_rect,
+             global_alpha: 1.,
+             current_render_target: render_target,
++            lies: [wide * a, tall * d, left + wide * x, top + tall * y],
+         };
+ 
+         {
+@@ -1225,6 +1310,10 @@ impl<'a, R: femtovg::Renderer + TextureImporter> LayerRenderer<'a> for GLItemRen
              &window_adapter,
          );
  
@@ -264,7 +349,7 @@ index c151079a..0b6d1013 100644
          self.canvas.borrow_mut().set_render_target(previous_render_target);
          self.restore_state();
  
-@@ -1252,6 +1314,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
+@@ -1252,6 +1341,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
          width: u32,
          height: u32,
          render_target: femtovg::RenderTarget,
@@ -272,12 +357,29 @@ index c151079a..0b6d1013 100644
      ) -> Self {
          let scale_factor = ScaleFactor::new(window.scale_factor());
          Self {
-@@ -1273,9 +1336,37 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
+@@ -1271,11 +1361,54 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
+                 ),
+                 global_alpha: 1.,
                  current_render_target: render_target,
++                lies: [1., 1., 0., 0.],
              }],
              metrics: RenderingMetrics { layers_created: Some(0), ..Default::default() },
 +            glass,
 +            open_glass: None,
++            layers_lay: Default::default(),
++        }
++    }
++
++    /// Differs from that of the last frame when a layer was somewhere else, or had faded more.
++    pub(super) fn layers_lay(&self) -> u64 {
++        self.layers_lay.finish()
++    }
++
++    fn note_layer(&mut self, alpha: f32) {
++        if self.glass.is_some() {
++            let at = self.canvas.borrow().transform().0;
++            at.map(f32::to_bits).hash(&mut self.layers_lay);
++            alpha.to_bits().hash(&mut self.layers_lay);
 +        }
 +    }
 +
@@ -310,7 +412,7 @@ index c151079a..0b6d1013 100644
      // In some cases (e.g. when rendering text), the canvas needs to be aligned to the pixel grid.
      // Otherwise, even with nearest-neighbor scaling, the glyphs can have strange artifacts, as
      // the nearest-neighbor algorithm is unstable if the pixel coordinate is at exactly 0.5px,
-@@ -1370,6 +1461,11 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
+@@ -1370,6 +1503,11 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
          backdrop_blur: Pin<&i_slint_core::items::BackdropBlur>,
          size: LogicalSize,
      ) {
@@ -322,7 +424,7 @@ index c151079a..0b6d1013 100644
          let sigma = (backdrop_blur.blur() * self.scale_factor).get();
          if sigma <= 0. {
              return;
-@@ -1379,9 +1475,69 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
+@@ -1379,10 +1517,76 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
              backdrop_blur.logical_border_radius() * self.scale_factor,
          );
          // Errors leave the target untouched, so the backdrop just stays sharp.
@@ -356,6 +458,11 @@ index c151079a..0b6d1013 100644
 +            return;
 +        }
 +        let scale = (a * d).sqrt();
++        let layer = (target != self.state[0].current_render_target).then(|| {
++            let [wide, tall, left, top] = state.lies;
++            let (x, y) = (place[0] + place[2] / 2., place[1] + place[3] / 2.);
++            [left + wide * x - x, top + tall * y - y]
++        });
 +        let pane = Pane {
 +            kind,
 +            place,
@@ -364,7 +471,7 @@ index c151079a..0b6d1013 100644
 +            scale: self.scale_factor.get() * scale,
 +            opacity: state.global_alpha,
 +            clip,
-+            upside_down: target != self.state[0].current_render_target,
++            layer,
 +        };
 +        let near = NEAR_GLASS * pane.scale;
 +        let [x, y, width, height] = place;
@@ -372,16 +479,16 @@ index c151079a..0b6d1013 100644
 +        let meets = |on: &[f32; 4]| {
 +            on[0] < reach[2] && reach[0] < on[2] && on[1] < reach[3] && reach[1] < on[3]
 +        };
-+        let overlaps = |other: &Pane| {
-+            let [left, top, w, h] = other.place;
-+            left < x + width && x < left + w && top < y + height && y < top + h
-+        };
++        let rests = glass::rests(&pane);
 +        if let Some(open) = &mut self.open_glass
 +            && open.target == target
-+            && !open.covered.iter().any(meets)
-+            && !open.panes.iter().any(overlaps)
++            && (rests || !open.covered.iter().any(meets))
 +        {
 +            open.panes.push(pane);
++            return;
++        }
++        if rests {
++            glass(target, GlassStep::Draw(&[pane]));
 +            return;
 +        }
 +        self.close_glass();
@@ -390,9 +497,11 @@ index c151079a..0b6d1013 100644
 +    }
 +
      fn render_and_blend_layer(&mut self, alpha_tint: f32, item_rc: &ItemRc) -> RenderingResult {
++        self.note_layer(alpha_tint);
          if let Some((layer_origin, layer_image)) =
              i_slint_core::item_rendering::render_layer(self, item_rc)
-@@ -1393,6 +1549,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
+             && let Some(layer_size) = layer_image.size()
+@@ -1393,6 +1597,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
              let layer_image_paint =
                  layer_image.as_paint_with_alpha(alpha_tint).with_anti_alias(false);
  
@@ -400,7 +509,7 @@ index c151079a..0b6d1013 100644
              self.canvas.borrow_mut().save_with(|canvas| {
                  canvas.translate(layer_origin.x, layer_origin.y);
                  layer_path.rect(0., 0., layer_size.width as _, layer_size.height as _);
-@@ -1496,6 +1653,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
+@@ -1496,6 +1701,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
              return;
          }
  
@@ -409,9 +518,18 @@ index c151079a..0b6d1013 100644
          let scale_factor = self.scale_factor;
  
 diff --git a/lib.rs b/lib.rs
-index c5af559e..7cd941f4 100644
+index c5af559..22bfce8 100644
 --- a/lib.rs
 +++ b/lib.rs
+@@ -11,7 +11,7 @@ use std::num::NonZeroU32;
+ use std::pin::Pin;
+ use std::rc::{Rc, Weak};
+ 
+-use i_slint_core::Brush;
++use i_slint_core::{Brush, Property};
+ use i_slint_core::api::{RenderingNotifier, RenderingState, SetRenderingNotifierError};
+ use i_slint_core::graphics::SharedPixelBuffer;
+ use i_slint_core::graphics::{BorderRadius, Rgba8Pixel};
 @@ -31,9 +31,10 @@ type PhysicalSize = euclid::Size2D<f32, PhysicalPx>;
  type PhysicalPoint = euclid::Point2D<f32, PhysicalPx>;
  type PhysicalBorderRadius = BorderRadius<f32, PhysicalPx>;
@@ -424,7 +542,7 @@ index c5af559e..7cd941f4 100644
  mod images;
  mod itemrenderer;
  #[cfg(feature = "opengl")]
-@@ -87,6 +88,21 @@ pub trait GraphicsBackend {
+@@ -87,6 +88,32 @@ pub trait GraphicsBackend {
          &self,
      ) -> Result<BeginRendering<Self::WindowSurface>, Box<dyn std::error::Error + Send + Sync>>;
      fn submit_commands(&self, commands: <Self::Renderer as femtovg::Renderer>::CommandBuffer);
@@ -439,14 +557,53 @@ index c5af559e..7cd941f4 100644
 +    fn draw_glass(
 +        &self,
 +        _surface: &Self::WindowSurface,
-+        _layer: Option<<Self::Renderer as femtovg::Renderer>::NativeTexture>,
++        _layer: Option<femtovg::ImageId>,
 +        _panes: &[glass::Pane],
 +    ) {
 +    }
++    /// An image for the canvas to draw into that [`Self::draw_glass`] can draw onto as well.
++    fn new_layer(
++        &self,
++        _canvas: &mut femtovg::Canvas<Self::Renderer>,
++        _width: u32,
++        _height: u32,
++    ) -> Option<femtovg::ImageId> {
++        None
++    }
++    /// Lets go of the layers that the canvas no longer has.
++    fn forget_layers(&self, _canvas: &femtovg::Canvas<Self::Renderer>) {}
      fn present_surface(
          &self,
          surface: Self::WindowSurface,
-@@ -266,6 +282,31 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
+@@ -133,6 +160,10 @@ pub struct FemtoVGRenderer<B: GraphicsBackend> {
+     text_layout_cache: sharedparley::TextLayoutCache,
+     rendering_metrics_collector: RefCell<Option<Rc<RenderingMetricsCollector>>>,
+     rendering_first_time: Cell<bool>,
++    /// What layers with glass in them depend on: it changes when what is under them may have.
++    under_layers: Pin<Box<Property<u32>>>,
++    /// Where the layers were, and how far they had faded, in the last frame.
++    layers_lay: Cell<u64>,
+     // Last field, so that it's dropped last and for example the OpenGL context exists and is current when destroying the FemtoVG canvas
+     graphics_backend: B,
+ }
+@@ -151,6 +182,8 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
+             text_layout_cache: Default::default(),
+             rendering_metrics_collector: Default::default(),
+             rendering_first_time: Cell::new(true),
++            under_layers: Box::pin(Property::new(0)),
++            layers_lay: Cell::new(0),
+             graphics_backend,
+         }
+     }
+@@ -200,6 +233,7 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
+         let window_inner = WindowInner::from_pub(window);
+         let scale = window_inner.scale_factor().ceil();
+ 
++        let lay = Cell::new(0);
+         window_inner
+             .draw_contents(|components, post_render| -> Result<(), PlatformError> {
+                 // self.canvas is checked for being Some(...) at the beginning of this function
+@@ -266,6 +300,34 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                  self.layer_cache.clear_cache_if_scale_factor_changed(window);
                  self.box_shadow_cache.clear_cache_if_scale_factor_changed(window);
  
@@ -463,14 +620,17 @@ index c5af559e..7cd941f4 100644
 +                        GlassStep::Draw(panes) => {
 +                            let layer = match target {
 +                                femtovg::RenderTarget::Image(id) if target != render_target => {
-+                                    let Ok(layer) = femtovg_canvas.get_native_texture(id) else {
-+                                        return;
-+                                    };
-+                                    Some(layer)
++                                    // See `layers_lay`.
++                                    self.under_layers.as_ref().get();
++                                    Some(id)
 +                                }
 +                                _ => None,
 +                            };
 +                            self.graphics_backend.draw_glass(&surface, layer, panes);
++                        }
++                        GlassStep::Layer(width, height, made) => {
++                            let backend = &self.graphics_backend;
++                            made.set(backend.new_layer(&mut femtovg_canvas, width, height));
 +                        }
 +                    }
 +                };
@@ -478,7 +638,7 @@ index c5af559e..7cd941f4 100644
                  let mut item_renderer = self::itemrenderer::GLItemRenderer::new(
                      &canvas,
                      &self.graphics_cache,
-@@ -277,6 +318,7 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
+@@ -277,6 +339,7 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                      window_size.width,
                      window_size.height,
                      render_target,
@@ -486,36 +646,68 @@ index c5af559e..7cd941f4 100644
                  );
  
                  if let Some(window_item_rc) = window_inner.window_item_rc() {
-@@ -315,6 +357,7 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
+@@ -315,6 +378,9 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                      collector.measure_frame_rendered(&mut item_renderer, metrics);
                  }
  
 +                item_renderer.close_glass();
++                lay.set(item_renderer.layers_lay());
++                self.graphics_backend.forget_layers(&canvas.borrow());
                  let commands = canvas.borrow_mut().flush_to_output(surface.render_output());
                  self.graphics_backend.submit_commands(commands);
  
+@@ -326,6 +392,12 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
+             })
+             .unwrap_or(Ok(()))?;
+ 
++        // A layer is kept as long as nothing in it changes, but the glass in it shows what is under
++        // it: that was still moving, so draw it once more.
++        if self.layers_lay.replace(lay.get()) != lay.get() {
++            self.under_layers.as_ref().set(self.under_layers.as_ref().get_untracked().wrapping_add(1));
++        }
++
+         if let Some(callback) = self.rendering_notifier.borrow_mut().as_mut() {
+             self.with_graphics_api(|api| callback.notify(RenderingState::AfterRendering, &api))?;
+         }
+@@ -486,6 +558,8 @@ impl<B: GraphicsBackend> FemtoVGRendererExt for FemtoVGRenderer<B> {
+             text_layout_cache: Default::default(),
+             rendering_metrics_collector: Default::default(),
+             rendering_first_time: Cell::new(true),
++            under_layers: Box::pin(Property::new(0)),
++            layers_lay: Cell::new(0),
+             graphics_backend: B::new_suspended(),
+         }
+     }
 diff --git a/wgpu.rs b/wgpu.rs
-index ed97f7d0..edff251c 100644
+index ed97f7d..a60ae1a 100644
 --- a/wgpu.rs
 +++ b/wgpu.rs
-@@ -46,6 +46,8 @@ pub struct WGPUBackend {
+@@ -46,6 +46,10 @@ pub struct WGPUBackend {
      alpha_modes: RefCell<Vec<wgpu::CompositeAlphaMode>>,
      snapshot_output: RefCell<Option<femtovg::renderer::WGPURenderOutput>>,
      pre_present_callback: RefCell<Option<Box<dyn Fn()>>>,
 +    /// The first parts of a frame with glass in it. Many small submits cost more than one.
 +    pending: RefCell<Vec<wgpu::CommandBuffer>>,
++    /// The layers the canvas draws into, which it does not hand out itself.
++    layers: RefCell<Vec<(femtovg::ImageId, wgpu::Texture)>>,
  }
  
  pub enum WGPUWindowSurface {
-@@ -261,6 +263,7 @@ impl GraphicsBackend for WGPUBackend {
+@@ -261,10 +265,13 @@ impl GraphicsBackend for WGPUBackend {
              alpha_modes: Default::default(),
              snapshot_output: Default::default(),
              pre_present_callback: Default::default(),
 +            pending: Default::default(),
++            layers: Default::default(),
          }
      }
  
-@@ -278,6 +281,8 @@ impl GraphicsBackend for WGPUBackend {
+     fn clear_graphics_context(&self) {
++        self.layers.borrow_mut().clear();
+         self.surface_config.borrow_mut().take();
+         self.usual.take();
+         self.scene.borrow_mut().take();
+@@ -278,6 +285,8 @@ impl GraphicsBackend for WGPUBackend {
      fn begin_surface_rendering(
          &self,
      ) -> Result<BeginRendering<Self::WindowSurface>, Box<dyn std::error::Error + Send + Sync>> {
@@ -524,7 +716,7 @@ index ed97f7d0..edff251c 100644
          if let Some(snapshot_output) = self.snapshot_output.borrow().clone() {
              return Ok(BeginRendering::Acquired(WGPUWindowSurface::Snapshot(snapshot_output)));
          }
-@@ -340,7 +345,30 @@ impl GraphicsBackend for WGPUBackend {
+@@ -340,7 +349,68 @@ impl GraphicsBackend for WGPUBackend {
      }
  
      fn submit_commands(&self, commands: <Self::Renderer as femtovg::Renderer>::CommandBuffer) {
@@ -541,18 +733,56 @@ index ed97f7d0..edff251c 100644
 +        self.pending.borrow_mut().extend(commands);
 +    }
 +
++    fn new_layer(
++        &self,
++        canvas: &mut femtovg::Canvas<Self::Renderer>,
++        width: u32,
++        height: u32,
++    ) -> Option<femtovg::ImageId> {
++        let texture = self.device.borrow().as_ref()?.create_texture(&wgpu::TextureDescriptor {
++            label: None,
++            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
++            mip_level_count: 1,
++            sample_count: 1,
++            dimension: wgpu::TextureDimension::D2,
++            format: wgpu::TextureFormat::Rgba8Unorm,
++            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
++            view_formats: &[],
++        });
++        let info = femtovg::ImageInfo::new(
++            femtovg::ImageFlags::PREMULTIPLIED | femtovg::ImageFlags::FLIP_Y,
++            width as usize,
++            height as usize,
++            femtovg::PixelFormat::Rgba8,
++        );
++        let id = canvas.create_image_from_native_texture(texture.clone(), info).ok()?;
++        self.layers.borrow_mut().push((id, texture));
++        Some(id)
++    }
++
++    fn forget_layers(&self, canvas: &femtovg::Canvas<Self::Renderer>) {
++        self.layers.borrow_mut().retain(|(id, _)| canvas.image_info(*id).is_ok());
++    }
++
 +    fn draw_glass(
 +        &self,
 +        surface: &Self::WindowSurface,
-+        layer: Option<wgpu::Texture>,
++        layer: Option<femtovg::ImageId>,
 +        panes: &[crate::glass::Pane],
 +    ) {
 +        let (device, queue) = (self.device.borrow(), self.queue.borrow());
 +        let (Some(device), Some(queue)) = (device.as_ref(), queue.as_ref()) else { return };
 +        let output: femtovg::renderer::WGPURenderOutput = surface.render_output().into();
-+        let layer = layer.map(|l| l.create_view(&Default::default()));
-+        let target = layer.as_ref().unwrap_or(&output.view);
-+        self.pending.borrow_mut().extend(crate::glass::draw(device, queue, target, panes));
++        let target = match layer {
++            None => output.view.clone(),
++            Some(id) => {
++                let layers = self.layers.borrow();
++                let Some((_, layer)) = layers.iter().find(|(l, _)| *l == id) else { return };
++                layer.create_view(&Default::default())
++            }
++        };
++        let drawn = crate::glass::draw(device, queue, &output.view, &target, panes);
++        self.pending.borrow_mut().extend(drawn);
      }
  
      fn present_surface(

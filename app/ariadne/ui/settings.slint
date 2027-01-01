@@ -2,7 +2,8 @@
 
 import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
-import { P, Keys, Icons, Icon, Label, Keycap, IconButton, Stepper, Here, Segments, Spring, Flex, Lens, Grown, Move } from "parts.slint";
+import { P, Keys, Icons, Icon, Label, Keycap, IconButton, Stepper, Here, Segments, Spring, Shape, Drop, G, Glass, Of, Grown, Move } from "parts.slint";
+import { Toggle } from "glass.slint";
 import { Look, Desk } from "types.slint";
 import { Kinds, Tile } from "kinds.slint";
 import { Caption, Captions } from "pages.slint";
@@ -103,52 +104,33 @@ component Switch inherits Rectangle {
     accessible-description: root.note;
     accessible-action-default => { root.flip(); }
     Here { here: root.here; landed => { root.landed(); } }
-    // 滑块走到了几分之几：拖着就跟着手，松手弹到该去的一边；走的时候、按着的时候鼓成一片镜子
-    property <float> carried: max(0, min(1, (root.on ? 1 : 0) + (ta.mouse-x - ta.pressed-x) / 17px));
-    property <bool> dragged: ta.pressed && abs(ta.mouse-x - ta.pressed-x) > 3px;
-    property <bool> late;
-    at := Spring { to: root.dragged ? root.carried : root.on ? 1 : 0; speed: root.dragged ? 48.33 : 20.94; damp: root.dragged ? 0.9 : 0.82; }
-    property <bool> up: ta.pressed || abs(at.now - at.to) > 0.31;
-    push := Spring { to: root.up ? 1 : 0; speed: root.up ? 23.27 : 17.45; damp: root.up ? 0.72 : 0.76; }
-    // 点一下就换的，路太短，先跳起来一点
-    changed on => { if (push.now < 0.3) { push.enter(0.31); } }
-    flex := Flex { rate: at.rate * 17; lift: push.now; }
-    property <float> held: P.liquid && P.bends ? max(0, push.now) : 0;
-    property <length> middle: 16.5px + 17px * at.now;
-    Rectangle {
-        border-radius: 11px;
-        background: P.track;
-        Rectangle { border-radius: 11px; background: ta.has-hover ? P.accent.brighter(8%) : P.accent; opacity: max(0, min(1, at.now)); }
-    }
-    Rectangle {
-        x: root.middle - self.width / 2;
-        width: 29.5px;
-        height: 19px;
-        border-radius: self.height / 2;
-        background: #ffffff;
-        visible: root.held <= 0.01;
-    }
-    Lens {
-        was: 2;
-        x: root.middle - self.width / 2;
-        width: (29.5px + 12px * root.held) * flex.long;
-        height: (19px + 8.8px * root.held) / flex.long;
-        swell: root.held;
-        bend: flex.bend;
-    }
-    ta := TouchArea {
-        enabled: root.can;
-        changed pressed => { if (self.pressed) { root.late = false; } }
-        // 拖过了一半才算换
-        moved => { root.late = root.dragged; }
-        clicked => { if (!root.late || (root.carried > 0.5) != root.on) { root.flip(); } }
+    Toggle {
+        width: 100%;
+        height: 100%;
+        on: root.on;
+        opacity: 1;
+        ta := TouchArea {
+            enabled: root.can;
+            changed has-hover => { G.hover(parent.id, self.has-hover); }
+            moved => { G.drag(parent.id); }
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { G.grab(parent.id); }
+                if (e.button == PointerEventButton.left && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel)) {
+                    // 拖着走的、点一下的，该变成什么由玻璃的那颗钮说
+                    let to = G.drop(parent.id, e.kind == PointerEventKind.up);
+                    if (P.liquid) {
+                        if (to >= 0 && (to > 0.5) != root.on) { root.flip(); }
+                    } else if (e.kind == PointerEventKind.up && self.has-hover) { root.flip(); }
+                }
+            }
+        }
     }
 }
 
 // 几选一，宽度跟着字走
 component Picks inherits Segments { snug: true; }
 
-component Push inherits Rectangle {
+component Push inherits Drop {
     in property <string> text;
     in property <bool> arrow;
     in property <bool> on;
@@ -161,12 +143,8 @@ component Push inherits Rectangle {
     callback clicked();
     height: 32px;
     width: min(root.most, row.preferred-width);
-    border-radius: 16px;
-    background: ta.pressed ? P.press : ta.has-hover || root.on ? P.press : P.hover;
-    animate background { duration: P.quick; easing: ease-out; }
-    // 按下去四面涨出一点
-    push := Spring { to: ta.pressed ? 1 : 0; speed: ta.pressed ? 26.18 : 15.71; damp: ta.pressed ? 0.78 : 0.8; }
-    transform-scale: 1 + 5px / max(80px, self.width) * push.now;
+    of: root.arrow ? Of.trigger : Of.button;
+    b: root.on && Shape.rising ? 1 : 0;
     accessible-role: button;
     accessible-label: root.label == "" ? root.text : root.label;
     accessible-value: root.label == "" ? "" : root.text;
@@ -209,8 +187,6 @@ component Chips inherits Rectangle {
         border-radius: 16px;
         border-width: 1px;
         border-color: chip.on ? P.accent.with-alpha(50%) : P.line2;
-        push := Spring { to: ta.pressed ? 1 : 0; speed: ta.pressed ? 26.18 : 15.71; damp: ta.pressed ? 0.78 : 0.8; }
-        transform-scale: 1 + 5px / max(80px, self.width) * push.now;
         background: chip.on ? P.accent.with-alpha(ta.has-hover ? 22% : 14%) : ta.has-hover ? P.hover : transparent;
         animate background { duration: P.quick; easing: ease-out; }
         accessible-role: checkbox;
@@ -490,12 +466,22 @@ component TabRow inherits Rectangle {
     in property <int> index;
     in property <int> count;
     callback clicked();
-    // 按在这一行上，手在往下多远；松手了是负的
-    callback held(length);
+    // 拖到了另一类上
+    callback slid(int);
+    // 滑过去的那片玻璃
+    in property <int> glass;
+    property <bool> held;
+    property <bool> moved;
+    property <length> began;
     height: 36px;
-    border-radius: P.r-card;
+    border-radius: self.height / 2;
+    function put() {
+        if (self.width > 0px) { G.slot(root.glass, root.index, 0, root.index * 38, self.width / 1px, 36); }
+    }
+    init => { self.put(); }
+    changed width => { self.put(); }
     in property <color> tint;
-    background: !root.on && ta.has-hover && !ta.pressed ? P.hover : transparent;
+    background: !P.liquid && !root.on && ta.has-hover && !ta.pressed ? P.hover : transparent;
     animate background { duration: P.quick; easing: ease-out; }
     accessible-role: tab;
     accessible-label: root.text;
@@ -513,12 +499,28 @@ component TabRow inherits Rectangle {
         Label { text: root.text; font-weight: root.on ? 600 : 400; horizontal-stretch: 1; overflow: elide; }
     }
     ta := TouchArea {
+        changed has-hover => { G.hover(root.glass, self.has-hover); }
         pointer-event(e) => {
-            if ((e.kind == PointerEventKind.down && e.button == PointerEventButton.left) || (e.kind == PointerEventKind.move && self.pressed)) { root.held(self.mouse-y == -1px ? 0px : self.mouse-y); }
-            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.held(-1px); }
+            if (e.kind == PointerEventKind.move && root.held) {
+                if (abs(self.mouse-y - root.began) > 4px) { root.moved = true; }
+                G.drag(root.glass);
+            }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                root.began = self.mouse-y;
+                root.moved = false;
+                root.held = true;
+                G.grab(root.glass);
+            }
+            if (root.held && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel)) {
+                root.held = false;
+                let to = G.drop(root.glass, e.kind == PointerEventKind.up);
+                if (e.kind == PointerEventKind.up) {
+                    if (to >= 0) { root.slid(round(to)); } else if (!root.moved) { root.clicked(); }
+                }
+            }
         }
     }
-    if root.on && Options.aim == "#tabs": Ring { width: 100%; height: 100%; border-radius: P.r-card; }
+    if root.on && Options.aim == "#tabs": Ring { width: 100%; height: 100%; border-radius: root.border-radius; }
 }
 
 export struct Picked { id: string, at: int }
@@ -532,11 +534,9 @@ export component SettingsPage inherits Rectangle {
     property <length> head: root.height < 430px ? 0px : 38px;
     // 四角有多圆；铺满的时候是 0
     in property <length> round;
-    // 按着哪一类；没有就是 -1
-    property <int> tab-held: -1;
-    // 刚松手，还没落稳
-    property <bool> tab-landing;
-    property <int> tab-aim: root.tab-held >= 0 ? root.tab-held : Options.tab;
+    // 选中哪一类，正搜着就没有
+    property <int> tab-aim: Options.query == "" ? Options.tab : -1;
+    property <bool> lively: P.liquid && P.bends;
     in property <image> picture;
     in property <bool> has-picture;
     callback leave-text();
@@ -548,14 +548,21 @@ export component SettingsPage inherits Rectangle {
     property <int> drop-on;
     property <Picked> taken;
     property <length> drop-y;
-    property <length> drop-tall: min(max(120px, root.height - 32px), min(360px, root.drop-names.length * 32px + 16px));
+    // 在按钮下面 12；放不下就往上开
+    property <length> drop-want: min(360px, root.drop-names.length * 32px + 16px);
+    property <length> drop-below: root.height - 8px - root.drop-top - root.drop-h - 12px;
+    property <length> drop-above: root.drop-top - 20px;
+    property <bool> drop-rising: root.drop-below < root.drop-want && root.drop-above > root.drop-below;
+    property <length> drop-tall: max(80px, min(root.drop-want, root.drop-rising ? root.drop-above : root.drop-below));
+    // 是哪颗按钮
+    property <int> drop-host;
     property <length> drop-right;
     property <length> drop-w: 120px;
     // 刚收起来，还在往回缩
     property <bool> drop-going;
     property <bool> drop-up: root.dropped != "";
     changed drop-up => { root.drop-going = !root.drop-up && !P.still; }
-    Timer { interval: 480ms; running: root.drop-going; triggered => { root.drop-going = false; } }
+    Timer { interval: 1500ms; running: root.drop-going; triggered => { root.drop-going = false; } }
     property <length> drop-top;
     property <length> drop-h;
     property <bool> tight: root.width < 820px;
@@ -633,22 +640,21 @@ export component SettingsPage inherits Rectangle {
         border-bottom-left-radius: root.round;
         background: P.sheet-side;
     }
-    // 选中的那一类，换一个就弹过去
-    tab-slot := Rectangle {
-        property <length> to: 62px + root.head + root.tab-aim * 38px;
-        property <bool> up: root.tab-held >= 0 || (root.tab-landing && abs(at.now * 1px - self.to) > 8px);
-        changed up => { if (!self.up) { root.tab-landing = false; } }
-        at := Spring { to: tab-slot.to / 1px; speed: root.tab-held >= 0 ? 48.33 : 17.45; damp: root.tab-held >= 0 ? 0.9 : 0.8; }
-        rise := Spring { to: tab-slot.up ? 1 : 0; speed: tab-slot.up ? 23.27 : 17.45; damp: tab-slot.up ? 0.72 : 0.76; }
-        flex := Flex { rate: at.rate; lift: rise.now; }
-        out property <float> swell: P.liquid && P.bends ? max(0, rise.now) : 0;
-        out property <float> long: flex.long;
-        visible: Options.query == "";
+    // 选中的那一类：换一个，一片玻璃从这里浮起来滑过去
+    changed tab-aim => { G.pick(tabs.id, root.tab-aim, true); }
+    // 窗口刚建好的时候玻璃还没接上，打开时再告诉它停在哪一类
+    property <bool> open: Options.open;
+    changed open => { if (root.open) { G.pick(tabs.id, root.tab-aim, false); } }
+    Rectangle {
+        visible: root.tab-aim >= 0;
         x: 16px;
-        y: at.now * 1px;
+        y: 62px + root.head + max(0, root.tab-aim) * 38px;
         width: root.side - 24px;
         height: 36px;
-        Rectangle { border-radius: P.r-card; background: P.press; opacity: 1 - max(0, min(1, tab-slot.swell)); }
+        border-radius: self.height / 2;
+        background: P.picked;
+        opacity: root.lively ? G.moves[tabs.id].lit : 1;
+        animate y { duration: root.lively ? 0ms : P.glide; easing: ease-out-quint; }
     }
 
     sorts := VerticalLayout {
@@ -708,21 +714,18 @@ export component SettingsPage inherits Rectangle {
             icon: root.sort-icon(i);
             tint: root.sort-tint(i);
             on: Options.query == "" && i == Options.tab;
+            glass: tabs.id;
             clicked => { root.pick(i); }
-            held(y) => {
-                if (y != -1px) { root.tab-landing = true; root.tab-held = max(0, min(Options.tabs.length - 1, i + floor(y / 38px))); }
-                else if (root.tab-held >= 0) { let to = root.tab-held; root.tab-held = -1; root.pick(to); }
-            }
+            slid(to) => { root.pick(to); }
         }
     }
-    // 走着的时候浮在字上面的镜子
-    Lens {
-        swell: Options.query == "" ? tab-slot.swell : 0;
-        width: (tab-slot.width + 10px * self.swell) / tab-slot.long;
-        height: (tab-slot.height + 10px * self.swell) * tab-slot.long;
-        x: tab-slot.x + (tab-slot.width - self.width) / 2;
-        y: tab-slot.y + (tab-slot.height - self.height) / 2;
-        border-radius: P.r-card + 5px * self.swell;
+    tabs := Glass {
+        visible: root.lively && root.tab-aim >= 0;
+        x: 16px;
+        y: 62px + root.head;
+        width: root.side - 24px;
+        height: Options.tabs.length * 38px - 2px;
+        of: Of.tabs;
     }
 
     // 这一页叫什么，和关掉它的按钮；不跟着滚
@@ -838,6 +841,8 @@ export component SettingsPage inherits Rectangle {
                                     root.drop-top = top - root.absolute-position.y;
                                     root.drop-w = w;
                                     root.drop-h = h;
+                                    Shape.rising = root.drop-rising;
+                                    root.drop-host = P.liquid ? G.host-at((right - w / 2) / 1px, (top + h / 2) / 1px) : 0;
                                     root.dropped = r.id;
                                 }
                             }
@@ -879,16 +884,15 @@ export component SettingsPage inherits Rectangle {
         clicked => { root.dropped = ""; }
         scroll-event(e) => { accept }
     }
-    if root.dropped != "" || root.drop-going: Grown {
+    if root.dropped != "" || root.drop-going: pulled := Grown {
         going: root.dropped == "";
-        deep: 2;
-        seed-w: root.drop-w;
-        seed-h: root.drop-h;
-        seed-x: root.drop-right - root.drop-w / 2 - self.x;
-        seed-y: root.drop-top + root.drop-h / 2 - self.y;
-        x: max(8px, root.drop-right - self.width);
-        // 下面放不下就往上开
-        y: max(8px, min(root.height - self.height - 8px, root.drop-top + root.drop-h + 4px));
+        host: root.drop-host;
+        pad: 8;
+        count: min(root.drop-names.length, floor(root.drop-tall / 32px));
+        closed => { root.drop-going = false; }
+        x: max(8px, min(root.width - self.width - 8px, root.drop-right - root.drop-w / 2 - self.width / 2));
+        y: root.drop-rising ? root.drop-top - 12px - self.height : root.drop-top + root.drop-h + 12px;
+        transform-origin: { x: root.drop-right - root.drop-w / 2 - self.x, y: root.drop-rising ? self.height : 0px };
         width: max(260px, min(360px, gauge.preferred-width + 60px));
         height: root.drop-tall;
         // 量一量最长的一项；字体这样的长单子不必量
@@ -909,6 +913,9 @@ export component SettingsPage inherits Rectangle {
             }
             for n[i] in root.drop-names: Rectangle {
                 height: 32px;
+                // 一项项出来：第几项从看得见的第一项数起
+                property <float> in: max(0, min(1, (pulled.items - max(0, min(7, i - floor(-root.drop-y / 32px))) * 0.06) / 0.22));
+                opacity: self.in;
                 accessible-role: list-item;
                 accessible-label: n;
                 accessible-item-index: i;
@@ -917,11 +924,12 @@ export component SettingsPage inherits Rectangle {
                 accessible-item-selected: i == root.drop-at;
                 accessible-action-default => { Options.set(root.dropped, i); root.dropped = ""; }
                 Here { here: i == root.drop-on; landed => { root.drop-on = i; } }
-                Rectangle { border-radius: P.r-card; background: one.pressed ? P.press : i == root.drop-on ? P.hover : transparent; }
+                Rectangle { border-radius: P.r-card; background: one.pressed && !P.liquid ? P.press : i == root.drop-on ? P.row : transparent; }
                 if i == root.drop-at: Icon { x: 9px; size: 16px; commands: Icons.check; ink: P.accent; }
-                Label { x: 34px; width: parent.width - 44px; text: n; overflow: elide; }
+                Label { x: 34px; y: 6px * (1 - parent.in); height: 32px; width: parent.width - 44px; text: n; overflow: elide; }
                 one := TouchArea {
                     changed has-hover => { if (self.has-hover) { root.drop-on = i; } }
+                    changed pressed => { if (self.pressed && root.drop-host > 0 && P.liquid) { G.choice(root.drop-host + 1, self.width / 1px, self.height / 1px); } }
                     clicked => { if (root.dropped != "") { Options.set(root.dropped, i); root.dropped = ""; } }
                 }
             }

@@ -1,0 +1,52 @@
+// 只在检查时编译：把原来那个展示网站的画面垫在底下，同样的地方放同样的玻璃，照录下来的鼠标和时刻走
+// （`src/lab.rs`），拍下来和原来的逐个像素比。
+
+import { Palette } from "std-widgets.slint";
+import { Box, G, Glass, Of, Rail, Toggle } from "glass.slint";
+export * from "app.slint";
+
+export struct LabPane { of: Of, id: int, x: length, y: length, w: length, h: length, radius: length, a: float, b: float, shown: float, scale: float }
+
+component Piece inherits Rectangle {
+    in property <LabPane> p;
+    x: p.x;
+    y: p.y;
+    width: p.w;
+    height: p.h;
+    if p.of == Of.slider: Rail { id: p.id; value: p.a; fill: #3291ff; }
+    if p.of == Of.switch: Toggle { id: p.id; on: p.a > 0.5; }
+    if p.of == Of.check: Box { id: p.id; on: p.a > 0.5; fill: #3291ff; border-radius: p.radius; }
+    if p.of != Of.slider && p.of != Of.switch && p.of != Of.check: Glass {
+        width: p.w;
+        height: p.h;
+        border-radius: p.radius;
+        of: p.of;
+        a: p.a;
+        b: p.b;
+        id: p.id;
+        opacity: p.shown;
+        transform-scale-x: p.scale;
+        transform-scale-y: p.scale;
+    }
+}
+
+export component Lab inherits Window {
+    in property <image> back;
+    in property <[LabPane]> panes;
+    // 后来才出现的：对话框、提示条，和它们底下压暗的那层
+    in property <[LabPane]> late;
+    in property <float> dim;
+    public function paint(dark: bool) {
+        Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light;
+    }
+    no-frame: true;
+    background: black;
+    preferred-width: 1440px;
+    preferred-height: 900px;
+    Image { width: 100%; height: 100%; source: root.back; image-rendering: pixelated; }
+    for p in root.panes: Piece { p: p; }
+    if root.dim > 0: Glass { of: page; width: 100%; height: 100%; border-radius: 0px; }
+    if root.dim > 0: Rectangle { background: black.with-alpha(root.dim); }
+    for p in root.late: Piece { p: p; }
+    Glass { of: last; width: 100%; height: 100%; border-radius: 0px; }
+}

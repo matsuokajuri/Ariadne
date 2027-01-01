@@ -1,11 +1,16 @@
-The glass material (src/glass/rust-glass.wgsl, src/glass/material.rs) and the motion of buttons,
-menus, sliders, switches and marks (src/glass/flow.rs, ui/parts.slint) are taken from rust-glass
-0.5.1 (https://github.com/MasterKPG/rust-glass), which is under the MIT License or the Apache
-License 2.0, used here under the MIT License:
+The glass (src/glass/*.rs, src/glass/*.wgsl) and its motion and controls (ui/glass.slint) are a
+line-by-line port of Liquid Glass UI (https://github.com/bilalgursen/liquid-glass, commit 64e81488),
+which in turn takes parts from Glass HQ's and unzoid's liquid-glass
+(https://github.com/Glass-HQ/liquid-glass, https://github.com/unzoid/liquid-glass) and Glisse
+(https://github.com/0kzh/glisse). All of them are under the MIT License:
 
-MIT License
-
-Copyright (c) 2026 Mohammad Amara
+Copyright (c) 2026 Bilal Abdullah Gürşen
+Copyright (c) 2026 Glass HQ
+Copyright (c) 2026 unzoid
+Copyright (c) 2026 ktiays (UiUi)
+Copyright (c) 2025-2026 ktiays (IPR)
+Copyright (c) 2024-Present ktiays (Respring)
+Copyright (c) 2026 Kelvin Zhang (Glisse)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

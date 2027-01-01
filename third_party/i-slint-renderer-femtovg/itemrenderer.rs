@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
 
 // cSpell: ignore blitting
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::hash::{Hash, Hasher};
 use std::pin::Pin;
 use std::rc::Rc;
 
@@ -82,6 +83,9 @@ struct State {
     scissor: LogicalRect,
     global_alpha: f32,
     current_render_target: femtovg::RenderTarget,
+    /// Where the target lies in the window, in device pixels: how much larger it shows, then how
+    /// far from the corner.
+    lies: [f32; 4],
 }
 
 pub struct GLItemRenderer<'a, R: femtovg::Renderer + TextureImporter> {
@@ -103,12 +107,16 @@ pub struct GLItemRenderer<'a, R: femtovg::Renderer + TextureImporter> {
     /// Reaches the graphics backend, when it draws glass.
     glass: Option<&'a dyn Fn(femtovg::RenderTarget, GlassStep)>,
     open_glass: Option<OpenGlass>,
+    /// See [`Self::layers_lay`].
+    layers_lay: std::hash::DefaultHasher,
 }
 
 pub(super) enum GlassStep<'a> {
     /// Hands over what the canvas has recorded, to be drawn before anything that follows.
     Flush,
     Draw(&'a [Pane]),
+    /// Makes a layer of this width and height that glass can be drawn onto.
+    Layer(u32, u32, &'a Cell<Option<femtovg::ImageId>>),
 }
 
 /// Glass that waits for more: what was drawn since is still in the canvas and comes after it.
@@ -775,6 +783,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> ItemRenderer for GLItemRenderer
         }
 
         if !clip_radius.is_zero() {
+            self.note_layer(1.);
             if let Some((layer_origin, layer_image)) =
                 i_slint_core::item_rendering::render_layer(self, item_rc)
                 && let Some(layer_image_size) = layer_image.size()
@@ -1245,6 +1254,16 @@ impl<'a, R: femtovg::Renderer + TextureImporter> LayerRenderer<'a> for GLItemRen
 
         reused.or_else(|| {
             *self.metrics.layers_created.as_mut().unwrap() += 1;
+            if let Some(glass) = self.glass
+                && size.width > 0
+                && size.height > 0
+            {
+                let made = Cell::new(None);
+                glass(self.current_render_target(), GlassStep::Layer(size.width, size.height, &made));
+                if let Some(id) = made.get() {
+                    return Some(Texture::adopt(&self.canvas, id));
+                }
+            }
             Texture::new_empty_on_gpu(&self.canvas, size.width, size.height)
         })
     }
@@ -1260,11 +1279,19 @@ impl<'a, R: femtovg::Renderer + TextureImporter> LayerRenderer<'a> for GLItemRen
         let previous_render_target = self.current_render_target();
         let physical_origin = bounding_rect.origin.cast() * self.scale_factor;
 
+        // Where it will be laid: on whole pixels, unless it is scaled.
+        let [a, _, _, d, x, y] = self.canvas.borrow().transform().0;
+        let [wide, tall, left, top] = self.state.last().unwrap().lies;
+        let (x, y) = (x + a * physical_origin.x, y + d * physical_origin.y);
+        let whole = a.approx_eq(&1.) && d.approx_eq(&1.);
+        let (x, y) = if whole { (x.round(), y.round()) } else { (x, y) };
+
         self.save_state();
         *self.state.last_mut().unwrap() = State {
             scissor: bounding_rect,
             global_alpha: 1.,
             current_render_target: render_target,
+            lies: [wide * a, tall * d, left + wide * x, top + tall * y],
         };
 
         {
@@ -1334,10 +1361,25 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
                 ),
                 global_alpha: 1.,
                 current_render_target: render_target,
+                lies: [1., 1., 0., 0.],
             }],
             metrics: RenderingMetrics { layers_created: Some(0), ..Default::default() },
             glass,
             open_glass: None,
+            layers_lay: Default::default(),
+        }
+    }
+
+    /// Differs from that of the last frame when a layer was somewhere else, or had faded more.
+    pub(super) fn layers_lay(&self) -> u64 {
+        self.layers_lay.finish()
+    }
+
+    fn note_layer(&mut self, alpha: f32) {
+        if self.glass.is_some() {
+            let at = self.canvas.borrow().transform().0;
+            at.map(f32::to_bits).hash(&mut self.layers_lay);
+            alpha.to_bits().hash(&mut self.layers_lay);
         }
     }
 
@@ -1505,6 +1547,11 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
             return;
         }
         let scale = (a * d).sqrt();
+        let layer = (target != self.state[0].current_render_target).then(|| {
+            let [wide, tall, left, top] = state.lies;
+            let (x, y) = (place[0] + place[2] / 2., place[1] + place[3] / 2.);
+            [left + wide * x - x, top + tall * y - y]
+        });
         let pane = Pane {
             kind,
             place,
@@ -1513,7 +1560,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
             scale: self.scale_factor.get() * scale,
             opacity: state.global_alpha,
             clip,
-            upside_down: target != self.state[0].current_render_target,
+            layer,
         };
         let near = NEAR_GLASS * pane.scale;
         let [x, y, width, height] = place;
@@ -1521,16 +1568,16 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
         let meets = |on: &[f32; 4]| {
             on[0] < reach[2] && reach[0] < on[2] && on[1] < reach[3] && reach[1] < on[3]
         };
-        let overlaps = |other: &Pane| {
-            let [left, top, w, h] = other.place;
-            left < x + width && x < left + w && top < y + height && y < top + h
-        };
+        let rests = glass::rests(&pane);
         if let Some(open) = &mut self.open_glass
             && open.target == target
-            && !open.covered.iter().any(meets)
-            && !open.panes.iter().any(overlaps)
+            && (rests || !open.covered.iter().any(meets))
         {
             open.panes.push(pane);
+            return;
+        }
+        if rests {
+            glass(target, GlassStep::Draw(&[pane]));
             return;
         }
         self.close_glass();
@@ -1539,6 +1586,7 @@ impl<'a, R: femtovg::Renderer + TextureImporter> GLItemRenderer<'a, R> {
     }
 
     fn render_and_blend_layer(&mut self, alpha_tint: f32, item_rc: &ItemRc) -> RenderingResult {
+        self.note_layer(alpha_tint);
         if let Some((layer_origin, layer_image)) =
             i_slint_core::item_rendering::render_layer(self, item_rc)
             && let Some(layer_size) = layer_image.size()

@@ -29,6 +29,8 @@ mod gpu;
 mod hls;
 mod input;
 mod keys;
+#[cfg(feature = "script")]
+mod lab;
 mod loader;
 mod lyrics;
 mod media;
@@ -71,7 +73,8 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use slint::winit_030::winit::event::{MouseButton, WindowEvent};
+use slint::winit_030::winit::dpi::PhysicalPosition;
+use slint::winit_030::winit::event::{MouseButton, TouchPhase, WindowEvent};
 use slint::winit_030::winit::window::Theme;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, GraphicsAPI, RenderingState};
@@ -207,6 +210,23 @@ fn use_fallbacks() {
     }
 }
 
+/// 窗口里的位置，从像素换成界面的单位。
+fn on_page(w: &slint::Window, at: PhysicalPosition<f64>) -> [f64; 2] {
+    let unit = f64::from(w.scale_factor().max(0.1));
+    [at.x / unit, at.y / unit]
+}
+
+/// 画之前让玻璃走一步。
+fn step_glass(ui: &AppWindow) {
+    let p = ui.global::<P>();
+    if p.get_liquid() {
+        let unit = f64::from(ui.window().scale_factor().max(0.1));
+        let size = ui.window().size();
+        let size = [size.width, size.height].map(|v| f64::from(v) / unit);
+        glass::stage::frame(unit, size, glass::look(&p), p.get_still());
+    }
+}
+
 fn main() -> std::process::ExitCode {
     settings::load();
     ariadne_lang::set(settings::now().language());
@@ -220,6 +240,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     ariadne_codecs::host();
     anew::begin();
     let given = given();
+    #[cfg(feature = "script")]
+    {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.first().is_some_and(|a| a == "--lab") {
+            return lab::run(&args[1..]);
+        }
+    }
     // 显卡驱动重置后重新启动的，原来的那个正在退出，不交给它。
     if !anew::again() && gate::pass(&given, set.single == 1) {
         return Ok(());
@@ -282,10 +309,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     ui.global::<P>().set_glass(glass);
-    ui.global::<P>()
-        .on_flow(|start, x, y, w, h, wide, tall, from, going, age| {
-            glass::flow::flow(&start, [x, y, w, h], [wide, tall], from, going, age)
-        });
+    glass::stage::wire(&ui);
     if let Some((w, h, _)) = kept {
         ui.window().set_size(slint::LogicalSize::new(w, h));
     }
@@ -483,13 +507,28 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(ui) = weak.upgrade().filter(|_| glass) {
                     ui.window().with_winit_window(|w| w.set_visible(true));
                 }
+                if let Some(ui) = weak.upgrade() {
+                    let p = ui.global::<P>();
+                    if p.get_liquid() {
+                        glass::prepare(device, p.get_bends());
+                    }
+                }
                 a.gpu = Some(gpu::Gpu::new(device.clone(), queue.clone()));
             }
             (RenderingState::BeforeRendering, _) => {
                 if let Some(ui) = weak.upgrade() {
-                    glass::wear(glass::Look::of(&ui.global::<P>()));
+                    step_glass(&ui);
                 }
                 a.paint();
+            }
+            // 玻璃还在动，接着画下一帧。
+            (RenderingState::AfterRendering, _) => {
+                if let Some(ui) = weak.upgrade()
+                    && ui.global::<P>().get_liquid()
+                    && glass::stage::again()
+                {
+                    ui.window().request_redraw();
+                }
             }
             _ => {}
         }
@@ -550,6 +589,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             WindowEvent::CursorMoved { position, .. } if (position.x, position.y) != pointer => {
                 pointer = (position.x, position.y);
                 hook.borrow().stirred();
+                // 玻璃边上的光跟着鼠标走。
+                glass::stage::pointer(on_page(w, *position));
+                w.request_redraw();
+            }
+            WindowEvent::CursorLeft { .. } => {
+                glass::stage::pointer_gone();
+                w.request_redraw();
             }
             WindowEvent::ModifiersChanged(m) => {
                 let m = m.state();
@@ -577,6 +623,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             WindowEvent::MouseInput { state, button, .. } => {
                 touch::mouse();
                 focus::pointed();
+                if *button == MouseButton::Left {
+                    if state.is_pressed() {
+                        glass::stage::down(on_page(w, PhysicalPosition::from(pointer)));
+                    } else {
+                        glass::stage::up();
+                    }
+                    w.request_redraw();
+                }
                 let side = matches!(button, MouseButton::Back | MouseButton::Forward);
                 if side
                     && state.is_pressed()
@@ -588,10 +642,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             WindowEvent::Touch(t) => {
                 touch::finger(t);
                 focus::pointed();
+                let at = on_page(w, t.location);
+                match t.phase {
+                    TouchPhase::Started => glass::stage::down(at),
+                    TouchPhase::Moved => glass::stage::pointer(at),
+                    TouchPhase::Ended | TouchPhase::Cancelled => {
+                        glass::stage::up();
+                        glass::stage::pointer_gone();
+                    }
+                }
+                w.request_redraw();
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 let down = event.state.is_pressed();
                 input::struck(event.physical_key, down);
+                if down {
+                    glass::stage::struck();
+                }
                 if let Some(ui) = weak.upgrade().filter(|_| down) {
                     focus::keep(&ui);
                     focus::check_soon(&ui);

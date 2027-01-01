@@ -11,7 +11,7 @@ use std::num::NonZeroU32;
 use std::pin::Pin;
 use std::rc::{Rc, Weak};
 
-use i_slint_core::Brush;
+use i_slint_core::{Brush, Property};
 use i_slint_core::api::{RenderingNotifier, RenderingState, SetRenderingNotifierError};
 use i_slint_core::graphics::SharedPixelBuffer;
 use i_slint_core::graphics::{BorderRadius, Rgba8Pixel};
@@ -99,10 +99,21 @@ pub trait GraphicsBackend {
     fn draw_glass(
         &self,
         _surface: &Self::WindowSurface,
-        _layer: Option<<Self::Renderer as femtovg::Renderer>::NativeTexture>,
+        _layer: Option<femtovg::ImageId>,
         _panes: &[glass::Pane],
     ) {
     }
+    /// An image for the canvas to draw into that [`Self::draw_glass`] can draw onto as well.
+    fn new_layer(
+        &self,
+        _canvas: &mut femtovg::Canvas<Self::Renderer>,
+        _width: u32,
+        _height: u32,
+    ) -> Option<femtovg::ImageId> {
+        None
+    }
+    /// Lets go of the layers that the canvas no longer has.
+    fn forget_layers(&self, _canvas: &femtovg::Canvas<Self::Renderer>) {}
     fn present_surface(
         &self,
         surface: Self::WindowSurface,
@@ -149,6 +160,10 @@ pub struct FemtoVGRenderer<B: GraphicsBackend> {
     text_layout_cache: sharedparley::TextLayoutCache,
     rendering_metrics_collector: RefCell<Option<Rc<RenderingMetricsCollector>>>,
     rendering_first_time: Cell<bool>,
+    /// What layers with glass in them depend on: it changes when what is under them may have.
+    under_layers: Pin<Box<Property<u32>>>,
+    /// Where the layers were, and how far they had faded, in the last frame.
+    layers_lay: Cell<u64>,
     // Last field, so that it's dropped last and for example the OpenGL context exists and is current when destroying the FemtoVG canvas
     graphics_backend: B,
 }
@@ -167,6 +182,8 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
             text_layout_cache: Default::default(),
             rendering_metrics_collector: Default::default(),
             rendering_first_time: Cell::new(true),
+            under_layers: Box::pin(Property::new(0)),
+            layers_lay: Cell::new(0),
             graphics_backend,
         }
     }
@@ -216,6 +233,7 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
         let window_inner = WindowInner::from_pub(window);
         let scale = window_inner.scale_factor().ceil();
 
+        let lay = Cell::new(0);
         window_inner
             .draw_contents(|components, post_render| -> Result<(), PlatformError> {
                 // self.canvas is checked for being Some(...) at the beginning of this function
@@ -295,14 +313,17 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                         GlassStep::Draw(panes) => {
                             let layer = match target {
                                 femtovg::RenderTarget::Image(id) if target != render_target => {
-                                    let Ok(layer) = femtovg_canvas.get_native_texture(id) else {
-                                        return;
-                                    };
-                                    Some(layer)
+                                    // See `layers_lay`.
+                                    self.under_layers.as_ref().get();
+                                    Some(id)
                                 }
                                 _ => None,
                             };
                             self.graphics_backend.draw_glass(&surface, layer, panes);
+                        }
+                        GlassStep::Layer(width, height, made) => {
+                            let backend = &self.graphics_backend;
+                            made.set(backend.new_layer(&mut femtovg_canvas, width, height));
                         }
                     }
                 };
@@ -358,6 +379,8 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                 }
 
                 item_renderer.close_glass();
+                lay.set(item_renderer.layers_lay());
+                self.graphics_backend.forget_layers(&canvas.borrow());
                 let commands = canvas.borrow_mut().flush_to_output(surface.render_output());
                 self.graphics_backend.submit_commands(commands);
 
@@ -368,6 +391,12 @@ impl<B: GraphicsBackend> FemtoVGRenderer<B> {
                 Ok(())
             })
             .unwrap_or(Ok(()))?;
+
+        // A layer is kept as long as nothing in it changes, but the glass in it shows what is under
+        // it: that was still moving, so draw it once more.
+        if self.layers_lay.replace(lay.get()) != lay.get() {
+            self.under_layers.as_ref().set(self.under_layers.as_ref().get_untracked().wrapping_add(1));
+        }
 
         if let Some(callback) = self.rendering_notifier.borrow_mut().as_mut() {
             self.with_graphics_api(|api| callback.notify(RenderingState::AfterRendering, &api))?;
@@ -529,6 +558,8 @@ impl<B: GraphicsBackend> FemtoVGRendererExt for FemtoVGRenderer<B> {
             text_layout_cache: Default::default(),
             rendering_metrics_collector: Default::default(),
             rendering_first_time: Cell::new(true),
+            under_layers: Box::pin(Property::new(0)),
+            layers_lay: Cell::new(0),
             graphics_backend: B::new_suspended(),
         }
     }

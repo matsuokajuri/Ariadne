@@ -11,6 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
+use crate::glass::stage;
 use slint::platform::{Key, PointerEventButton as Button, WindowEvent as E};
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString, Timer, TimerMode};
 
@@ -103,22 +104,38 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
     let p = || LogicalPosition::new(n[0], n[1]);
     let send = |e: E| ui.window().dispatch_event(e);
     let press = |text: SharedString| {
+        stage::struck();
         crate::focus::keep(ui);
         crate::focus::check_soon(ui);
         send(E::KeyPressed { text: text.clone() });
         send(E::KeyReleased { text });
     };
     let button = Button::Left;
-    let click = || {
-        crate::focus::pointed();
+    // 真鼠标动、按的时候，main.rs 里也会告诉玻璃。
+    let at = || [f64::from(n[0]), f64::from(n[1])];
+    let down = || {
+        stage::pointer(at());
+        send(E::PointerMoved { position: p() });
+        stage::down(at());
         send(E::PointerPressed {
             position: p(),
             button,
         });
+        ui.window().request_redraw();
+    };
+    let up = || {
+        stage::pointer(at());
+        stage::up();
         send(E::PointerReleased {
             position: p(),
             button,
         });
+        ui.window().request_redraw();
+    };
+    let click = || {
+        crate::focus::pointed();
+        down();
+        up();
     };
     match cmd {
         "open" => app.borrow_mut().open(rest.as_ref()),
@@ -182,7 +199,9 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
         "move" => {
             // 真鼠标动的时候，main.rs 里也会叫这一声。
             app.borrow().stirred();
+            stage::pointer(at());
             send(E::PointerMoved { position: p() });
+            ui.window().request_redraw();
         }
         "click" => click(),
         "double" => {
@@ -205,14 +224,8 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
                 button,
             });
         }
-        "down" => send(E::PointerPressed {
-            position: p(),
-            button,
-        }),
-        "up" => send(E::PointerReleased {
-            position: p(),
-            button,
-        }),
+        "down" => down(),
+        "up" => up(),
         "wheel" => send(E::PointerScrolled {
             position: p(),
             delta_x: 0.0,
@@ -296,7 +309,7 @@ fn key(name: &str) -> SharedString {
 }
 
 /// 存成 PAM，ffmpeg 能读。
-fn save(path: &str, b: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) {
+pub fn save(path: &str, b: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) {
     let mut out = format!(
         "P7\nWIDTH {}\nHEIGHT {}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n",
         b.width(),

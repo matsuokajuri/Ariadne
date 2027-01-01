@@ -1,0 +1,294 @@
+// 玻璃。照搬 liquid-glass（https://github.com/bilalgursen/liquid-glass，MIT，见
+// `licenses/liquid-glass.txt`）：样子由 `src/glass/lens.wgsl` 和 `knob.wgsl` 画，怎么动由
+// `src/glass/engine.rs` 算。这里只说哪儿有一块什么玻璃，和让字、图标跟着玻璃动。
+
+import { P } from "look.slint";
+
+// 哪一种，次序和 `src/glass/stage.rs` 的 `KINDS` 一样
+export enum Of { button, card, clear, dialog, toast, track, tabs, trigger, panel, slider, switch, check, soft, last, page, sheet, mark }
+
+// 一块玻璃上的东西该怎么跟着动，`src/glass/stage.rs` 每帧写
+export struct Moves {
+    // 挪多少、放大多少
+    x: float, y: float, sx: float, sy: float,
+    // 按钮上的字还有几分、多糊
+    label: float, blur: float,
+    // 面板里的列表：放大多少；露出哪一块（离四边多远、圆角）；几分、出来到第几项、多糊
+    zoom-x: float, zoom-y: float,
+    cut: bool, top: float, right: float, bottom: float, left: float, round: float,
+    out: float, items: float, soft: float,
+    // 面板还在
+    alive: bool,
+    // 滑块填到哪儿；选中的那一格的底色、滑块的填色有几分
+    filled: float, lit: float,
+}
+
+export global G {
+    in property <[Moves]> moves;
+    // 给一个新的编号。写成 `pure` 是为了到画的时候才要：窗口刚建的时候程序还没接上
+    pure callback next() -> int;
+    callback hover(int, bool);
+    callback key(int, bool);
+    // 打开面板：按钮的编号
+    callback open(int);
+    callback shut(int);
+    // 窗口里这一点上是哪颗会打开面板的按钮，0 是没有
+    pure callback host-at(float, float) -> int;
+    // 按在面板的一项上：那一项多宽多高
+    callback choice(int, float, float);
+    // 分段选择：第几格在哪、多大；选中哪个，滑过去还是直接到
+    callback slot(int, int, float, float, float, float);
+    // 一共几格
+    callback slots(int, int);
+    callback pick(int, int, bool);
+    // 滑块、开关：该是多少；抓住、拖、放开，返回新的值，没有变的是 -1
+    callback value(int, float);
+    callback grab(int) -> float;
+    callback drag(int) -> float;
+    callback drop(int, bool) -> float;
+    public pure function number(of: Of) -> int {
+        of == Of.button ? 0 : of == Of.card ? 1 : of == Of.clear ? 2 : of == Of.dialog ? 3 : of == Of.toast ? 4
+            : of == Of.track ? 5 : of == Of.tabs ? 6 : of == Of.trigger ? 7 : of == Of.panel ? 8
+            : of == Of.slider ? 9 : of == Of.switch ? 10 : of == Of.check ? 11 : of == Of.soft ? 12 : of == Of.last ? 13 : of == Of.page ? 14 : of == Of.sheet ? 15 : 16
+    }
+}
+
+// 一块玻璃，只有玻璃。`backdrop-blur` 写的是编号，另外三个圆角写的是哪一种和它自己的两个数。
+// 要淡就用它自己的 `opacity`；写在外面一层，就看不到底下的内容了。设置里关了玻璃，就是一块实心的
+export component Glass inherits Rectangle {
+    in property <Of> of;
+    // 不管主题，一律深色
+    in property <bool> over: P.over-picture;
+    // 染成强调色
+    in property <bool> accent;
+    // 面板：列表离边多远、有几项；会打开面板的按钮：怎么打开（0 从按钮里拉出来，1 按钮变成面板，
+    // 2 从按钮那边长大），是不是从下往上；滑块：现在的值；变糊：多糊
+    in property <float> a;
+    in property <float> b;
+    // 实心的时候影子多大
+    in property <length> lift: 10px;
+    in-out property <int> id: G.next();
+    // 滑块、开关自己画底，别的几种没有玻璃就什么也没有
+    private property <bool> board: root.of != Of.tabs && root.of != Of.slider && root.of != Of.switch && root.of != Of.check
+        && root.of != Of.soft && root.of != Of.mark && root.of != Of.last && root.of != Of.page;
+    private property <bool> solid: !P.liquid && root.board;
+    border-radius: min(self.width, self.height) / 2;
+    border-top-right-radius: root.solid ? self.border-top-left-radius : (G.number(root.of) * 4 + (root.over ? 1 : 0) + (root.accent ? 2 : 0)) * 1px;
+    border-bottom-right-radius: root.solid ? self.border-top-left-radius : root.a * 1px;
+    border-bottom-left-radius: root.solid ? self.border-top-left-radius : root.b * 1px;
+    backdrop-blur: P.liquid && root.id > 0 ? (1024 + root.id) * 1px : 0px;
+    border-width: root.solid && !root.accent ? 1px : 0px;
+    border-color: root.over ? #ffffff1a : P.edge;
+    background: !root.solid ? transparent : root.accent ? P.accent : root.of == Of.dialog ? P.sheet : root.over ? #1d1d21e6 : P.raised;
+    drop-shadow-blur: root.solid ? root.lift : 0px;
+    drop-shadow-offset-y: root.lift * 0.3;
+    drop-shadow-color: !root.solid ? transparent : root.accent ? P.accent.with-alpha(25%) : P.shade;
+}
+
+// 把写在一对中间的东西变糊（CSS 的 blur）：前面一个 `from` 记下那时候的样子，后面一个只糊这以后画的，
+// 底下的玻璃还是清楚的。两个在同样的地方、写同样的 `by`；`cut` 是只露出自己这么大、别的都裁掉
+export component Blur inherits Rectangle {
+    in property <bool> from;
+    in property <float> by;
+    in property <bool> cut;
+    in property <length> round;
+    // 糊了会往外散开
+    private property <length> out: root.from || root.cut ? 0px : root.by * 2.5px + 1px;
+    Glass {
+        x: -root.out;
+        y: -root.out;
+        width: root.width + 2 * root.out;
+        height: root.height + 2 * root.out;
+        of: root.from ? Of.mark : Of.soft;
+        a: root.by;
+        border-radius: root.cut ? root.round : 0px;
+    }
+}
+
+// 一滴玻璃，当按钮、当一条工具用。按下去涨一点，光从那里照进来；按住往外拖，跟着走一点、拉长，
+// 放手弹回去；挨得近的两滴连在一起。上面的字和图标写在里面，跟着它动
+export component Drop inherits Rectangle {
+    in property <Of> of;
+    in property <bool> over: P.over-picture;
+    in property <bool> accent;
+    in property <float> a;
+    in property <float> b;
+    in property <length> lift: 10px;
+    in property <length> radius: min(self.width, self.height) / 2;
+    // 出来多少，0 是没有；写成外面一层的 `opacity`，玻璃就看不到底下了
+    in property <float> shown: 1;
+    out property <int> id: pane.id;
+    private property <Moves> now: G.moves[pane.id];
+    pane := Glass {
+        width: 100%;
+        height: 100%;
+        of: root.of;
+        over: root.over;
+        accent: root.accent;
+        a: root.a;
+        b: root.b;
+        lift: root.lift;
+        border-radius: root.radius;
+        opacity: root.shown;
+    }
+    // 打开菜单的时候，按钮上的字一边淡一边糊
+    private property <bool> softly: root.now.blur > 0.05 && root.now.label > 0.004;
+    if root.softly: Blur {
+        from: true;
+        by: root.now.blur;
+        x: root.now.x * 1px;
+        y: root.now.y * 1px;
+        width: root.width;
+        height: root.height;
+    }
+    Rectangle {
+        x: root.now.x * 1px;
+        y: root.now.y * 1px;
+        width: root.width;
+        height: root.height;
+        transform-scale-x: root.now.sx;
+        transform-scale-y: root.now.sy;
+        opacity: root.shown * root.now.label;
+        // 点在空隙里也不算点到底下
+        TouchArea {
+            changed has-hover => { G.hover(pane.id, self.has-hover); }
+            @children
+        }
+    }
+    if root.softly: Blur {
+        by: root.now.blur;
+        x: root.now.x * 1px;
+        y: root.now.y * 1px;
+        width: root.width;
+        height: root.height;
+    }
+}
+
+// 浮在上面的一块：提示、查找框
+export component Float inherits Glass {
+    of: sheet;
+    lift: 28px;
+    border-radius: min(P.r-board, self.height / 2);
+}
+
+// 会出来、会走开的一块：玻璃和上面的字各自淡，玻璃才一直看得到底下的内容
+export component Pane inherits Rectangle {
+    in property <float> shown: 1;
+    in property <Of> of: sheet;
+    in property <bool> over: P.over-picture;
+    in property <length> lift: 28px;
+    in property <length> radius: min(P.r-board, self.height / 2);
+    visible: root.shown > 0;
+    Glass {
+        width: 100%;
+        height: 100%;
+        of: root.of;
+        over: root.over;
+        lift: root.lift;
+        border-radius: root.radius;
+        opacity: root.shown;
+    }
+    Rectangle {
+        opacity: root.shown;
+        @children
+    }
+}
+
+// 滑块的槽和填色，玻璃的那颗钮在上面（RangeSlider.tsx 的 `drawTrack`）
+export component Rail inherits Rectangle {
+    in property <float> value;
+    in property <bool> over: P.over-picture;
+    in property <color> fill: P.accent;
+    // 没有那颗钮，只有槽
+    in property <bool> blank;
+    in-out property <int> id <=> pill.id;
+    private property <Moves> now: G.moves[root.id];
+    // 钮不动的时候多长，中间在哪
+    private property <length> long: root.height * 132 / 32;
+    private property <length> middle: max(root.long / 2, min(root.width - root.long / 2, root.value * root.width));
+    changed value => { G.value(root.id, root.value); }
+    border-radius: root.height / 2;
+    background: root.over || P.dark ? #34353b : #c6c5c9;
+    Rectangle {
+        x: 0;
+        width: root.now.alive ? max(root.height, root.now.filled * 1px) : max(root.height, root.value * root.width);
+        border-radius: self.height / 2;
+        background: root.fill;
+        opacity: root.now.alive ? root.now.lit : root.value > 0 ? 1 : 0;
+    }
+    pill := Glass { visible: P.liquid && !root.blank; of: slider; over: root.over; width: 100%; height: 100%; a: root.value; }
+    if !P.liquid && !root.blank: Rectangle {
+        x: root.middle - self.width / 2;
+        width: root.long;
+        height: root.height * 68 / 32;
+        border-radius: self.height / 2;
+        background: white;
+        drop-shadow-blur: 7px;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-color: #0000003c;
+    }
+}
+
+// 开关的底（Switch.tsx）
+export component Toggle inherits Rectangle {
+    in property <bool> on;
+    in property <bool> over: P.over-picture;
+    in-out property <int> id <=> pill.id;
+    private property <float> plain: root.on ? 1 : 0;
+    animate plain { duration: P.glide; easing: ease-out-quint; }
+    private property <length> gap: root.height * 4.5 / 60;
+    changed on => { G.value(root.id, root.on ? 1 : 0); }
+    border-radius: root.height / 2;
+    // 有玻璃的时候，槽和颜色由 `src/glass/stage.rs` 一起画：几个开关就能一次画完
+    background: P.liquid ? transparent : root.over || P.dark ? #34353b : #c6c5c9;
+    if !P.liquid: Rectangle {
+        border-radius: self.height / 2;
+        background: P.accent;
+        opacity: root.plain;
+    }
+    pill := Glass { visible: P.liquid; of: switch; over: root.over; width: 100%; height: 100%; a: root.on ? 1 : 0; }
+    if !P.liquid: Rectangle {
+        width: root.height * 81 / 60;
+        height: root.height * 51 / 60;
+        x: root.gap + (root.width - self.width - 2 * root.gap) * root.plain;
+        border-radius: self.height / 2;
+        background: white;
+    }
+}
+
+// 复选框的底和对勾，对勾是一笔画出来的（Checkbox.tsx 的 `drawBox`、`drawCheck`）
+export component Box inherits Rectangle {
+    in property <bool> on;
+    in property <bool> over: P.over-picture;
+    in property <color> fill: P.accent;
+    in-out property <int> id <=> cap.id;
+    private property <float> now: G.moves[root.id].lit;
+    // 两笔各多长，合起来画到哪儿
+    private property <float> drawn: root.now * 0.80661;
+    private property <float> one: min(1, root.drawn / 0.26173);
+    private property <float> two: clamp((root.drawn - 0.26173) / 0.54488, 0, 1);
+    changed on => { G.value(root.id, root.on ? 1 : 0); }
+    background: root.over || P.dark ? #ffffff0f : #0000000e;
+    Rectangle {
+        border-radius: root.border-radius;
+        background: root.fill;
+        opacity: root.now;
+        // `Path` 会按线宽往里收，外面放大这么多补回来
+        if root.now > 0.02: Path {
+            x: -0.065 * root.width;
+            y: -0.065 * root.height;
+            width: 1.13 * root.width;
+            height: 1.13 * root.height;
+            viewbox-width: 1;
+            viewbox-height: 1;
+            stroke: white;
+            stroke-width: root.width * 0.13;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            MoveTo { x: 0.23; y: 0.52; }
+            LineTo { x: 0.23 + 0.19 * root.one; y: 0.52 + 0.18 * root.one; }
+            LineTo { x: 0.42 * root.one + 0.23 * (1 - root.one) + 0.37 * root.two; y: 0.52 + 0.18 * root.one - 0.4 * root.two; }
+        }
+    }
+    cap := Glass { of: check; over: root.over; border-radius: root.border-radius; width: 100%; height: 100%; a: root.on ? 1 : 0; }
+}

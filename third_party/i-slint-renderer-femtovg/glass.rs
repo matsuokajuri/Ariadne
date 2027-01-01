@@ -31,24 +31,34 @@ pub struct Pane {
     pub opacity: f32,
     /// Left, top, right and bottom of what may be drawn on.
     pub clip: [f32; 4],
-    /// The target is a layer, which holds its rows from the bottom up. The numbers above count
-    /// from the top all the same.
-    pub upside_down: bool,
+    /// The target is a layer: something that fades as a whole, or has its corners cut off. What to
+    /// add to a place in it to come to where that shows in the window, right for the middle of the
+    /// pane. A layer holds its rows from the bottom up; the numbers above count from the top all
+    /// the same.
+    pub layer: Option<[f32; 2]>,
 }
 
 /// See [`set`].
 #[cfg(feature = "wgpu-30")]
 pub trait Glass {
-    /// Records how to draw `panes` onto `target`, which will hold everything that lies under
-    /// them. They don't overlap one another. All the commands of a frame are submitted together:
-    /// what is written to a buffer in one call must not be written over in the next.
+    /// Records how to draw `panes` onto `target`: the window, or a layer that will be laid onto it.
+    /// `window` will hold everything that lies under them but one another and what else is in the
+    /// layer: where they overlap, a later one lies on top. All the commands of a frame are submitted
+    /// together: what is written to a buffer in one call must not be written over in the next.
     fn draw(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        window: &wgpu::TextureView,
         target: &wgpu::TextureView,
         panes: &[Pane],
     ) -> Option<wgpu::CommandBuffer>;
+
+    /// Whether `pane` shows nothing for now. It is still handed to [`Self::draw`], but what lies
+    /// under it need not be there yet.
+    fn rests(&mut self, _pane: &Pane) -> bool {
+        false
+    }
 }
 
 #[cfg(feature = "wgpu-30")]
@@ -71,11 +81,17 @@ pub(crate) fn installed() -> bool {
 }
 
 #[cfg(feature = "wgpu-30")]
+pub(crate) fn rests(pane: &Pane) -> bool {
+    GLASS.with(|g| g.borrow_mut().as_mut().is_some_and(|g| g.rests(pane)))
+}
+
+#[cfg(feature = "wgpu-30")]
 pub(crate) fn draw(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
+    window: &wgpu::TextureView,
     target: &wgpu::TextureView,
     panes: &[Pane],
 ) -> Option<wgpu::CommandBuffer> {
-    GLASS.with(|g| g.borrow_mut().as_mut()?.draw(device, queue, target, panes))
+    GLASS.with(|g| g.borrow_mut().as_mut()?.draw(device, queue, window, target, panes))
 }
