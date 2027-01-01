@@ -1,0 +1,41 @@
+name: 问题反馈 · Problem report
+description: 打不开、显示不对、停止运行，或操作不正常 · Something does not open, looks wrong, stops working or behaves oddly
+body:
+  - type: markdown
+    attributes:
+      value: |
+        使用任何语言均可。**反馈内容公开可见，请勿上传含有个人信息的文件。**
+
+        Any language is fine. **Reports are public: please do not attach files that contain personal information.**
+  - type: input
+    id: version
+    attributes:
+      label: Ariadne 版本 · Ariadne version
+      description: 见“设置 → 关于” · See Settings → About
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: 系统 · System
+      placeholder: Windows 11 (26100)
+  - type: input
+    id: kind
+    attributes:
+      label: 文件格式 · File format
+      description: 与特定文件有关时填写扩展名 · The extension, if it is about a particular kind of file
+      placeholder: .pdf
+  - type: textarea
+    id: what
+    attributes:
+      label: 问题描述 · What happened
+      description: 做了什么，看到了什么，原本应该是什么样。可以拖入截图 · What you did, what you saw, and what you expected. Screenshots can be dropped here
+    validations:
+      required: true
+  - type: textarea
+    id: record
+    attributes:
+      label: 崩溃记录 · Crash record
+      description: 如果 Ariadne 停止了运行，请粘贴“设置 → 关于 → 崩溃记录”中最新一份的内容。其中不含文件名 · If Ariadne stopped, paste the newest file from Settings → About → Crash records. It does not contain file names
+      render: text

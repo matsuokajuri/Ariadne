@@ -1138,8 +1138,9 @@ impl Stage {
                 });
             }
             _ => {
-                // 几选一里滑动的那一块放大的是底下的字，看的是窗口。
-                let whole = self.held == self.frame && t.kind != Kind::Tabs;
+                // 设置窗口透出的是没压暗的页面；它里面的控件透出自己坐着的地方，不然在白卡片上像挖了个洞，
+                // 直接看到后面的图（原版的玻璃一律透页面，它的对话框里没有这样的卡片）。
+                let whole = self.held == self.frame && t.kind == Kind::Dialog;
                 let before = into.len();
                 let mut keep = None;
                 let cast: &[Fallen] = match t.kind {
