@@ -444,19 +444,15 @@ mod tests {
             };
             assert!(off(&on_window, &bare) > 5_000, "{sort:?}");
             let wrong = off(&in_layer, &on_window);
-            // 差得最多的几处：在哪，差多少
-            let mut worst: Vec<(u8, usize, usize)> = in_layer
-                .iter()
-                .zip(&on_window)
-                .enumerate()
-                .map(|(i, (a, b))| {
-                    let far = (0..3).map(|k| a[k].abs_diff(b[k])).max().unwrap_or(0);
-                    (far, i % SIZE.0 as usize, i / SIZE.0 as usize)
-                })
-                .collect();
-            worst.sort_unstable_by(|a, b| b.cmp(a));
-            worst.truncate(12);
-            assert!(wrong < 30, "{sort:?} {wrong} {worst:?}");
+            // 不一样的几处：在哪，底图、窗口、图层各是什么颜色
+            let mut said = String::new();
+            for (i, (a, b)) in in_layer.iter().zip(&on_window).enumerate() {
+                if (0..3).any(|k| a[k].abs_diff(b[k]) > 2) && said.len() < 4000 {
+                    let (x, y) = (i % SIZE.0 as usize, i / SIZE.0 as usize);
+                    said += &format!("{x},{y} {:?} {:?} {:?}\n", &bare[i][..3], &b[..3], &a[..3]);
+                }
+            }
+            assert!(wrong < 30, "{sort:?} {wrong}\n{said}");
         }
     }
 

@@ -1143,6 +1143,7 @@ impl Stage {
                 let cast: &[Fallen] = match t.kind {
                     Kind::Dialog => &STANDS,
                     Kind::Toast => &DRIFTS,
+                    Kind::Sheet => &LIES,
                     _ => &[],
                 };
                 if !cast.is_empty() {
@@ -1285,8 +1286,9 @@ type Fallen = [f64; 3];
 const SHADE: [Fallen; 2] = [[20.0, 48.0, 0.105], [3.0, 10.0, 0.045]];
 const SHADE_DARK: [Fallen; 1] = [[22.0, 55.0, 0.34]];
 /// 对话框：前一层是它自己的（glass-dialog.tsx），后两层是卡片的（glass-card.tsx 的 `SHADOW`）。
-/// 卡片自己用的是带边框的那种玻璃，影子画在玻璃里。
 const STANDS: [Fallen; 3] = [[28.0, 70.0, 0.16], [16.5, 36.0, 0.08], [26.4, 55.9, 0.08]];
+/// 菜单的下一层、右键菜单、页面边上的板子：都是一张卡片，用的就是卡片的 `SHADOW`。
+const LIES: [Fallen; 2] = [[16.5, 36.0, 0.08], [26.4, 55.9, 0.08]];
 /// 提示条（glass-toast.tsx）。
 const DRIFTS: [Fallen; 1] = [[10.0, 30.0, 0.1]];
 
