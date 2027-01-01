@@ -61,7 +61,8 @@ fn drawn(px: vec2<f32>) -> vec4<f32> {
     // The lens: this pixel from its centre, and how far outside its edge (negative inside)
     let local = (p - g.uCenter) / g.uStretch;
     let dist = box(corner(local));
-    let wide = fwidth(dist);
+    // （画布最边上的一列，旁边那个点不在画布里：有的软件显卡在那里给的是乱的，所以最多算 8 像素。）
+    let wide = min(fwidth(dist), 8.0 * g.uDevicePx);
 
     // Surface normal from the bevel height field (0 at the rim, 1 across the flat middle)
     let h = rise(dist);

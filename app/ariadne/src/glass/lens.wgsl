@@ -522,7 +522,8 @@ fn drawn(spot: vec2<f32>) -> vec4<f32> {
     let px = fc;
     let local = px / g.uUnit - g.uCenter;
     let dist = shape(local);
-    let wide_ = fwidth(dist);
+    // （画布最边上的一列，旁边那个点不在画布里：有的软件显卡在那里给的是乱的，所以最多算 8 像素。）
+    let wide_ = min(fwidth(dist), 8.0 * g.uDevicePx);
     let faced = FACE && g.uFaceBend.x > 0.0;
     // Laid over the lens's own glass: that one is drawn too, and has the frost's own pass to itself.
     let blends = faced && g.uFaceMore.x < 1.0;
