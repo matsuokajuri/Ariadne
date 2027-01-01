@@ -104,17 +104,61 @@ pub enum Act {
     Menu,
 }
 
+impl Act {
+    /// 按住不放时接着做：走动、翻页、缩放、快进这些。开关和打开别的东西的只认第一下，
+    /// 不然按久一点就来回切，或者开出一串窗口。
+    pub fn goes_on(self) -> bool {
+        matches!(
+            self,
+            Act::NextFile
+                | Act::PrevFile
+                | Act::FirstFile
+                | Act::LastFile
+                | Act::NextPage
+                | Act::PrevPage
+                | Act::NextTab
+                | Act::PrevTab
+                | Act::ScreenDown
+                | Act::ScreenUp
+                | Act::LineDown
+                | Act::LineUp
+                | Act::Start
+                | Act::End
+                | Act::SeekForward
+                | Act::SeekBack
+                | Act::Slower
+                | Act::Faster
+                | Act::Frame(_)
+                | Act::SubtitleLate(_)
+                | Act::VolumeUp
+                | Act::VolumeDown
+                | Act::Move(..)
+                | Act::RowEdge(..)
+                | Act::ZoomIn
+                | Act::ZoomOut
+                | Act::FindNext(_)
+                | Act::Walk(..)
+                | Act::WalkWord(_)
+                | Act::WalkEdge(..)
+                | Act::WalkEnd(..)
+        )
+    }
+}
+
 thread_local! {
     /// 刚按下的键，在美式键盘上是哪个字。
     static STRUCK: std::cell::Cell<Option<char>> = const { std::cell::Cell::new(None) };
     /// 刚按下或者松开的键在哪个位置。
     static AT: std::cell::Cell<Option<PhysicalKey>> = const { std::cell::Cell::new(None) };
+    /// 这一下是按住不放重复来的。
+    static AGAIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static HELD: std::cell::Cell<(bool, bool, bool)> = const { std::cell::Cell::new((false, false, false)) };
 }
 
-/// 按下或者松开了键盘上的一个键（在它变成字交过来以前）。
-pub fn struck(k: PhysicalKey, down: bool) {
+/// 按下或者松开了键盘上的一个键（在它变成字交过来以前）；`again` 是按住不放重复来的。
+pub fn struck(k: PhysicalKey, down: bool, again: bool) {
     AT.set(Some(k));
+    AGAIN.set(down && again);
     if down {
         STRUCK.set(match k {
             PhysicalKey::Code(c) => on_us_board(c),
@@ -126,6 +170,11 @@ pub fn struck(k: PhysicalKey, down: bool) {
 /// 正说着的这个键在键盘上的哪个位置；不是真从键盘上来的没有。
 pub fn at() -> Option<PhysicalKey> {
     AT.get()
+}
+
+/// 正说着的这一下是不是按住不放重复来的。
+pub fn again() -> bool {
+    AGAIN.get()
 }
 
 /// Ctrl、Alt、Shift 有变。
@@ -473,23 +522,45 @@ mod tests {
     }
 
     /// 和内容无关的键，在哪儿都是同一个动作。
+    /// 按住不放，开关和打开东西的只算一次。
+    #[test]
+    fn only_moving_goes_on_while_held() {
+        for a in [
+            Act::PlayPause,
+            Act::Fullscreen,
+            Act::Mute,
+            Act::Settings,
+            Act::OpenDialog,
+            Act::Edit,
+            Act::Reveal,
+            Act::Leave,
+        ] {
+            assert!(!a.goes_on(), "{a:?}");
+        }
+        assert!(Act::SeekForward.goes_on() && Act::NextFile.goes_on());
+        struck(PhysicalKey::Code(KeyCode::KeyM), true, true);
+        assert!(again());
+        struck(PhysicalKey::Code(KeyCode::KeyM), false, false);
+        assert!(!again());
+    }
+
     /// 俄文键盘上“ш”的位置就是 I；英文和方向键照旧。
     #[test]
     fn letters_of_other_boards_count_by_their_place() {
-        struck(PhysicalKey::Code(KeyCode::KeyI), true);
+        struck(PhysicalKey::Code(KeyCode::KeyI), true, false);
         assert_eq!(plain("ш"), "i");
         assert_eq!(plain("Ш"), "I");
         assert_eq!(plain("c"), "c");
         let left = slint::SharedString::from(K::LeftArrow);
         assert_eq!(plain(&left), left.as_str());
-        struck(PhysicalKey::Code(KeyCode::BracketLeft), true);
+        struck(PhysicalKey::Code(KeyCode::BracketLeft), true, false);
         assert_eq!(plain("х"), "[");
-        struck(PhysicalKey::Code(KeyCode::F5), true);
+        struck(PhysicalKey::Code(KeyCode::F5), true, false);
         // 松开别的键不影响。
-        struck(PhysicalKey::Code(KeyCode::KeyQ), false);
+        struck(PhysicalKey::Code(KeyCode::KeyQ), false, false);
         assert_eq!(plain("я"), "я");
         let shown = Desk::Picture;
-        struck(PhysicalKey::Code(KeyCode::KeyI), true);
+        struck(PhysicalKey::Code(KeyCode::KeyI), true, false);
         let act = key(shown, false, &plain("ι"), false, false, false);
         assert_eq!(act, Some(Act::Info));
     }

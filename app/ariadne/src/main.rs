@@ -210,6 +210,26 @@ fn use_fallbacks() {
     }
 }
 
+/// 拖着文件来了、走了、松手了。系统说这些的时候界面可能正忙着，等它空下来再动。
+#[cfg(windows)]
+fn drags(
+    ui: &slint::Weak<AppWindow>,
+    app: &std::rc::Weak<std::cell::RefCell<app::App>>,
+    what: frame::Drag,
+) {
+    let (ui, app) = (ui.clone(), app.clone());
+    let _ = slint::spawn_local(async move {
+        let (Some(ui), Some(app)) = (ui.upgrade(), app.upgrade()) else {
+            return;
+        };
+        ui.set_hovering(matches!(what, frame::Drag::Over));
+        if let frame::Drag::Dropped(files) = what {
+            let mut a = app.borrow_mut();
+            files.iter().for_each(|f| a.dropped(f));
+        }
+    });
+}
+
 /// 窗口四周的细线和圆角，跟着它是不是占满屏幕或者贴着边。
 fn outline(ui: &slint::Weak<AppWindow>) {
     if let Some(ui) = ui.upgrade() {
@@ -298,15 +318,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     // 设置里关掉云母，只是窗口不透；显卡还走同一条路，换成 Vulkan 就问不到显示器的 HDR 了。
     let own = glass && mica;
     let glass = own && set.mica;
-    let kept = memory::Memory::load(memory::Memory::place()).window();
-    let kept = kept.filter(|_| set.window == 0);
+    let kept = memory::Memory::load(memory::Memory::place());
+    let at = kept.spot().filter(|_| set.window == 0);
+    let kept = kept.window().filter(|_| set.window == 0);
     let big = kept.is_some_and(|k| k.2);
     // Slint 把设备存在线程局部变量里，退出时才释放，而 wgpu 那时已不能工作，会崩溃。
     // 多留一份引用，设备就不会在那时释放，随进程一起由系统回收。
     std::mem::forget(config.clone());
     slint::BackendSelector::new()
         .require_wgpu_30(config)
-        .with_winit_window_attributes_hook(move |a| frame::attributes(a, own, glass, big))
+        .with_winit_window_attributes_hook(move |a| frame::attributes(a, own, glass, big, at))
         .select()
         .map_err(crash::no_screen)?;
     shine::install();
@@ -386,6 +407,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             frame::hide_pointer(ui.window(), away);
         }
     });
+    let weak = ui.as_weak();
+    ui.on_window_menu(move |x, y| frame::ask_menu(&weak, x, y));
     on!(on_wheel, |a, dx, dy, x, y, ctrl| a.wheel(
         dx,
         dy,
@@ -558,9 +581,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     frame::outfit(w, glass);
                 }
                 frame::snap_layouts(w);
+                #[cfg(windows)]
+                frame::watch_drags(w, {
+                    let (weak, app) = (weak.clone(), Rc::downgrade(&hook));
+                    move |d| drags(&weak, &app, d)
+                });
                 frame::fit_screen(w);
             });
             outline(&weak);
+        }
+        if matches!(e, WindowEvent::Moved(_))
+            && let Ok(mut a) = hook.try_borrow_mut()
+        {
+            a.window_moved(frame::spot(w));
         }
         if matches!(e, WindowEvent::Resized(_) | WindowEvent::Moved(_)) {
             outline(&weak);
@@ -569,6 +602,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             let _ = slint::invoke_from_event_loop(move || outline(&weak));
         }
         match e {
+            // Windows 上由 `frame/drag.rs` 接。
             WindowEvent::DroppedFile(p) => {
                 if let Some(ui) = weak.upgrade() {
                     ui.set_hovering(false);
@@ -598,6 +632,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     let unit = w.scale_factor().max(0.1);
                     let size = (s.width as f32 / unit, s.height as f32 / unit);
                     a.window_sized(size.0, size.1, big, away || s.width == 0);
+                    a.window_moved(frame::spot(w));
                 }
             }
             // 系统换了深浅，界面说了跟着它才跟着。
@@ -625,6 +660,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             WindowEvent::Focused(false) => {
                 if let Some(ui) = weak.upgrade() {
                     ui.set_active(false);
+                    // 切到别的窗口去了，弹出的菜单不留着。
+                    ui.set_menu(0);
                 }
                 if let Ok(mut a) = hook.try_borrow_mut() {
                     a.let_flash_go();
@@ -676,7 +713,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 let down = event.state.is_pressed();
-                input::struck(event.physical_key, down);
+                input::struck(event.physical_key, down, event.repeat);
                 if down {
                     glass::stage::struck();
                 }

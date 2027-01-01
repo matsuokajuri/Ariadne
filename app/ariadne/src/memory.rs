@@ -82,6 +82,9 @@ struct Saved {
     /// 窗口关掉时多大（逻辑像素），是不是铺满了屏幕。
     #[serde(skip_serializing_if = "Option::is_none")]
     window: Option<(f32, f32, bool)>,
+    /// 平时在屏幕上的哪里：左、上、宽、高，屏幕的像素。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    spot: Option<[i32; 4]>,
     /// 在哪块显卡上，用得起哪种玻璃，见 `glass.rs`。
     #[serde(skip_serializing_if = "Option::is_none")]
     glass: Option<(String, u8)>,
@@ -98,6 +101,7 @@ impl Default for Saved {
             rails: HashMap::new(),
             styles: HashMap::new(),
             window: None,
+            spot: None,
             glass: None,
             files: HashMap::new(),
         }
@@ -112,6 +116,7 @@ struct Fresh {
     subtitle_size: Option<f32>,
     order: Option<u8>,
     window: Option<(f32, f32, bool)>,
+    spot: Option<[i32; 4]>,
     glass: Option<(String, u8)>,
     rails: HashMap<String, bool>,
     /// `None` 是回到没改过的样子。
@@ -140,6 +145,7 @@ impl Fresh {
         put(&mut all.subtitle_size, self.subtitle_size);
         put(&mut all.order, self.order);
         all.window = self.window.or(all.window);
+        all.spot = self.spot.or(all.spot);
         if self.glass.is_some() {
             all.glass.clone_from(&self.glass);
         }
@@ -160,6 +166,7 @@ impl Fresh {
         self.subtitle_size = self.subtitle_size.or(old.subtitle_size);
         self.order = self.order.or(old.order);
         self.window = self.window.or(old.window);
+        self.spot = self.spot.or(old.spot);
         self.glass = self.glass.take().or(old.glass);
         under(&mut self.rails, old.rails);
         under(&mut self.styles, old.styles);
@@ -298,6 +305,18 @@ impl Memory {
     pub fn set_window(&mut self, w: (f32, f32, bool)) {
         self.saved.window = Some(w);
         self.fresh().window = Some(w);
+    }
+
+    pub fn spot(&self) -> Option<[i32; 4]> {
+        // 坐标大得离谱的是坏数据，加减会溢出。
+        self.saved
+            .spot
+            .filter(|s| s.iter().all(|v| v.abs() < 1 << 20) && s[2] > 0 && s[3] > 0)
+    }
+
+    pub fn set_spot(&mut self, s: [i32; 4]) {
+        self.saved.spot = Some(s);
+        self.fresh().spot = Some(s);
     }
 
     pub fn glass(&self) -> Option<(&str, u8)> {

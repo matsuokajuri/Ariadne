@@ -110,6 +110,9 @@ fn why(e: &Error) -> String {
         Error::Io(e) if e.kind() == ErrorKind::StorageFull => {
             t!("磁盘空间不足，无法写入临时文件").to_owned()
         }
+        Error::Io(e) if ariadne_read::in_use(e) => {
+            t!("无法读取文件：没有访问权限，或文件正被其他程序占用").to_owned()
+        }
         Error::Io(_) => t!("无法读取文件：磁盘或网络错误").to_owned(),
     }
 }

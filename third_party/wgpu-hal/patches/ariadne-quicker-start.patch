@@ -1,5 +1,4 @@
 diff --git a/src/auxil/dxgi/factory.rs b/src/auxil/dxgi/factory.rs
-index ac050bc..af1f440 100644
 --- a/src/auxil/dxgi/factory.rs
 +++ b/src/auxil/dxgi/factory.rs
 @@ -80,6 +80,20 @@ impl Deref for DxgiAdapter {
@@ -24,7 +23,6 @@ index ac050bc..af1f440 100644
      let mut adapters = Vec::with_capacity(8);
  
 diff --git a/src/dx12/instance.rs b/src/dx12/instance.rs
-index fdb63bc..aad9adc 100644
 --- a/src/dx12/instance.rs
 +++ b/src/dx12/instance.rs
 @@ -167,23 +167,28 @@ impl crate::Instance for super::Instance {
@@ -73,7 +71,6 @@ index fdb63bc..aad9adc 100644
      }
  }
 diff --git a/src/dx12/mod.rs b/src/dx12/mod.rs
-index 285d635..ecf8313 100644
 --- a/src/dx12/mod.rs
 +++ b/src/dx12/mod.rs
 @@ -89,9 +89,12 @@ mod pipeline_desc;
@@ -90,7 +87,6 @@ index 285d635..ecf8313 100644
  use core::{ffi, fmt, mem, ops::Deref, sync::atomic::AtomicU64};
  
 diff --git a/src/dx12/shader_compilation.rs b/src/dx12/shader_compilation.rs
-index ff41e50..2c10992 100644
 --- a/src/dx12/shader_compilation.rs
 +++ b/src/dx12/shader_compilation.rs
 @@ -239,6 +239,12 @@ fn compile_fxc(
@@ -121,16 +117,16 @@ index ff41e50..2c10992 100644
          Err(e) => {
 diff --git a/src/dx12/tuning.rs b/src/dx12/tuning.rs
 new file mode 100644
-index 0000000..2c7c071
 --- /dev/null
 +++ b/src/dx12/tuning.rs
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,154 @@
 +//! Ariadne's additions, for a window that comes up sooner: see [`Tuning`].
 +
 +use std::{
 +    fs,
 +    path::{Path, PathBuf},
-+    sync::OnceLock,
++    sync::{mpsc, OnceLock},
++    time::Duration,
 +    vec::Vec,
 +};
 +
@@ -147,6 +143,10 @@ index 0000000..2c7c071
 +    /// A directory of the application's own, where the output of FXC is kept between runs:
 +    /// compiling takes most of the time to the first frame.
 +    pub shader_cache: Option<PathBuf>,
++    /// With `Dx12SwapchainKind::DxgiFromVisual`, show the content in the topmost of the two
++    /// composition targets a window can have: the application keeps the other, for a background
++    /// of its own.
++    pub above: bool,
 +}
 +
 +const MAGIC: &[u8; 8] = b"ARSHADR1";
@@ -159,10 +159,43 @@ index 0000000..2c7c071
 +}
 +
 +/// Keeps a compiled shader. Failing is fine: it will be compiled again.
++///
++/// The files are written on a thread of their own. Shaders are compiled on the thread that draws
++/// the window, and a new file can take long: a virus scanner looks at it first, and on a busy disk
++/// the window would stand still for seconds.
 +pub(super) fn keep(key: &[u8], code: &[u8]) {
-+    if let Some(dir) = TUNING.get().and_then(|t| t.shader_cache.as_deref()) {
-+        let _ = store(dir, key, code);
++    static WRITER: OnceLock<Option<mpsc::Sender<(Vec<u8>, Vec<u8>)>>> = OnceLock::new();
++    let Some(dir) = TUNING.get().and_then(|t| t.shader_cache.as_deref()) else {
++        return;
++    };
++    let writer = WRITER.get_or_init(|| {
++        let (sender, shaders) = mpsc::channel::<(Vec<u8>, Vec<u8>)>();
++        let write = move || {
++            let _ = sweep(dir);
++            for (key, code) in shaders {
++                let _ = store(dir, &key, &code);
++            }
++        };
++        let name = "shader cache".into();
++        let thread = std::thread::Builder::new().name(name).spawn(write);
++        thread.ok().map(|_| sender)
++    });
++    if let Some(writer) = writer {
++        let _ = writer.send((key.to_vec(), code.to_vec()));
 +    }
++}
++
++/// Removes what processes that ended while writing left behind.
++fn sweep(dir: &Path) -> std::io::Result<()> {
++    for e in fs::read_dir(dir)?.flatten() {
++        let old = || e.metadata().ok()?.modified().ok()?.elapsed().ok();
++        if e.path().extension().is_some_and(|x| x == "part")
++            && old().is_some_and(|age| age > Duration::from_secs(60 * 60))
++        {
++            let _ = fs::remove_file(e.path());
++        }
++    }
++    Ok(())
 +}
 +
 +/// FNV-1a.

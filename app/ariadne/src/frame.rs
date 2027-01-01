@@ -2,6 +2,10 @@
 
 #[cfg(windows)]
 mod corner;
+#[cfg(windows)]
+mod drag;
+#[cfg(windows)]
+mod place;
 
 use slint::winit_030::WinitWindowAccessor;
 use slint::winit_030::winit::window::{Theme, Window, WindowAttributes};
@@ -15,12 +19,41 @@ pub fn mica() -> bool {
             .is_some_and(|build| build >= 22_621)
 }
 
-/// 标题栏自己画，但阴影仍由系统给。`own` 是圆角和背景自己来，`mica` 是背景用云母。
+/// 拖着文件到了窗口上、离开、松手，都告诉界面。
+#[cfg(windows)]
+pub fn watch_drags(w: &Window, tell: impl Fn(Drag) + 'static) {
+    if let Some(h) = snap::handle(w) {
+        drag::listen(h, tell);
+    }
+}
+
+#[cfg(windows)]
+pub use drag::Drag;
+
+/// 窗口平时在屏幕上的哪里：左、上、宽、高，像素。
+pub fn spot(w: &slint::Window) -> Option<[i32; 4]> {
+    #[cfg(windows)]
+    return place::usual(handle(w)?);
+    #[cfg(not(windows))]
+    {
+        let _ = w;
+        None
+    }
+}
+
+/// 标题栏自己画，但阴影仍由系统给。`own` 是圆角和背景自己来，`mica` 是背景用云母，`at` 是上次的位置。
 ///
 /// 不要用 winit 的 `with_undecorated_shadow`：它把内容往下挪 1 像素，系统就以为有一条 1 像素高的
 /// 标题栏，外壳发现鼠标不在那条线上的“最大化按钮”里，便不弹分屏布局。
 #[cfg(windows)]
-pub fn attributes(a: WindowAttributes, own: bool, mica: bool, big: bool) -> WindowAttributes {
+pub fn attributes(
+    a: WindowAttributes,
+    own: bool,
+    mica: bool,
+    big: bool,
+    at: Option<[i32; 4]>,
+) -> WindowAttributes {
+    use slint::winit_030::winit::dpi::PhysicalPosition;
     use slint::winit_030::winit::platform::windows::{
         CornerPreference, WindowAttributesExtWindows,
     };
@@ -31,12 +64,15 @@ pub fn attributes(a: WindowAttributes, own: bool, mica: bool, big: bool) -> Wind
         .with_corner_preference(CornerPreference::Round)
         .with_window_icon(icon(SM_CXSMICON))
         .with_taskbar_icon(icon(SM_CXICON));
+    let a = match at.and_then(place::back) {
+        Some((x, y)) => a.with_position(PhysicalPosition::new(x, y)),
+        None => a,
+    };
     // 自动检查不打扰正在用电脑的人：不抢焦点，不进任务栏，放在屏幕外面（或者指定的地方）。
     #[cfg(feature = "script")]
     let a = match (quiet(), shown_at()) {
         (false, None) => a.with_maximized(big),
         (_, at) => {
-            use slint::winit_030::winit::dpi::PhysicalPosition;
             let (x, y) = at.unwrap_or((-20_000, -20_000));
             a.with_active(false)
                 .with_skip_taskbar(true)
@@ -94,6 +130,14 @@ fn icon(
     slint::winit_030::winit::window::Icon::from_resource(1, Some((side, side).into())).ok()
 }
 
+/// 自动检查时只说会打开什么，不真的去启动别的程序、打开资源管理器。
+pub fn rehearsed(what: &str, to: &std::path::Path) -> bool {
+    if cfg!(feature = "script") {
+        println!("{what} {}", to.display());
+    }
+    cfg!(feature = "script")
+}
+
 /// 交给系统默认的浏览器或邮件程序。`url` 要先经过 [`ariadne_read::words::safe`]：
 /// 系统见了别的东西（程序、脚本）也会照样打开。
 #[cfg(windows)]
@@ -102,6 +146,9 @@ pub fn browse(url: &str) -> bool {
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     use windows::core::{HSTRING, PCWSTR, w};
+    if rehearsed("打开网址", url.as_ref()) {
+        return true;
+    }
     let url = HSTRING::from(url);
     // SAFETY: 两个字符串都以零结尾，在调用期间一直活着；别的参数可以为空。
     let r = unsafe {
@@ -125,6 +172,9 @@ pub fn reveal(file: &std::path::Path) -> bool {
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
     use windows::Win32::UI::Shell::{ILCreateFromPathW, ILFree, SHOpenFolderAndSelectItems};
     use windows::core::HSTRING;
+    if rehearsed("在资源管理器里选中", file) {
+        return true;
+    }
     // SAFETY: 没有别的前提；成功了，下面关一次。
     let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
     // SAFETY: 路径以零结尾，在调用期间一直活着；得到的只在下面还一次。
@@ -161,7 +211,13 @@ pub fn browse(url: &str) -> bool {
 }
 
 #[cfg(not(windows))]
-pub fn attributes(a: WindowAttributes, _own: bool, _mica: bool, big: bool) -> WindowAttributes {
+pub fn attributes(
+    a: WindowAttributes,
+    _own: bool,
+    _mica: bool,
+    big: bool,
+    _at: Option<[i32; 4]>,
+) -> WindowAttributes {
     a.with_maximized(big)
         .with_theme(theme(crate::settings::now().light()))
 }
@@ -268,8 +324,14 @@ pub fn handle(_w: &slint::Window) -> Option<isize> {
     None
 }
 
+#[cfg(all(windows, feature = "script"))]
+pub use snap::rescaled;
 #[cfg(windows)]
-pub use snap::install as snap_layouts;
+pub use snap::{ask_menu, install as snap_layouts};
+
+/// 单击右键在标题栏上弹出的系统菜单：还原、移动、大小、关闭。
+#[cfg(not(windows))]
+pub fn ask_menu(_ui: &slint::Weak<crate::AppWindow>, _x: f32, _y: f32) {}
 
 /// 鼠标停在最大化按钮上时，Windows 11 弹出分屏布局。
 ///
@@ -279,6 +341,7 @@ pub use snap::install as snap_layouts;
 #[cfg(windows)]
 mod snap {
     use super::Window;
+    use slint::winit_030::WinitWindowAccessor;
     use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use std::cell::Cell;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -291,10 +354,11 @@ mod snap {
     use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
         GWL_STYLE, GetClientRect, GetCursorPos, GetWindowLongW, HTBOTTOMRIGHT, HTCAPTION, HTLEFT,
-        HTMAXBUTTON, IsZoomed, WM_EXITSIZEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
-        WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK,
-        WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_POWERBROADCAST,
-        WM_SETTINGCHANGE, WM_WINDOWPOSCHANGED, WS_MAXIMIZEBOX, WindowFromPoint,
+        HTMAXBUTTON, IsZoomed, PostMessageW, WM_APP, WM_DISPLAYCHANGE, WM_EXITSIZEMOVE,
+        WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEMOVE, WM_NCACTIVATE,
+        WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN,
+        WM_NCLBUTTONUP, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_POWERBROADCAST, WM_RBUTTONDOWN,
+        WM_RBUTTONUP, WM_SETTINGCHANGE, WM_WINDOWPOSCHANGED, WS_MAXIMIZEBOX, WindowFromPoint,
     };
 
     /// 界面里按钮的位置（见 `parts.slint` 的 `CaptionButton` 和 `app.slint` 的标题栏）：
@@ -372,9 +436,92 @@ mod snap {
             .then_some(p)
     }
 
+    /// 鼠标键盘的消息是检查的程序发来的。
+    #[cfg(feature = "script")]
+    fn by_hand() -> bool {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| std::env::var_os("ARIADNE_HAND").is_some())
+    }
+
+    /// 当作窗口到了另一种缩放的屏幕上。系统不让别的程序发这条消息，检查时只好自己发给自己。
+    #[cfg(feature = "script")]
+    #[allow(unsafe_code)]
+    pub fn rescaled(window: &slint::Window, dpi: u32) {
+        use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_DPICHANGED};
+        let Some(h) = super::handle(window) else {
+            return;
+        };
+        let (at, size) = (window.position(), window.size());
+        let new = |v: u32| (v as f32 * dpi as f32 / 96.0 / window.scale_factor()).round() as i32;
+        let r = RECT {
+            left: at.x,
+            top: at.y,
+            right: at.x + new(size.width),
+            bottom: at.y + new(size.height),
+        };
+        let both = WPARAM((dpi << 16 | dpi) as usize);
+        let place = LPARAM(&raw const r as isize);
+        // SAFETY: 发给自己线程上的窗口，处理完才返回，`r` 一直在。
+        unsafe { SendMessageW(HWND(h as *mut _), WM_DPICHANGED, Some(both), Some(place)) };
+    }
+
     thread_local! {
         /// 请系统移动窗口或调整大小了，还没有听到结束。
         static MOVING: Cell<bool> = const { Cell::new(false) };
+        /// 按着哪些键，和鼠标最后在哪里。
+        static HELD: Cell<(Keys, isize)> = const { Cell::new((0, 0)) };
+        /// 要在哪里弹出系统菜单。
+        static MENU: Cell<Option<Box<dyn FnOnce()>>> = const { Cell::new(None) };
+    }
+
+    /// 左键、右键、中键，数值和消息里的 `MK_LBUTTON` 这几个一样。
+    type Keys = usize;
+    const LEFT: Keys = 1;
+    const RIGHT: Keys = 2;
+    const MIDDLE: Keys = 16;
+
+    /// 记着按下、松开和移动。返回按着的键里，哪些其实已经松开了。
+    ///
+    /// 按着的时候锁了屏、弹出了权限提示，松开的那一下就到不了这里：界面以为还按着，
+    /// 进度条、音量、图片从此跟着鼠标走。下一条移动消息里写着没有键按着，才知道。
+    fn held(msg: u32, w: WPARAM, l: LPARAM) -> (Keys, isize) {
+        let (keys, last) = HELD.get();
+        let (now, lost) = match msg {
+            WM_LBUTTONDOWN => (keys | LEFT, 0),
+            WM_RBUTTONDOWN => (keys | RIGHT, 0),
+            WM_MBUTTONDOWN => (keys | MIDDLE, 0),
+            WM_LBUTTONUP => (keys & !LEFT, 0),
+            WM_RBUTTONUP => (keys & !RIGHT, 0),
+            WM_MBUTTONUP => (keys & !MIDDLE, 0),
+            WM_MOUSEMOVE => (keys & w.0, keys & !w.0),
+            _ => return (0, 0),
+        };
+        HELD.set((now, l.0));
+        (lost, last)
+    }
+
+    /// 自己发给自己的：该弹出系统菜单了。
+    const ASKED: u32 = WM_APP + 0x1d;
+
+    /// 在窗口的这一点弹出系统菜单，和别的程序单击右键在标题栏上的一样。
+    ///
+    /// 菜单开着时系统一直不返回。从界面的处理里直接叫的话，界面要等它关上才动，正放着的视频会停住；
+    /// 绕一圈由窗口消息来叫，就不耽误。
+    #[allow(unsafe_code)]
+    pub fn ask_menu(ui: &slint::Weak<crate::AppWindow>, x: f32, y: f32) {
+        use slint::ComponentHandle;
+        let Some(h) = ui.upgrade().and_then(|ui| super::handle(ui.window())) else {
+            return;
+        };
+        let ui = ui.clone();
+        MENU.set(Some(Box::new(move || {
+            if let Some(ui) = ui.upgrade() {
+                let at = slint::winit_030::winit::dpi::LogicalPosition::new(x, y);
+                ui.window().with_winit_window(|w| w.show_window_menu(at));
+            }
+        })));
+        // SAFETY: 发给自己的窗口，只带数字；窗口没了就发不出去。
+        let _ = unsafe { PostMessageW(Some(HWND(h as *mut _)), ASKED, WPARAM(0), LPARAM(0)) };
     }
 
     #[allow(unsafe_code)]
@@ -391,9 +538,22 @@ mod snap {
         let button = |msg: u32, keys: usize| {
             on_button(hwnd, point(l)).map(|p| {
                 let at = (p.y as u16 as usize) << 16 | p.x as u16 as usize;
-                pass(msg, WPARAM(keys), LPARAM(at as isize))
+                let (w, l) = (WPARAM(keys), LPARAM(at as isize));
+                held(msg, w, l);
+                pass(msg, w, l)
             })
         };
+        // 在最后待过的地方替它松开，再说鼠标去了哪里。
+        let (lost, last) = held(msg, w, l);
+        for (key, up) in [
+            (LEFT, WM_LBUTTONUP),
+            (RIGHT, WM_RBUTTONUP),
+            (MIDDLE, WM_MBUTTONUP),
+        ] {
+            if lost & key != 0 {
+                pass(up, w, LPARAM(last));
+            }
+        }
         let maximize = w.0 as u32 == HTMAXBUTTON;
         let done = match msg {
             // 最大化的窗口全屏时，winit 仍按不盖住任务栏来算内容的大小，会空出一条。
@@ -425,10 +585,19 @@ mod snap {
                 }
                 Some(r)
             }
+            ASKED => {
+                if let Some(menu) = MENU.take() {
+                    menu();
+                }
+                Some(LRESULT(0))
+            }
             WM_EXITSIZEMOVE => {
                 MOVING.set(false);
                 None
             }
+            // 检查时消息是从外面发来的，真鼠标不在这里，系统总说它离开了；真要离开的那次另带一个数。
+            #[cfg(feature = "script")]
+            WM_MOUSELEAVE | WM_NCMOUSELEAVE if by_hand() && w.0 == 0 => Some(LRESULT(0)),
             // 对系统来说鼠标离开了内容，其实只是到了按钮上。
             WM_MOUSELEAVE => on_button(hwnd, cursor()).map(|_| LRESULT(0)),
             // 从按钮直接离开了窗口（回到窗口里的话，普通的移动消息会说）。
@@ -447,6 +616,11 @@ mod snap {
                 super::corner::live(w.0 != 0);
                 None
             }
+            // 全屏的时候换了分辨率：系统不管，窗口还是原来那么大。
+            WM_DISPLAYCHANGE if super::is_full() => {
+                super::place::cover(hwnd);
+                None
+            }
             WM_SETTINGCHANGE | WM_POWERBROADCAST => {
                 super::corner::again();
                 None
@@ -463,6 +637,23 @@ mod snap {
 
     #[cfg(test)]
     mod tests {
+        #[test]
+        fn a_release_nobody_saw_is_found_at_the_next_move() {
+            use super::*;
+            let send = |msg, w, l| held(msg, WPARAM(w), LPARAM(l));
+            assert_eq!(send(WM_LBUTTONDOWN, LEFT, 10), (0, 0));
+            assert_eq!(send(WM_MOUSEMOVE, LEFT, 11).0, 0);
+            assert_eq!(send(WM_RBUTTONDOWN, LEFT | RIGHT, 12).0, 0);
+            // 左键还按着，右键没了；在 12 那里松开的。
+            assert_eq!(send(WM_MOUSEMOVE, LEFT, 13), (RIGHT, 12));
+            assert_eq!(send(WM_MOUSEMOVE, 0, 14), (LEFT, 13));
+            assert_eq!(send(WM_MOUSEMOVE, 0, 15).0, 0);
+            // 好好松开的，不用补。
+            send(WM_LBUTTONDOWN, LEFT, 16);
+            send(WM_LBUTTONUP, 0, 16);
+            assert_eq!(send(WM_MOUSEMOVE, 0, 17).0, 0);
+        }
+
         use super::*;
 
         #[test]
@@ -588,6 +779,10 @@ pub fn fullscreen(w: &slint::Window, on: bool) {
     #[cfg(windows)]
     w.with_winit_window(|w| edges(w, !on));
     w.set_fullscreen(on);
+    #[cfg(windows)]
+    if !on && let Some(h) = handle(w) {
+        place::refit(h);
+    }
 }
 
 /// 窗口四周的圆角和细边框要不要。全屏时留着的话，屏幕四边会露出一圈缝。

@@ -61,6 +61,8 @@ export global Options {
     in property <int> part;
     // 加一，就把停着的那一项的单子拉开
     in-out property <int> pull;
+    // 键盘停着的这一项本来几个并排，这里放不下，换成了拉开的单子
+    in-out property <string> folded;
     // 一片格式一行排几个
     in-out property <int> across: 1;
     callback pick-tab(int);
@@ -338,8 +340,24 @@ component OptRow inherits VerticalLayout {
             root.aimed-at(self.absolute-position.y, root.item.kind == OptKind.chips ? 44px : self.height);
         }
     }
+    // 这一行有多宽，由外面说
+    in property <length> room;
+    // 几个并排着放不下：左边的名字至少留 120，两边和中间一共空 56
+    property <bool> folds: root.item.kind == OptKind.pick && gauge.preferred-width + root.item.names.length * 28px + 2px > root.room - 176px;
+    property <bool> folded: root.folds && root.here;
+    changed folded => {
+        if (root.folded) { Options.folded = root.item.id; }
+        else if (Options.folded == root.item.id) { Options.folded = ""; }
+    }
     property <bool> wide: root.item.kind == OptKind.bands || root.item.kind == OptKind.sample || root.item.kind == OptKind.chips;
     opacity: root.item.can ? 1 : 0.45;
+    Rectangle {
+        height: 0px;
+        visible: false;
+        gauge := HorizontalLayout {
+            for n in root.item.kind == OptKind.pick ? root.item.names : []: Label { accessible-role: none; text: n; font-size: 13px; font-weight: P.liquid ? 600 : 400; }
+        }
+    }
     if !root.wide: Rectangle {
         if root.item.kind == OptKind.enter: Rectangle {
             x: 4px;
@@ -377,8 +395,8 @@ component OptRow inherits VerticalLayout {
                 alignment: center;
                 horizontal-stretch: 0;
                 if root.item.kind == OptKind.toggle: Switch { on: root.item.on; can: root.item.can; label: root.item.name; note: root.item.note; here: root.here; landed => { Options.land(root.item.id, 0); } flip => { Options.set(root.item.id, root.item.on ? 0 : 1); } }
-                if root.item.kind == OptKind.pick: Picks { names: root.item.names; at: root.item.at; label: root.item.name; note: root.item.note; here: root.here; landed => { Options.land(root.item.id, 0); } picked(i) => { Options.set(root.item.id, i); } }
-                if root.item.kind == OptKind.list: open := Push {
+                if root.item.kind == OptKind.pick && !root.folds: Picks { names: root.item.names; at: root.item.at; label: root.item.name; note: root.item.note; here: root.here; landed => { Options.land(root.item.id, 0); } picked(i) => { Options.set(root.item.id, i); } }
+                if root.item.kind == OptKind.list || root.folds: open := Push {
                     text: root.item.text;
                     arrow: true;
                     names: root.item.names;
@@ -866,6 +884,7 @@ export component SettingsPage inherits Rectangle {
                             if i > 0 && r.kind != OptKind.bands: Rectangle { height: 1px; Rectangle { x: 16px; width: parent.width - 32px; background: P.line; } }
                             OptRow {
                                 item: r;
+                                room: page.width - all.padding-left - all.padding-right;
                                 picture: root.picture;
                                 has-picture: root.has-picture;
                                 dropped: root.dropped;

@@ -250,9 +250,11 @@ impl App {
     fn aim_do(&mut self, o: &Opt, part: usize) {
         match o.kind {
             OptKind::Toggle => self.set_option(&o.id, i32::from(!o.on)),
-            OptKind::Pick => self.set_option(&o.id, (o.at + 1) % o.names.row_count().max(1) as i32),
+            OptKind::Pick if self.ui().global::<Page>().get_folded() != o.id => {
+                self.set_option(&o.id, (o.at + 1) % o.names.row_count().max(1) as i32)
+            }
             OptKind::Ink => self.set_option(&o.id, (o.at + 1) % o.inks.row_count().max(1) as i32),
-            OptKind::List => {
+            OptKind::List | OptKind::Pick => {
                 let ui = self.ui();
                 let page = ui.global::<Page>();
                 page.set_pull(page.get_pull() + 1);

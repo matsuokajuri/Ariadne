@@ -572,6 +572,9 @@ impl App {
         if let Some(w) = self.sized {
             self.memory.set_window(w);
         }
+        if let Some(s) = self.spot {
+            self.memory.set_spot(s);
+        }
         self.memory.save();
         self.settle_options();
         self.hush_controls();

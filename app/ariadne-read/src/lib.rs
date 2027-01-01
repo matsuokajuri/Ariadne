@@ -1163,13 +1163,20 @@ fn why(e: &DecodeError) -> Why {
         DecodeError::Cancelled => Whole(t!("已取消").into()),
         DecodeError::Io(e) => Whole(match e.kind() {
             std::io::ErrorKind::NotFound => t!("找不到此文件").into(),
-            std::io::ErrorKind::PermissionDenied => {
+            _ if e.kind() == std::io::ErrorKind::PermissionDenied || in_use(e) => {
                 t!("无法读取文件：没有访问权限，或文件正被其他程序占用").into()
             }
             _ => t!("无法读取文件：磁盘或网络错误").into(),
         }),
         DecodeError::Internal(_) => Open(t!("Ariadne 内部错误").into()),
     }
+}
+
+/// 别的程序占着文件不让读。标准库没有把 Windows 的这两个错误单独归类。
+pub fn in_use(e: &std::io::Error) -> bool {
+    const SHARING_VIOLATION: i32 = 32;
+    const LOCK_VIOLATION: i32 = 33;
+    cfg!(windows) && matches!(e.raw_os_error(), Some(SHARING_VIOLATION | LOCK_VIOLATION))
 }
 
 fn unsupported(what: &str) -> Why {

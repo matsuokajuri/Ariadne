@@ -390,6 +390,23 @@ impl App {
     ) -> bool {
         let ui = self.ui();
         let is = |k: K| text == char::from(k).to_string();
+        // 按住不放，只有走动的键接着算。等着按新的快捷键时一下也不算，不然点出它的回车还没松开，
+        // 就被当成了新的键。
+        let walks = [
+            K::UpArrow,
+            K::DownArrow,
+            K::LeftArrow,
+            K::RightArrow,
+            K::PageUp,
+            K::PageDown,
+            K::Home,
+            K::End,
+            K::Tab,
+            K::Backtab,
+        ];
+        if input::again() && (self.options.waiting.is_some() || !walks.into_iter().any(is)) {
+            return true;
+        }
         if let Some(id) = self.options.waiting.clone() {
             if is(K::Escape) {
                 self.options.waiting = None;
@@ -1559,6 +1576,13 @@ impl App {
             (w, h)
         };
         self.sized = Some((w, h, maximized));
+    }
+
+    /// 窗口挪了地方。全屏、放映时占着整块屏幕，不算。
+    pub fn window_moved(&mut self, at: Option<[i32; 4]>) {
+        if !self.minimized && !self.full && self.show.is_none() {
+            self.spot = at.or(self.spot);
+        }
     }
 
     /// 最小化时停住视频，回来接着放。

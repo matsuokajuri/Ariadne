@@ -99,6 +99,10 @@ windows = { version = "0.62", features = [
     "Win32_System_Com",
     # 一起打开的文件交给最先启动的那个（src/gate.rs）。
     "Win32_System_DataExchange",
+    # 接住拖进来的文件（src/frame/drag.rs）。
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Ole",
+    "Win32_System_SystemServices",
     # 出错时留个记录（src/crash.rs）。
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Kernel",

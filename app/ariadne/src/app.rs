@@ -369,6 +369,8 @@ pub struct App {
     full: bool,
     /// 窗口没铺满时多大（逻辑像素），和现在铺满没有；下次打开还这么大。
     sized: Option<(f32, f32, bool)>,
+    /// 窗口平时在屏幕上的哪里。
+    spot: Option<[i32; 4]>,
     minimized: bool,
     /// 因为最小化才停住的，回来接着放。
     paused_away: bool,
@@ -542,6 +544,7 @@ impl App {
                 controls: controls::Controls::default(),
                 full: false,
                 sized: None,
+                spot: None,
                 minimized: false,
                 paused_away: false,
                 options: options::Options::default(),
@@ -1545,6 +1548,9 @@ impl App {
             }
             a => a,
         };
+        if input::again() && act.is_some_and(|a| !a.goes_on()) {
+            return true;
+        }
         if let Some(a) = act {
             self.act(a);
             // 用键盘打开的设置，就接着用键盘走。

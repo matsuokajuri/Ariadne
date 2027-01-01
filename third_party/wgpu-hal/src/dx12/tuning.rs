@@ -3,7 +3,8 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::OnceLock,
+    sync::{mpsc, OnceLock},
+    time::Duration,
     vec::Vec,
 };
 
@@ -36,10 +37,43 @@ pub(super) fn cached(key: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// Keeps a compiled shader. Failing is fine: it will be compiled again.
+///
+/// The files are written on a thread of their own. Shaders are compiled on the thread that draws
+/// the window, and a new file can take long: a virus scanner looks at it first, and on a busy disk
+/// the window would stand still for seconds.
 pub(super) fn keep(key: &[u8], code: &[u8]) {
-    if let Some(dir) = TUNING.get().and_then(|t| t.shader_cache.as_deref()) {
-        let _ = store(dir, key, code);
+    static WRITER: OnceLock<Option<mpsc::Sender<(Vec<u8>, Vec<u8>)>>> = OnceLock::new();
+    let Some(dir) = TUNING.get().and_then(|t| t.shader_cache.as_deref()) else {
+        return;
+    };
+    let writer = WRITER.get_or_init(|| {
+        let (sender, shaders) = mpsc::channel::<(Vec<u8>, Vec<u8>)>();
+        let write = move || {
+            let _ = sweep(dir);
+            for (key, code) in shaders {
+                let _ = store(dir, &key, &code);
+            }
+        };
+        let name = "shader cache".into();
+        let thread = std::thread::Builder::new().name(name).spawn(write);
+        thread.ok().map(|_| sender)
+    });
+    if let Some(writer) = writer {
+        let _ = writer.send((key.to_vec(), code.to_vec()));
     }
+}
+
+/// Removes what processes that ended while writing left behind.
+fn sweep(dir: &Path) -> std::io::Result<()> {
+    for e in fs::read_dir(dir)?.flatten() {
+        let old = || e.metadata().ok()?.modified().ok()?.elapsed().ok();
+        if e.path().extension().is_some_and(|x| x == "part")
+            && old().is_some_and(|age| age > Duration::from_secs(60 * 60))
+        {
+            let _ = fs::remove_file(e.path());
+        }
+    }
+    Ok(())
 }
 
 /// FNV-1a.

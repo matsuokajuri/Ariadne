@@ -7,7 +7,9 @@
 //! `hear on|off`（当作有、没有屏幕阅读器开着）、`panel on|off`（登记到系统的媒体控件里；平时检查不去碰它）、
 //! `hold`（时间停住，之后只在 `wait`、`film` 里往前走，一步 16 毫秒）、`film 名字 张数 毫秒 x y 宽 高`（每走这么多毫秒拍一张，只留这一块，存成 `名字-几.pam`）、
 //! `settle 说明`（等到画面换好，打印从上一条命令起用了多久）、`stall 说明`（打印从上一次问起，界面最长停了多久）、
-//! `outline 说明`（打印窗口自己的圆角：描不描边、半径）。
+//! `outline 说明`（打印窗口自己的圆角：描不描边、半径）、`window 说明`（打印窗口和界面现在的样子）、
+//! `listen`（不再往下念脚本，改听标准输入，一行一条，做完一条打印一个点。外面的程序一边往窗口发真的鼠标键盘消息，
+//! 一边问界面成了什么样；这时要设 `ARIADNE_HAND`，见 `frame.rs`）。
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -28,6 +30,8 @@ thread_local! {
     static PULSE: Timer = Timer::default();
     /// 时间停住了。
     static HELD: Cell<bool> = const { Cell::new(false) };
+    /// 在听标准输入。
+    static LISTENS: RefCell<Option<Weak<RefCell<App>>>> = const { RefCell::new(None) };
 }
 
 /// 停住的时间往前走一小步，画一次；走完了再做后面的。
@@ -131,9 +135,17 @@ fn settle(
 
 fn step(ui: slint::Weak<AppWindow>, app: Weak<RefCell<App>>, lines: Rc<Vec<String>>, at: usize) {
     let Some(line) = lines.get(at).cloned() else {
-        let _ = slint::quit_event_loop();
+        if LISTENS.with_borrow(Option::is_some) {
+            println!(".");
+        } else {
+            let _ = slint::quit_event_loop();
+        }
         return;
     };
+    if line == "listen" {
+        LISTENS.set(Some(app));
+        return listen(ui);
+    }
     let (cmd, rest) = line.split_once(' ').unwrap_or((&line, ""));
     let wait = if cmd == "wait" {
         rest.parse().unwrap_or(0)
@@ -171,6 +183,54 @@ fn step(ui: slint::Weak<AppWindow>, app: Weak<RefCell<App>>, lines: Rc<Vec<Strin
         run(&w, &a, &cmd, &rest);
         step(ui, app, lines, at + 1);
     });
+}
+
+/// 标准输入一行一条，关上了就退出。
+fn listen(ui: slint::Weak<AppWindow>) {
+    println!(".");
+    specular_thread::spawn("ariadne-listen", move || {
+        for line in std::io::stdin().lines().map_while(Result::ok) {
+            let _ = ui.upgrade_in_event_loop(move |ui| {
+                if let Some(app) = LISTENS.with_borrow(Clone::clone) {
+                    step(ui.as_weak(), app, Rc::new(vec![line.trim().to_owned()]), 0);
+                }
+            });
+        }
+        let _ = slint::quit_event_loop();
+    });
+}
+
+/// 窗口和界面现在的样子。
+fn looks(ui: &AppWindow) -> String {
+    let w = ui.window();
+    let size = w.size().to_logical(w.scale_factor());
+    format!(
+        "{}x{} 缩放{} 全屏{} 占满{} 菜单{} 设置{} 空闲{} 在用{} 拖着{} 箭头收起{} 窄{} 左栏{} 面板{} 放着{} 进度{:.4} 音量{:.3} 静音{} 滚到{:.4} 图左{:.0} 图上{:.0} 图宽{:.0} 提示[{}] 消息[{}]",
+        size.width,
+        size.height,
+        w.scale_factor(),
+        u8::from(ui.get_full()),
+        u8::from(ui.get_fills_screen()),
+        ui.get_menu(),
+        u8::from(ui.global::<crate::Options>().get_open()),
+        u8::from(ui.get_idle()),
+        u8::from(ui.get_active()),
+        u8::from(ui.get_hovering()),
+        u8::from(ui.get_pointer_away()),
+        u8::from(ui.get_narrow()),
+        u8::from(ui.global::<crate::Side>().get_rail()),
+        ui.global::<crate::Side>().get_panel(),
+        u8::from(ui.get_playing()),
+        ui.get_progress(),
+        ui.get_volume(),
+        u8::from(ui.get_muted()),
+        ui.global::<crate::Doc>().get_value(),
+        ui.get_pic_x(),
+        ui.get_pic_y(),
+        ui.get_pic_w(),
+        ui.get_toast(),
+        ui.get_message(),
+    )
 }
 
 fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
@@ -336,12 +396,16 @@ fn run(ui: &AppWindow, app: &Rc<RefCell<App>>, cmd: &str, rest: &str) {
         "panel" => app.borrow_mut().bar_controls(rest != "on"),
         "away" => app.borrow_mut().window_sized(0.0, 0.0, false, rest == "on"),
         "size" => ui.window().set_size(LogicalSize::new(n[0], n[1])),
+        // 当作换到了缩放不同的屏幕上，比如 `dpi 192` 是 200%。
+        #[cfg(windows)]
+        "dpi" => crate::frame::rescaled(ui.window(), n[0] as u32),
         "stall" => {
             let (last, most) = IDLE.with(|i| i.replace((Some(Instant::now()), Duration::ZERO)));
             let most = most.max(last.map_or(Duration::ZERO, |l| l.elapsed()));
             println!("{rest:<14} 界面最长停了 {:.0} ms", most.as_secs_f64() * 1e3);
         }
         "state" => println!("{rest:<14} {}", app.borrow().describe()),
+        "window" => println!("{rest:<14} {}", looks(ui)),
         "outline" => println!("{rest:<14} {:?}", crate::frame::outline(ui.window())),
         "snap" => match ui.window().take_snapshot() {
             Ok(b) => save(rest, &b),
