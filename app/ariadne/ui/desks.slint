@@ -700,10 +700,19 @@ export component SpeedButton inherits Rectangle {
     out property <length> middle: self.absolute-position.x + self.width / 2;
     callback clicked();
     // 菜单从这一颗上出来
-    function go() {
+    function born() {
         Shape.born(root.absolute-position.x, root.absolute-position.y, root.width, root.height);
+        Shape.wear(root.speed, "", 0px, false, root.ink);
+    }
+    function go() {
+        root.born();
         root.clicked();
     }
+    // 整条玻璃弹回去的时候带着它挪
+    property <length> spot: root.on ? root.absolute-position.x + 3 * root.absolute-position.y : 0px;
+    changed spot => { if (root.on) { root.born(); } }
+    // 不是正常速度时亮起来，免得忘了
+    property <color> ink: root.speed != "1×" ? (root.over ? P.accent-over : P.accent) : root.over ? P.ink-over : P.ink-glass;
     width: 48px;
     height: 36px;
     border-radius: 18px;
@@ -718,8 +727,7 @@ export component SpeedButton inherits Rectangle {
     accessible-action-default => { root.go(); }
     accessible-action-expand => { root.go(); }
     Stop { on: root.enabled; over: root.over; round: root.border-radius; press => { root.go(); } }
-    // 不是正常速度时亮起来，免得忘了
-    Label { text: root.speed; font-weight: 600; opacity: root.bare ? Shape.left(root.absolute-position.x, root.absolute-position.y) : 1; color: root.speed != "1×" ? (root.over ? P.accent-over : P.accent) : root.over ? P.ink-over : P.ink-glass; }
+    Label { text: root.speed; font-weight: 600; opacity: Shape.left(root.absolute-position.x, root.absolute-position.y); color: root.ink; }
     ta := Tap { enabled: root.enabled; clicked => { root.go(); } }
     Hint {
         text: T.t("倍速");

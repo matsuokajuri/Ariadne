@@ -587,7 +587,13 @@ export component IconButton inherits Rectangle {
     accessible-expanded: root.on;
     accessible-action-default => { if (root.enabled) { root.go(); } }
     // 弹出来的菜单从这一颗长出来
-    function born() { Shape.born(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
+    function born() {
+        Shape.born(root.absolute-position.x, root.absolute-position.y, root.width, root.height);
+        Shape.wear("", root.other != "" && root.turned ? root.other : root.icon, root.icon-size, root.filled, root.shade);
+    }
+    // 整条玻璃弹回去的时候带着它挪
+    property <length> spot: root.on && !root.menu ? root.absolute-position.x + 3 * root.absolute-position.y : 0px;
+    changed spot => { if (root.on && !root.menu) { root.born(); } }
     function go() {
         if (!root.menu) { root.born(); }
         root.clicked();
@@ -617,7 +623,7 @@ export component IconButton inherits Rectangle {
         y: (parent.height - self.height) / 2 + self.down;
         width: root.icon-size;
         height: root.icon-size;
-        opacity: root.bare ? Shape.left(root.absolute-position.x, root.absolute-position.y) : 1;
+        opacity: root.menu ? 1 : Shape.left(root.absolute-position.x, root.absolute-position.y);
         transform-scale: 1 + 0.08 * push.now + (root.move == Move.swell ? 0.1 * near.now : 0);
         transform-rotation: root.move == Move.turn ? 60deg * near.now : root.move == Move.tilt ? -14deg * near.now : 0deg;
         if root.other == "": Icon { size: root.icon-size; commands: root.icon; filled: root.filled; ink: root.shade; }
@@ -1214,12 +1220,25 @@ export global Shape {
     out property <length> ctl-h;
     // 开着的菜单是哪块玻璃，0 是淡出来的那种
     in-out property <int> panel;
-    // 在一条玻璃上临时鼓出来、长成菜单的那一滴，0 是没有
-    in-out property <int> bead;
-    // 刚点的那颗按钮上的字和图标，跟着那一滴玻璃走掉、回来
+    // 那颗按钮上写的字、画的图标：在一条玻璃上临时鼓出一滴来、长成菜单的时候，画到那一滴上面
+    out property <string> face-text;
+    out property <string> face-icon;
+    out property <length> face-size;
+    out property <bool> face-filled;
+    out property <color> face-ink;
+    // 画在哪一滴上，0 是没有
+    in-out property <int> worn;
+    // 底下的那一份让开
     public pure function left(x: length, y: length) -> float {
         // 按着的时候整条玻璃会带着它挪几像素
-        root.bead > 0 && abs(root.ctl-x - x) < 12px && abs(root.ctl-y - y) < 12px ? G.moves[root.bead].label : 1
+        root.worn > 0 && (root.face-text != "" || root.face-icon != "") && abs(root.ctl-x - x) < 12px && abs(root.ctl-y - y) < 12px && G.moves[root.worn].alive ? 0 : 1
+    }
+    public function wear(text: string, icon: string, size: length, filled: bool, ink: color) {
+        face-text = text;
+        face-icon = icon;
+        face-size = size;
+        face-filled = filled;
+        face-ink = ink;
     }
     // 关上的菜单收完一个就加一
     in-out property <int> done;
@@ -1230,6 +1249,8 @@ export global Shape {
         ctl-y = y;
         ctl-w = w;
         ctl-h = h;
+        face-text = "";
+        face-icon = "";
     }
     public function keep() {
         was-x = root.x;
@@ -1265,20 +1286,19 @@ export component Menu inherits Rectangle {
     }
     property <length> sum: root.x + root.y * 3 + root.width * 7 + root.height * 11;
     changed sum => { root.tell(); }
-    // 菜单对着的正是刚点的那一颗
-    property <bool> ours: abs(Shape.ctl-x + Shape.ctl-w / 2 - root.middle) < 2px;
+    // 菜单对着的正是刚点的那一颗；点的时候整条玻璃还带着它偏几像素
+    property <bool> ours: abs(Shape.ctl-x + Shape.ctl-w / 2 - root.middle) < 12px;
     // 标题栏里会打开菜单的按钮自成一滴，菜单就是它变的；别处的按钮是一条玻璃上的一颗，在它上面
     // 临时鼓出一滴来
     property <int> host: P.liquid && !root.spot && root.from < 0px ? G.host-at(root.middle / 1px, 22) : 0;
     property <bool> beaded: P.liquid && !root.spot && root.host == 0;
-    property <float> seen;
+    // 一出来就是满的：和它连着的面板不淡，它淡的话中间会暗一块
+    property <float> seen: 1;
     animate seen { duration: P.still ? 0ms : 120ms; easing: ease-out; }
     init => {
         root.tell();
         Shape.panel = P.liquid && !root.spot ? (root.host > 0 ? root.host : bead.id) + 1 : 0;
-        Shape.bead = root.beaded ? bead.id : 0;
-        // 先读一次，才会动着出来
-        if (root.seen < 1) { root.seen = 1; }
+        Shape.worn = root.beaded ? bead.id : 0;
     }
     bead := Glass {
         visible: root.beaded;
@@ -1291,7 +1311,45 @@ export component Menu inherits Rectangle {
         height: root.ours ? Shape.ctl-h : 32px;
         opacity: root.seen;
     }
-    left := Timer { interval: 130ms; running: false; triggered => { self.running = false; Shape.done += 1; } }
+    // 按钮上的字、图标，一边淡一边糊，跟着那一滴动
+    property <Moves> now: G.moves[bead.id];
+    property <bool> faced: root.beaded && root.ours && (Shape.face-text != "" || Shape.face-icon != "");
+    property <bool> softly: root.faced && root.now.blur > 0.05 && root.now.label > 0.004;
+    if root.softly: Blur {
+        from: true;
+        by: root.now.blur;
+        x: bead.x + root.now.x * 1px;
+        y: bead.y + root.now.y * 1px;
+        width: bead.width;
+        height: bead.height;
+    }
+    if root.faced: Rectangle {
+        x: bead.x + root.now.x * 1px;
+        y: bead.y + root.now.y * 1px;
+        width: bead.width;
+        height: bead.height;
+        transform-scale-x: root.now.sx;
+        transform-scale-y: root.now.sy;
+        opacity: root.now.label;
+        if Shape.face-text != "": Label { accessible-role: none; text: Shape.face-text; font-weight: 600; color: Shape.face-ink; }
+        if Shape.face-icon != "": Icon { size: Shape.face-size; commands: Shape.face-icon; filled: Shape.face-filled; ink: Shape.face-ink; }
+    }
+    if root.softly: Blur {
+        by: root.now.blur;
+        x: bead.x + root.now.x * 1px;
+        y: bead.y + root.now.y * 1px;
+        width: bead.width;
+        height: bead.height;
+    }
+    left := Timer {
+        interval: 130ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (Shape.worn == bead.id) { Shape.worn = 0; }
+            Shape.done += 1;
+        }
+    }
     body := Grown {
         width: 100%;
         height: 100%;

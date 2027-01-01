@@ -454,7 +454,7 @@ impl Stage {
             .engine
             .popups
             .iter()
-            .any(|(other, (p, panel))| *other != id && *panel != id && !p.shut());
+            .any(|(_, (p, panel))| *panel != id && !p.shut());
         open && self.engine.within(id, self.engine.pointing())
     }
 
@@ -561,7 +561,14 @@ impl Stage {
         running
     }
 
-    /// 上一次没画到的，不和别的融在一起；还开着就整个拿掉了的面板，算合上了。
+    /// 这颗按钮的面板是从它那边长大的，正在动。
+    fn grows(&self, id: Id) -> bool {
+        let open = self.engine.popups.get(&id);
+        open.is_some_and(|(p, _)| p.grows() && p.moving)
+    }
+
+    /// 上一次没画到的，不和别的融在一起；还开着就整个拿掉了的面板，算合上了。收好了才拿掉的只少了面板，
+    /// 按钮还要轻轻涨一下、还被指着，照旧。
     fn notice(&mut self) {
         let last = self.drawn[0];
         let there = |seen: &BTreeMap<Id, (Told, u64)>, id: Id| {
@@ -571,19 +578,25 @@ impl Stage {
             v.visible = there(&self.seen, *id);
         }
         self.hovered.retain(|id| there(&self.seen, *id));
-        let lost: Vec<(Id, Id)> = self
-            .engine
-            .popups
-            .iter()
-            .filter(|(_, (p, panel))| p.panel.is_some() && !there(&self.seen, *panel))
-            .map(|(id, (_, panel))| (*id, *panel))
-            .collect();
-        for (id, panel) in lost {
-            self.engine.popups.remove(&id);
-            self.engine.carries.remove(&id);
+        let mut lost = Vec::new();
+        for (id, (p, panel)) in &mut self.engine.popups {
+            if p.panel.is_some() && !there(&self.seen, *panel) {
+                let kept = p.shut() && there(&self.seen, *id);
+                if kept {
+                    p.panel = None;
+                }
+                lost.push((*id, *panel, kept));
+            }
+        }
+        for (id, panel, kept) in lost {
             self.engine.views.remove(&panel);
             self.seen.remove(&panel);
             self.rows.forget(panel as usize);
+            if kept {
+                continue;
+            }
+            self.engine.popups.remove(&id);
+            self.engine.carries.remove(&id);
             // 按钮自己还在的话，画到它的时候重新来。
             self.seen.remove(&id);
             self.engine.views.remove(&id);
@@ -662,6 +675,7 @@ impl Stage {
                 to.sx = (g * c.sx * k.sway[1]) as f32;
                 to.sy = (g * c.sy * k.sway[2]) as f32;
                 (to.label, to.blur) = (k.label as f32, k.label_blur as f32);
+                to.alive = true;
                 self.rows.put(*panel as usize, carried(k, p));
             }
             if self.engine.popups.values().any(|(_, panel)| panel == id) {
@@ -829,6 +843,8 @@ impl Stage {
                         && (y..y + h).contains(&at[1])
                     {
                         self.engine.bud(t.id, at, (now() - since).min(0.25));
+                        // 这一帧就要亮着、涨着
+                        self.engine.remeasure(t.id);
                     }
                 }
             }
@@ -1388,7 +1404,15 @@ fn paint(
         let mut now = Vec::new();
         let mut later: Vec<(Told, &Pane)> = Vec::new();
         for one in all {
-            let over = |under: &[(Told, &Pane)]| under.iter().any(|u| overlap(u.1, one.1));
+            // 面板停下来的地方挨不着它的按钮，可是它从按钮里长出来，要看得到按钮上的光。
+            let from = |u: &Told| {
+                one.0.kind == Kind::Panel
+                    && u.kind == Kind::Trigger
+                    && u.id + 1 == one.0.id
+                    && stage.grows(u.id)
+            };
+            let over =
+                |under: &[(Told, &Pane)]| under.iter().any(|u| overlap(u.1, one.1) || from(&u.0));
             if over(&now) || over(&later) {
                 later.push(one);
             } else {
@@ -1541,5 +1565,66 @@ pub fn pane(id: u32, sort: Sort, place: [f32; 4], radius: f32, window: (u32, u32
         opacity: 1.0,
         clip: [0.0, 0.0, window.0 as f32, window.1 as f32],
         layer: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn told(id: Id, kind: Kind) -> Told {
+        Told {
+            id,
+            kind,
+            over: false,
+            accent: false,
+            own: [0.0; 2],
+        }
+    }
+
+    /// 面板收好、从界面上拿掉以后，按钮还在原来那块玻璃上：轻轻涨一下再停下来，还被指着的一直涨着。
+    #[test]
+    fn a_button_swells_once_its_panel_is_back() {
+        let (button, list) = (told(2, Kind::Trigger), told(3, Kind::Panel));
+        let at = |t: &Told| {
+            let place = match t.kind {
+                Kind::Panel => [100.0, 140.0, 200.0, 160.0],
+                _ => [100.0, 100.0, 200.0, 32.0],
+            };
+            pane(t.id, Sort::Button, place, 16.0, (800, 600))
+        };
+        for pointed in [false, true] {
+            let mut s = Stage::default();
+            let mut clock = 0.0;
+            let mut frame = |s: &mut Stage, shown: &[Told]| {
+                clock += 1.0 / 60.0;
+                CLOCK.set(Some(clock));
+                s.step(1.0, [800.0, 600.0], Look::default(), false);
+                for t in shown {
+                    s.place(*t, &at(t));
+                }
+                let (p, _) = s.engine.popups.get(&button.id).expect("按钮在");
+                (p.shut(), p.grow())
+            };
+            frame(&mut s, &[button]);
+            if pointed {
+                s.engine.enter(button.id);
+            }
+            let (p, _) = s.engine.popups.get_mut(&button.id).expect("按钮在");
+            (p.wanted, p.gone) = (true, false);
+            for _ in 0..90 {
+                frame(&mut s, &[button, list]);
+            }
+            let (p, _) = s.engine.popups.get_mut(&button.id).expect("按钮在");
+            p.wanted = false;
+            let closed = (0..120).any(|_| frame(&mut s, &[button, list]).0);
+            assert!(closed, "面板没有收好");
+            let after: Vec<f64> = (0..120).map(|_| frame(&mut s, &[button]).1).collect();
+            let most = after.iter().copied().fold(1.0, f64::max);
+            assert!(most > 1.005, "没有涨：{most}");
+            let last = after[119];
+            assert_eq!(last > 1.005, pointed, "停在 {last}");
+        }
+        CLOCK.set(None);
     }
 }
