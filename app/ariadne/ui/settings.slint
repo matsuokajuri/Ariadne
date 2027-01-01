@@ -168,7 +168,7 @@ component Push inherits Drop {
         padding-left: root.arrow ? 18px : 14px;
         padding-right: 14px;
         spacing: 6px;
-        Label { text: root.text; font-size: root.arrow ? 13px : 12px; font-weight: !P.liquid ? 400 : root.arrow ? 500 : 600; color: P.ink-glass; overflow: elide; horizontal-stretch: 1; }
+        Label { text: root.text; font-size: root.arrow ? 13px : 12px; font-weight: P.liquid && root.arrow ? 500 : 400; color: P.ink-glass; overflow: elide; horizontal-stretch: 1; }
         if root.arrow: VerticalLayout { alignment: center; Icon { size: 16px; commands: Icons.down; ink: P.ink3; } }
     }
     ta := TouchArea { clicked => { root.clicked(); } }
