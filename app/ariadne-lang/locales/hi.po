@@ -10429,3 +10429,175 @@ msgstr "ऑडिट सफल"
 msgctxt "事件日志"
 msgid "审核失败"
 msgstr "ऑडिट विफल"
+
+#: ariadne-setup/src/main.rs
+msgid "Ariadne 正在运行，请关闭后重试。"
+msgstr "Ariadne चल रहा है। इसे बंद करके पुनः प्रयास करें।"
+
+#: ariadne-setup/src/main.rs
+msgid "没有写入此文件夹的权限：\n{place}"
+msgstr "इस फ़ोल्डर में लिखने की अनुमति नहीं है:\n{place}"
+
+#: ariadne-setup/src/main.rs
+msgid "磁盘空间不足。"
+msgstr "डिस्क में पर्याप्त स्थान नहीं है।"
+
+#: ariadne-setup/src/main.rs
+msgid "磁盘空间不足：需要 {need}，可用 {have}。"
+msgstr "डिस्क में पर्याप्त स्थान नहीं है: {need} आवश्यक, {have} उपलब्ध।"
+
+#: ariadne-setup/src/main.rs
+msgid "此电脑的处理器不支持 AVX2 指令集，无法运行 Ariadne。"
+msgstr "इस कंप्यूटर का प्रोसेसर AVX2 निर्देशों का समर्थन नहीं करता, इसलिए Ariadne नहीं चल सकता।"
+
+#: ariadne-setup/src/main.rs
+msgid "此版本的 Windows 缺少媒体功能包，无法运行 Ariadne。请在 Windows 设置的“可选功能”中添加媒体功能包后重试。"
+msgstr "Windows के इस संस्करण में Media Feature Pack नहीं है, इसलिए Ariadne नहीं चल सकता। Windows सेटिंग्स की “वैकल्पिक सुविधाएँ” में Media Feature Pack जोड़कर पुनः प्रयास करें।"
+
+#: ariadne-setup/src/main.rs
+msgid "安装程序不完整或已损坏，请重新下载。"
+msgstr "इंस्टॉलर अधूरा या क्षतिग्रस्त है। इसे फिर से डाउनलोड करें।"
+
+#: ariadne-setup/src/main.rs
+msgid "已取消安装。"
+msgstr "इंस्टॉलेशन रद्द कर दिया गया।"
+
+#: ariadne-setup/src/main.rs
+msgid "无法显示界面：{why}\n\n是否继续卸载 Ariadne？"
+msgstr "इंटरफ़ेस नहीं दिखाया जा सका: {why}\n\nक्या Ariadne को अनइंस्टॉल करना जारी रखें?"
+
+#: ariadne-setup/src/show.rs
+msgid "选择安装位置"
+msgstr "इंस्टॉल करने का स्थान चुनें"
+
+#: ariadne-setup/src/show.rs
+msgid "版本 {version}"
+msgstr "संस्करण {version}"
+
+#: ariadne-setup/src/show.rs
+msgid "卸载 Ariadne"
+msgstr "Ariadne अनइंस्टॉल करें"
+
+#: ariadne-setup/src/show.rs
+msgid "卸载"
+msgstr "अनइंस्टॉल करें"
+
+#: ariadne-setup/src/show.rs
+msgid "版本 {version}，需要 {size} 磁盘空间"
+msgstr "संस्करण {version}, {size} डिस्क स्थान आवश्यक"
+
+#: ariadne-setup/src/show.rs
+msgid "安装 Ariadne"
+msgstr "Ariadne इंस्टॉल करें"
+
+#: ariadne-setup/src/show.rs
+msgid "安装"
+msgstr "इंस्टॉल करें"
+
+#: ariadne-setup/src/show.rs
+msgid "将更新至版本 {version}"
+msgstr "संस्करण {version} में अपडेट किया जाएगा"
+
+#: ariadne-setup/src/show.rs
+msgid "更新 Ariadne"
+msgstr "Ariadne अपडेट करें"
+
+#: ariadne-setup/src/show.rs
+msgid "更新"
+msgstr "अपडेट करें"
+
+#: ariadne-setup/src/show.rs
+msgid "当前版本 {old}，将更新至 {new}"
+msgstr "मौजूदा संस्करण {old}, {new} में अपडेट किया जाएगा"
+
+#: ariadne-setup/src/show.rs
+msgid "已安装此版本：{version}"
+msgstr "यह संस्करण पहले से इंस्टॉल है: {version}"
+
+#: ariadne-setup/src/show.rs
+msgid "重新安装 Ariadne"
+msgstr "Ariadne पुनः इंस्टॉल करें"
+
+#: ariadne-setup/src/show.rs
+msgid "重新安装"
+msgstr "पुनः इंस्टॉल करें"
+
+#: ariadne-setup/src/show.rs
+msgid "当前版本 {old}，将替换为较早的 {new}"
+msgstr "मौजूदा संस्करण {old}, पुराने {new} से बदला जाएगा"
+
+#: ariadne-setup/src/show.rs
+msgid "安装较早的版本"
+msgstr "पुराना संस्करण इंस्टॉल करें"
+
+#: ariadne-setup/src/show.rs
+msgid "正在卸载…"
+msgstr "अनइंस्टॉल किया जा रहा है…"
+
+#: ariadne-setup/src/show.rs
+msgid "正在安装…"
+msgstr "इंस्टॉल किया जा रहा है…"
+
+#: ariadne-setup/src/show.rs
+msgid "正在更新…"
+msgstr "अपडेट किया जा रहा है…"
+
+#: ariadne-setup/src/show.rs
+msgid "取消"
+msgstr "रद्द करें"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已安装"
+msgstr "Ariadne इंस्टॉल हो गया"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已更新"
+msgstr "Ariadne अपडेट हो गया"
+
+#: ariadne-setup/src/show.rs
+msgid "打开 Ariadne"
+msgstr "Ariadne खोलें"
+
+#: ariadne-setup/src/show.rs
+msgid "文件夹中还有其他文件，已保留：\n{place}"
+msgstr "फ़ोल्डर में अन्य फ़ाइलें हैं, इसलिए इसे रखा गया है:\n{place}"
+
+#: ariadne-setup/src/show.rs
+msgid "设置和历史记录已保留"
+msgstr "सेटिंग्स और इतिहास रखे गए हैं"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已卸载"
+msgstr "Ariadne अनइंस्टॉल हो गया"
+
+#: ariadne-setup/src/show.rs
+msgid "无法卸载 Ariadne"
+msgstr "Ariadne अनइंस्टॉल नहीं किया जा सका"
+
+#: ariadne-setup/src/show.rs
+msgid "无法安装 Ariadne"
+msgstr "Ariadne इंस्टॉल नहीं किया जा सका"
+
+#: ariadne-setup/src/show.rs
+msgid "重试"
+msgstr "पुनः प्रयास करें"
+
+#: ariadne-setup/ui/setup.slint
+msgid "安装位置"
+msgstr "इंस्टॉल का स्थान"
+
+#: ariadne-setup/ui/setup.slint
+msgid "更改…"
+msgstr "बदलें…"
+
+#: ariadne-setup/ui/setup.slint
+msgid "添加到“开始”菜单"
+msgstr "स्टार्ट मेनू में जोड़ें"
+
+#: ariadne-setup/ui/setup.slint
+msgid "创建桌面快捷方式"
+msgstr "डेस्कटॉप शॉर्टकट बनाएँ"
+
+#: ariadne-setup/ui/setup.slint
+msgid "同时删除设置和历史记录"
+msgstr "सेटिंग्स और इतिहास भी हटाएँ"

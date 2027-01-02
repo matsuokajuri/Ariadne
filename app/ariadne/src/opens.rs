@@ -14,6 +14,9 @@
 //! Software\Classes\.mp4\OpenWithProgids  Ariadne.mp4
 //! ```
 
+#[cfg(windows)]
+mod clear;
+
 use std::io;
 use std::path::PathBuf;
 
@@ -190,14 +193,10 @@ mod system {
     use std::path::Path;
     use std::sync::{Mutex, PoisonError};
 
+    use super::clear::{ABLE, CLASSES, LISTED, OWN, TYPES, clear};
     use super::*;
-    use registry::Key;
+    use crate::registry::Key;
 
-    const OWN: &str = r"Software\Ariadne";
-    const ABLE: &str = r"Software\Ariadne\Capabilities";
-    const TYPES: &str = r"Software\Ariadne\Capabilities\FileAssociations";
-    const LISTED: &str = r"Software\RegisteredApplications";
-    const CLASSES: &str = r"Software\Classes";
     /// 选中了多少个文件都能一起打开；不写的话，超过十五个，右键菜单里就没有“打开”了。
     const MANY: &str = "MultiSelectModel";
 
@@ -332,60 +331,6 @@ mod system {
         root.make(LISTED)?.set(NAME, ABLE)
     }
 
-    /// 照单子清掉。有哪样没删成，单子就留着，下次还能接着清。
-    pub(super) fn clear(root: &Key) -> io::Result<()> {
-        let Some(own) = root.open(OWN)? else {
-            return Ok(());
-        };
-        let mut bad = Ok(());
-        let mut did = |r: io::Result<()>| {
-            if bad.is_ok() {
-                bad = r;
-            }
-        };
-        if let Some(k) = root.open(LISTED)?
-            && k.text(NAME).as_deref() == Some(ABLE)
-        {
-            did(k.unset(NAME));
-        }
-        if let Some(list) = root.open(TYPES)? {
-            for ext in list.names()? {
-                let Some(id) = list.text(&ext).filter(|id| ours(&ext, id)) else {
-                    continue;
-                };
-                did(root
-                    .open(&format!(r"{CLASSES}\{ext}\OpenWithProgids"))
-                    .and_then(|k| k.map_or(Ok(()), |k| k.unset(&id))));
-                did(root.remove_all(&format!(r"{CLASSES}\{id}")));
-            }
-        }
-        // 里面的先删。别的程序后来也用上了的键不是空的，留着。
-        let mut made = own.list("Made");
-        made.sort_by_key(|k| std::cmp::Reverse(k.len()));
-        let (mine, others): (Vec<_>, Vec<_>) = made.into_iter().partition(|k| k == OWN);
-        for k in others.iter().filter(|k| known_place(k)) {
-            did(root.remove_empty(k));
-        }
-        bad?;
-        root.remove_all(ABLE)?;
-        own.unset("Exe")?;
-        own.unset("Made")?;
-        drop(own);
-        mine.iter().try_for_each(|k| root.remove_empty(k))
-    }
-
-    /// 单子存在注册表里，谁都能改；只认自己会写的那种，免得删到别的上面去。
-    fn ours(ext: &str, id: &str) -> bool {
-        let plain = |s: &str| !s.is_empty() && !s.contains(['\\', '/']);
-        ext.starts_with('.') && plain(ext) && id.strip_prefix("Ariadne.").is_some_and(plain)
-    }
-
-    fn known_place(k: &str) -> bool {
-        k == LISTED
-            || k.strip_prefix(CLASSES)
-                .is_some_and(|r| r.starts_with(r"\."))
-    }
-
     /// 告诉资源管理器“打开方式”变了，图标和菜单马上换。
     #[allow(unsafe_code)]
     fn tell() {
@@ -407,253 +352,14 @@ mod system {
 
 pub use system::{choose, follow, forget, known, register};
 
-/// 用得到的几样注册表操作。
-#[cfg(windows)]
-#[allow(unsafe_code)]
-mod registry {
-    use std::io;
-
-    use windows::Win32::Foundation::{
-        ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, ERROR_SUCCESS, WIN32_ERROR,
-    };
-    use windows::Win32::System::Registry as reg;
-    use windows::core::{HSTRING, PWSTR};
-
-    pub struct Key(reg::HKEY);
-
-    impl Drop for Key {
-        fn drop(&mut self) {
-            if self.0 != reg::HKEY_CURRENT_USER {
-                // SAFETY: 这个句柄是打开时得到的，只在这里关一次。
-                let _ = unsafe { reg::RegCloseKey(self.0) };
-            }
-        }
-    }
-
-    fn check(e: WIN32_ERROR) -> io::Result<()> {
-        match e {
-            ERROR_SUCCESS => Ok(()),
-            e => Err(io::Error::from_raw_os_error(e.0 as i32)),
-        }
-    }
-
-    /// 本来就没有的，删它也算删成了。
-    fn gone(e: WIN32_ERROR) -> io::Result<()> {
-        if e == ERROR_FILE_NOT_FOUND {
-            return Ok(());
-        }
-        check(e)
-    }
-
-    fn wide(s: &str) -> impl Iterator<Item = u8> {
-        s.encode_utf16().chain([0]).flat_map(u16::to_le_bytes)
-    }
-
-    impl Key {
-        #[cfg(not(any(test, feature = "script")))]
-        pub fn user() -> Key {
-            Key(reg::HKEY_CURRENT_USER)
-        }
-
-        /// 存在文件里的一份，只有打开它的程序看得见。
-        #[cfg(any(test, feature = "script"))]
-        pub fn file(p: &std::path::Path) -> io::Result<Key> {
-            let p = HSTRING::from(std::path::absolute(p)?.as_path());
-            let mut k = reg::HKEY::default();
-            // SAFETY: 路径以零结尾；`k` 在调用期间一直在。
-            check(unsafe { reg::RegLoadAppKeyW(&p, &mut k, reg::KEY_ALL_ACCESS.0, 0, None) })?;
-            Ok(Key(k))
-        }
-
-        /// 没有这个键是 `None`。
-        pub fn open(&self, at: &str) -> io::Result<Option<Key>> {
-            let mut k = reg::HKEY::default();
-            let how = reg::KEY_READ | reg::KEY_WRITE;
-            let at = HSTRING::from(at);
-            // SAFETY: 句柄还开着，名字以零结尾，`k` 在调用期间一直在。
-            match unsafe { reg::RegOpenKeyExW(self.0, &at, None, how, &mut k) } {
-                ERROR_FILE_NOT_FOUND => Ok(None),
-                e => check(e).map(|()| Some(Key(k))),
-            }
-        }
-
-        /// 打开，没有就建一个。
-        pub fn make(&self, at: &str) -> io::Result<Key> {
-            let mut k = reg::HKEY::default();
-            let how = reg::KEY_READ | reg::KEY_WRITE;
-            let at = HSTRING::from(at);
-            // SAFETY: 句柄还开着，名字以零结尾，`k` 在调用期间一直在；别的都可以不给。
-            check(unsafe {
-                reg::RegCreateKeyExW(
-                    self.0,
-                    &at,
-                    None,
-                    None,
-                    reg::REG_OPTION_NON_VOLATILE,
-                    how,
-                    None,
-                    &mut k,
-                    None,
-                )
-            })?;
-            Ok(Key(k))
-        }
-
-        fn put(&self, name: &str, kind: reg::REG_VALUE_TYPE, data: &[u8]) -> io::Result<()> {
-            let name = HSTRING::from(name);
-            // SAFETY: 句柄还开着，名字以零结尾，内容的长度由切片带着。
-            check(unsafe { reg::RegSetValueExW(self.0, &name, None, kind, Some(data)) })
-        }
-
-        /// 名字是空的，就是这个键的默认值。
-        pub fn set(&self, name: &str, text: &str) -> io::Result<()> {
-            self.put(name, reg::REG_SZ, &wide(text).collect::<Vec<_>>())
-        }
-
-        pub fn set_list(&self, name: &str, all: &[String]) -> io::Result<()> {
-            let data: Vec<u8> = all.iter().flat_map(|s| wide(s)).chain([0, 0]).collect();
-            self.put(name, reg::REG_MULTI_SZ, &data)
-        }
-
-        fn get(&self, name: &str, want: reg::REG_VALUE_TYPE) -> Option<String> {
-            let name = HSTRING::from(name);
-            let mut kind = reg::REG_VALUE_TYPE::default();
-            let mut size = 0;
-            // SAFETY: 句柄还开着，名字以零结尾；只问多长，不取内容。
-            let r = unsafe {
-                reg::RegQueryValueExW(self.0, &name, None, Some(&mut kind), None, Some(&mut size))
-            };
-            if r != ERROR_SUCCESS || kind != want {
-                return None;
-            }
-            let mut data = vec![0u8; size as usize];
-            // SAFETY: 同上；`size` 就是 `data` 的长度，不会写到外面。
-            let r = unsafe {
-                reg::RegQueryValueExW(
-                    self.0,
-                    &name,
-                    None,
-                    None,
-                    Some(data.as_mut_ptr()),
-                    Some(&mut size),
-                )
-            };
-            check(r).ok()?;
-            data.truncate(size as usize);
-            let units = data
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]));
-            Some(String::from_utf16_lossy(&units.collect::<Vec<_>>()))
-        }
-
-        pub fn text(&self, name: &str) -> Option<String> {
-            let s = self.get(name, reg::REG_SZ)?;
-            Some(s.trim_end_matches('\0').to_owned())
-        }
-
-        pub fn list(&self, name: &str) -> Vec<String> {
-            let s = self.get(name, reg::REG_MULTI_SZ).unwrap_or_default();
-            let all = s.split('\0').filter(|s| !s.is_empty());
-            all.map(str::to_owned).collect()
-        }
-
-        /// 所有值的名字。
-        pub fn names(&self) -> io::Result<Vec<String>> {
-            let mut all = Vec::new();
-            loop {
-                // 值的名字最长 16383 个字。
-                let mut name = vec![0u16; 16_384];
-                let mut len = name.len() as u32;
-                let at = all.len() as u32;
-                // SAFETY: 句柄还开着；`len` 就是 `name` 的长度，不会写到外面。
-                let r = unsafe {
-                    let out = Some(PWSTR(name.as_mut_ptr()));
-                    reg::RegEnumValueW(self.0, at, out, &mut len, None, None, None, None)
-                };
-                if r == ERROR_NO_MORE_ITEMS {
-                    return Ok(all);
-                }
-                check(r)?;
-                all.push(String::from_utf16_lossy(&name[..len as usize]));
-            }
-        }
-
-        /// 里面的键的名字。
-        #[cfg(test)]
-        pub fn keys(&self) -> io::Result<Vec<String>> {
-            let mut all = Vec::new();
-            loop {
-                // 键的名字最长 255 个字。
-                let mut name = [0u16; 256];
-                let mut len = 256;
-                let at = all.len() as u32;
-                // SAFETY: 句柄还开着；`len` 就是 `name` 的长度，不会写到外面。
-                let r = unsafe {
-                    let out = Some(PWSTR(name.as_mut_ptr()));
-                    reg::RegEnumKeyExW(self.0, at, out, &mut len, None, None, None, None)
-                };
-                if r == ERROR_NO_MORE_ITEMS {
-                    return Ok(all);
-                }
-                check(r)?;
-                all.push(String::from_utf16_lossy(&name[..len as usize]));
-            }
-        }
-
-        pub fn unset(&self, name: &str) -> io::Result<()> {
-            let name = HSTRING::from(name);
-            // SAFETY: 句柄还开着，名字以零结尾。
-            gone(unsafe { reg::RegDeleteValueW(self.0, &name) })
-        }
-
-        /// 连里面的一起删。
-        pub fn remove_all(&self, at: &str) -> io::Result<()> {
-            let at = HSTRING::from(at);
-            // SAFETY: 句柄还开着，名字以零结尾，而且不是空的（空的会删掉整支）。
-            gone(unsafe { reg::RegDeleteTreeW(self.0, &at) })
-        }
-
-        /// 只删空的；里面还有东西就留着。
-        pub fn remove_empty(&self, at: &str) -> io::Result<()> {
-            let Some(k) = self.open(at)? else {
-                return Ok(());
-            };
-            let (mut keys, mut values) = (0, 0);
-            // SAFETY: 句柄还开着，两个数在调用期间一直在；别的都可以不给。
-            check(unsafe {
-                reg::RegQueryInfoKeyW(
-                    k.0,
-                    None,
-                    None,
-                    None,
-                    Some(&mut keys),
-                    None,
-                    None,
-                    Some(&mut values),
-                    None,
-                    None,
-                    None,
-                    None,
-                )
-            })?;
-            drop(k);
-            if keys + values > 0 {
-                return Ok(());
-            }
-            let at = HSTRING::from(at);
-            // SAFETY: 句柄还开着，名字以零结尾。
-            gone(unsafe { reg::RegDeleteKeyW(self.0, &at) })
-        }
-    }
-}
-
 #[cfg(all(test, windows))]
 mod tests {
     use std::path::Path;
 
-    use super::registry::Key;
-    use super::system::{behind, clear, write};
+    use super::clear::clear;
+    use super::system::{behind, write};
     use super::*;
+    use crate::registry::Key;
 
     /// 在临时文件夹里另开一份注册表，用完删掉；真的那份碰都不碰。
     fn apart(name: &str, f: impl FnOnce(&Key)) {

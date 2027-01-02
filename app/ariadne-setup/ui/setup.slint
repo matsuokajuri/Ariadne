@@ -1,0 +1,301 @@
+// 安装、更新、卸载的窗口。配色、玻璃、按钮和那幅线条画都是 Ariadne 自己的。
+//
+// 线条画就是进度：装的时候从左往右画出来，装好了太阳升起来；卸载的时候收回去。
+
+import { Palette } from "std-widgets.slint";
+import { T, Flow } from "../../ariadne/ui/words.slint";
+import { G, Moves, Glass, Of, Toggle } from "../../ariadne/ui/glass.slint";
+import { P, Keys, Label, Drop, Stop, Tap, CaptionButton } from "../../ariadne/ui/parts.slint";
+import { Skyline, Wide } from "../../ariadne/ui/first.slint";
+
+export { G, Moves, P, Keys, T, Flow }
+
+export enum Page { ready, working, done, trouble }
+
+// 一行字；换的时候先淡掉，再淡进来
+component Said inherits Label {
+    in property <string> says;
+    // 跟着数走，不淡
+    in property <bool> at-once;
+    property <string> old;
+    property <bool> away;
+    text: root.old;
+    horizontal-alignment: center;
+    wrap: word-wrap;
+    accessible-label: root.says;
+    opacity: root.away ? 0 : 1;
+    animate opacity { duration: P.quick; easing: ease-out; }
+    changed says => {
+        if (P.still || root.at-once || root.old == "") { root.old = root.says; } else { root.away = true; }
+    }
+    Timer {
+        interval: 140ms;
+        running: root.away;
+        triggered => { root.old = root.says; root.away = false; }
+    }
+}
+
+// 卡片里的一行
+component Row inherits Rectangle {
+    in property <string> text;
+    in property <string> note;
+    in property <bool> ruled: true;
+    height: 46px;
+    if root.ruled: Rectangle { x: 16px; y: 0; width: parent.width - 32px; height: 1px; background: P.line; }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 16px;
+        Label { text: root.text; horizontal-stretch: 0; }
+        Label { text: root.note; color: P.ink2; horizontal-stretch: 1; horizontal-alignment: right; overflow: elide; }
+        VerticalLayout { alignment: center; @children }
+    }
+}
+
+component Small inherits Drop {
+    in property <string> text;
+    callback clicked();
+    of: Of.button;
+    width: words.preferred-width + 28px;
+    height: 30px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    Stop { round: 15px; glass: root.id; press => { root.clicked(); } }
+    words := Label { text: root.text; font-size: 12px; color: P.ink-glass; }
+    Tap { clicked => { root.clicked(); } }
+}
+
+component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <string> label;
+    callback flip();
+    width: 50px;
+    height: 22px;
+    accessible-role: switch;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-label: root.label;
+    accessible-action-default => { root.flip(); }
+    Stop { x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; round: 14px; press => { root.flip(); } }
+    Toggle {
+        width: 100%;
+        height: 100%;
+        on: root.on;
+        TouchArea {
+            changed has-hover => { G.hover(parent.id, self.has-hover); }
+            moved => { G.drag(parent.id); }
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { G.grab(parent.id); }
+                if (e.button == PointerEventButton.left && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel)) {
+                    // 拖着走的、点一下的，该变成什么由玻璃的那颗钮说
+                    let to = G.drop(parent.id, e.kind == PointerEventKind.up);
+                    if (P.liquid) {
+                        if (to >= 0 && (to > 0.5) != root.on) { root.flip(); }
+                    } else if (e.kind == PointerEventKind.up && self.has-hover) { root.flip(); }
+                }
+            }
+        }
+    }
+}
+
+export component SetupWindow inherits Window {
+    width: 720px;
+    height: 500px;
+    no-frame: true;
+    resize-border-width: 0px;
+    background: P.base;
+    default-font-family: T.font;
+
+    in property <Page> page;
+    // 是卸载，不是安装
+    in property <bool> leaving;
+    in property <string> head;
+    in property <string> note;
+    // 两个按钮上的字，没有就是空的
+    in property <string> act;
+    in property <string> other;
+    // 装在哪里，能不能换
+    in property <string> place;
+    in property <bool> movable;
+    in-out property <bool> menu: true;
+    in-out property <bool> desktop;
+    // 连设置和历史记录一起删
+    in-out property <bool> wipe;
+    // 做了几分
+    in property <float> progress;
+    // 玻璃的着色器编好了：标题和线条画先出来，卡片和按钮等它好了再淡进来
+    in property <bool> glazed;
+    property <float> glaze: root.glazed ? 1 : 0;
+    animate glaze { duration: P.slow; easing: ease-out; }
+    // 窗口四周的细线和圆角
+    in property <bool> rim;
+    in property <length> round;
+
+    callback go();
+    callback back();
+    callback pick();
+    callback minimize();
+    callback shut();
+    callback window-menu(length, length);
+
+    public function use-light(on: bool) { Palette.color-scheme = on ? ColorScheme.light : ColorScheme.dark; }
+    // Esc：正在做的先取消，别的时候是关闭
+    public function leave() { if (root.page == Page.working) { root.back(); } else { root.shut(); } }
+    // 按过的按钮换页以后就没有了
+    changed page => { keys.focus(); }
+
+    // 第一帧要编译着色器，得几百毫秒；等它画出来再开始画线
+    property <bool> up;
+    Timer {
+        interval: 60ms;
+        running: !root.up;
+        triggered => { root.up = true; }
+    }
+    // 摆着几样可以挑的，还是只有进度和结果
+    property <float> open: root.page == Page.ready ? 1 : 0;
+    animate open { duration: P.slow; easing: ease-out-quint; }
+    property <length> listed: root.leaving ? 46px : 138px;
+
+    keys := FocusScope {
+        init => { self.focus(); }
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return) { root.go(); return accept; }
+            if (e.text == Key.Escape) { root.leave(); return accept; }
+            reject
+        }
+    }
+
+    WindowMoveArea {
+        TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { root.window-menu(self.mouse-x, self.mouse-y); }
+            }
+        }
+    }
+
+    // 还没画到的地方，淡淡的一条
+    ghost := Skyline {
+        y: line.y;
+        width: 100%;
+        height: line.height;
+        risen: 0;
+        opacity: root.page == Page.ready ? 0 : 0.16;
+        animate opacity { duration: P.slow; easing: ease-out; }
+    }
+    line := Skyline {
+        property <float> done: root.leaving ? 1 - root.progress : root.progress;
+        y: 44px + (1 - root.open) * 70px + (root.leaving ? root.open * 42px : 0px);
+        width: 100%;
+        height: 128px + (1 - root.open) * 22px;
+        drawn: !root.up ? 0 : root.page == Page.ready ? 1 : root.page == Page.working ? self.done : (root.page == Page.done) != root.leaving ? 1 : 0;
+        risen: !root.up ? 0 : root.page == Page.ready || (root.page == Page.done && !root.leaving) ? 1 : 0;
+        animate drawn { duration: P.still ? 0ms : root.page == Page.working ? 300ms : 1100ms; easing: root.page == Page.working ? ease-out-quad : ease-in-out-quad; }
+        animate risen { duration: P.still ? 0ms : root.page == Page.working ? 300ms : 900ms; delay: P.still || root.page == Page.working ? 0ms : 350ms; easing: ease-out-quint; }
+    }
+
+    // 屏幕阅读器读进度
+    if root.page == Page.working: Rectangle {
+        y: line.y;
+        width: 100%;
+        height: line.height;
+        accessible-role: progress-indicator;
+        accessible-label: root.head;
+        accessible-value: Math.round(root.progress * 100) + "%";
+    }
+
+    heading := Said {
+        y: line.y + line.height + 10px;
+        x: 60px;
+        width: parent.width - 120px;
+        height: 32px;
+        accessible-id: "role:heading";
+        accessible-live-region: AccessibleLiveness.polite;
+        says: root.head;
+        font-size: 22px;
+        font-weight: 600;
+    }
+    about := Said {
+        y: heading.y + heading.height + 6px;
+        x: 80px;
+        width: parent.width - 160px;
+        height: max(20px, self.preferred-height);
+        accessible-live-region: root.page == Page.trouble ? AccessibleLiveness.assertive : AccessibleLiveness.off;
+        says: root.note;
+        at-once: root.page == Page.working;
+        color: P.ink2;
+    }
+
+    property <length> under: about.y + about.height;
+    if root.open > 0.004 && root.glaze > 0: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: root.under + 20px;
+        width: 500px;
+        height: root.listed;
+        border-radius: P.r-card;
+        background: P.card;
+        opacity: root.open * root.glaze;
+        VerticalLayout {
+            if !root.leaving: Row {
+                ruled: false;
+                text: T.t("安装位置");
+                note: root.place;
+                if root.movable: Small { text: T.t("更改…"); clicked => { root.pick(); } }
+            }
+            if !root.leaving: Row {
+                text: T.t("添加到“开始”菜单");
+                Switch { label: T.t("添加到“开始”菜单"); on: root.menu; flip => { root.menu = !root.menu; } }
+            }
+            if !root.leaving: Row {
+                text: T.t("创建桌面快捷方式");
+                Switch { label: T.t("创建桌面快捷方式"); on: root.desktop; flip => { root.desktop = !root.desktop; } }
+            }
+            if root.leaving: Row {
+                ruled: false;
+                text: T.t("同时删除设置和历史记录");
+                Switch { label: T.t("同时删除设置和历史记录"); on: root.wipe; flip => { root.wipe = !root.wipe; } }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        y: root.under + 24px + root.open * (root.listed + 20px);
+        width: 100%;
+        height: 38px;
+        alignment: center;
+        spacing: 8px;
+        if root.act != "" && root.glaze > 0: Wide { shown: root.glaze; main: true; text: root.act; clicked => { root.go(); } }
+        if root.other != "" && root.glaze > 0: Wide { shown: root.glaze; text: root.other; clicked => { root.back(); } }
+    }
+
+    // 系统的两个按钮：按得到的地方到窗口的角上，玻璃只是看得见的那一块
+    if root.glaze > 0: Drop {
+        shown: root.glaze;
+        x: parent.width - 96px;
+        y: 8px;
+        width: 88px;
+        height: 32px;
+        HorizontalLayout {
+            x: 0;
+            y: -8px;
+            width: 96px;
+            height: 48px;
+            CaptionButton { label: T.t("最小化"); icon: "M0 5h10"; clicked => { root.minimize(); } }
+            CaptionButton { beside: 8px; label: T.t("关闭"); danger: true; icon: "M.5.5l9 9M9.500.5l-9 9"; clicked => { root.shut(); } }
+        }
+    }
+
+    // 都画完了：边上映出四周的那几块下一帧要用
+    if P.liquid && root.glaze > 0: Glass { of: last; width: 100%; height: 100%; border-radius: 0px; }
+
+    if root.rim: Rectangle {
+        x: -1px;
+        y: -1px;
+        width: parent.width + 2px;
+        height: parent.height + 2px;
+        border-radius: root.round > 0px ? root.round + 1px : 0px;
+        border-width: 2px;
+        border-color: #75757566;
+    }
+}

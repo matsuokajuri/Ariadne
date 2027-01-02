@@ -9,12 +9,14 @@ use std::path::{Path, PathBuf};
 
 use ariadne_lang::{ALL, Lang, entries, source};
 
-const FOLDERS: [&str; 5] = [
+const FOLDERS: [&str; 7] = [
     "ariadne-lang/src",
     "ariadne-read/src",
     "ariadne-codecs/src",
     "ariadne/src",
     "ariadne/ui",
+    "ariadne-setup/src",
+    "ariadne-setup/ui",
 ];
 
 /// 整个文件里的汉字都不是给用户看的：自动检查用的，和认文件内容、排版时要比对的。
@@ -43,6 +45,11 @@ const DATA: [&str; 19] = [
 
 /// 单独几处不翻译的：在哪个文件，开头是什么。
 const KEPT: &[(&str, &[&str])] = &[
+    // 自动检查时代替系统文件夹的几个文件夹。
+    (
+        "ariadne-setup/src/work.rs",
+        &["开始菜单", "桌面", "程序", "数据"],
+    ),
     // 数据来源的名字。
     ("ariadne-read/src/facts.rs", &["GeoNames"]),
     // 字体的示例文字。

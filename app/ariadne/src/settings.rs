@@ -36,7 +36,7 @@ pub struct Settings {
     /// 0 跟随系统，1 浅色，2 深色。
     pub theme: u8,
     pub mica: bool,
-    /// 按钮、菜单和面板的材质：0 看显卡，1 折射，2 只磨砂，3 不透明（见 `glass.rs`）。
+    /// 按钮、菜单和面板的材质：0 看显卡，1 折射，2 只磨砂，3 不透明（见 `glass/mod.rs`）。
     pub panes: u8,
     /// 界面的动画；系统关了动画效果，开着也没有。
     pub moves: bool,
@@ -657,7 +657,7 @@ fn sides(v: i32) -> String {
 const TONES: &[Key] = &[key!("跟随主题"), key!("白色"), key!("米黄"), key!("夜间")];
 const FLOWS: &[Key] = &[key!("连续滚动"), key!("单页"), key!("双页")];
 
-/// 按钮、菜单和面板的材质，见 `glass.rs`。
+/// 按钮、菜单和面板的材质，见 `glass/mod.rs`。
 pub const PANES: &[Key] = &[key!("自动"), key!("折射"), key!("毛玻璃"), key!("不透明")];
 
 use At::{App, Own};

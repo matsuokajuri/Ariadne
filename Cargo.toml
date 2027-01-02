@@ -288,6 +288,15 @@ lto = false
 codegen-units = 16
 debug = false
 
+# 安装程序：越小越好，解压的部分要快。怎么编见 `app/package.ps1`。
+[profile.setup]
+inherits = "release"
+opt-level = "s"
+debug = false
+
+[profile.setup.package.lzma-rust2]
+opt-level = 3
+
 # unrar_sys with Specular's handle-I/O patch to UnRAR (third_party/unrar_sys/patches): the
 # sandboxed decode host reads archives only through handles the app passes in.
 [patch.crates-io]

@@ -10429,3 +10429,175 @@ msgstr "감사 성공"
 msgctxt "事件日志"
 msgid "审核失败"
 msgstr "감사 실패"
+
+#: ariadne-setup/src/main.rs
+msgid "Ariadne 正在运行，请关闭后重试。"
+msgstr "Ariadne가 실행 중입니다. 종료한 후 다시 시도하세요."
+
+#: ariadne-setup/src/main.rs
+msgid "没有写入此文件夹的权限：\n{place}"
+msgstr "이 폴더에 쓸 수 있는 권한이 없습니다:\n{place}"
+
+#: ariadne-setup/src/main.rs
+msgid "磁盘空间不足。"
+msgstr "디스크 공간이 부족합니다."
+
+#: ariadne-setup/src/main.rs
+msgid "磁盘空间不足：需要 {need}，可用 {have}。"
+msgstr "디스크 공간이 부족합니다. 필요한 공간: {need}, 사용 가능한 공간: {have}."
+
+#: ariadne-setup/src/main.rs
+msgid "此电脑的处理器不支持 AVX2 指令集，无法运行 Ariadne。"
+msgstr "이 컴퓨터의 프로세서가 AVX2 명령을 지원하지 않아 Ariadne를 실행할 수 없습니다."
+
+#: ariadne-setup/src/main.rs
+msgid "此版本的 Windows 缺少媒体功能包，无法运行 Ariadne。请在 Windows 设置的“可选功能”中添加媒体功能包后重试。"
+msgstr "이 Windows 버전에는 미디어 기능 팩이 없어 Ariadne를 실행할 수 없습니다. Windows 설정의 “선택적 기능”에서 미디어 기능 팩을 추가한 후 다시 시도하세요."
+
+#: ariadne-setup/src/main.rs
+msgid "安装程序不完整或已损坏，请重新下载。"
+msgstr "설치 프로그램이 불완전하거나 손상되었습니다. 다시 다운로드하세요."
+
+#: ariadne-setup/src/main.rs
+msgid "已取消安装。"
+msgstr "설치가 취소되었습니다."
+
+#: ariadne-setup/src/main.rs
+msgid "无法显示界面：{why}\n\n是否继续卸载 Ariadne？"
+msgstr "인터페이스를 표시할 수 없습니다: {why}\n\nAriadne 제거를 계속하시겠습니까?"
+
+#: ariadne-setup/src/show.rs
+msgid "选择安装位置"
+msgstr "설치 위치 선택"
+
+#: ariadne-setup/src/show.rs
+msgid "版本 {version}"
+msgstr "버전 {version}"
+
+#: ariadne-setup/src/show.rs
+msgid "卸载 Ariadne"
+msgstr "Ariadne 제거"
+
+#: ariadne-setup/src/show.rs
+msgid "卸载"
+msgstr "제거"
+
+#: ariadne-setup/src/show.rs
+msgid "版本 {version}，需要 {size} 磁盘空间"
+msgstr "버전 {version}, 필요한 디스크 공간 {size}"
+
+#: ariadne-setup/src/show.rs
+msgid "安装 Ariadne"
+msgstr "Ariadne 설치"
+
+#: ariadne-setup/src/show.rs
+msgid "安装"
+msgstr "설치"
+
+#: ariadne-setup/src/show.rs
+msgid "将更新至版本 {version}"
+msgstr "버전 {version}(으)로 업데이트됩니다"
+
+#: ariadne-setup/src/show.rs
+msgid "更新 Ariadne"
+msgstr "Ariadne 업데이트"
+
+#: ariadne-setup/src/show.rs
+msgid "更新"
+msgstr "업데이트"
+
+#: ariadne-setup/src/show.rs
+msgid "当前版本 {old}，将更新至 {new}"
+msgstr "현재 버전 {old}, {new}(으)로 업데이트됩니다"
+
+#: ariadne-setup/src/show.rs
+msgid "已安装此版本：{version}"
+msgstr "이 버전이 이미 설치되어 있습니다: {version}"
+
+#: ariadne-setup/src/show.rs
+msgid "重新安装 Ariadne"
+msgstr "Ariadne 다시 설치"
+
+#: ariadne-setup/src/show.rs
+msgid "重新安装"
+msgstr "다시 설치"
+
+#: ariadne-setup/src/show.rs
+msgid "当前版本 {old}，将替换为较早的 {new}"
+msgstr "현재 버전 {old}, 이전 버전 {new}(으)로 대체됩니다"
+
+#: ariadne-setup/src/show.rs
+msgid "安装较早的版本"
+msgstr "이전 버전 설치"
+
+#: ariadne-setup/src/show.rs
+msgid "正在卸载…"
+msgstr "제거하는 중…"
+
+#: ariadne-setup/src/show.rs
+msgid "正在安装…"
+msgstr "설치하는 중…"
+
+#: ariadne-setup/src/show.rs
+msgid "正在更新…"
+msgstr "업데이트하는 중…"
+
+#: ariadne-setup/src/show.rs
+msgid "取消"
+msgstr "취소"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已安装"
+msgstr "Ariadne가 설치되었습니다"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已更新"
+msgstr "Ariadne가 업데이트되었습니다"
+
+#: ariadne-setup/src/show.rs
+msgid "打开 Ariadne"
+msgstr "Ariadne 열기"
+
+#: ariadne-setup/src/show.rs
+msgid "文件夹中还有其他文件，已保留：\n{place}"
+msgstr "폴더에 다른 파일이 있어 그대로 두었습니다:\n{place}"
+
+#: ariadne-setup/src/show.rs
+msgid "设置和历史记录已保留"
+msgstr "설정과 기록은 유지되었습니다"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已卸载"
+msgstr "Ariadne가 제거되었습니다"
+
+#: ariadne-setup/src/show.rs
+msgid "无法卸载 Ariadne"
+msgstr "Ariadne를 제거할 수 없습니다"
+
+#: ariadne-setup/src/show.rs
+msgid "无法安装 Ariadne"
+msgstr "Ariadne를 설치할 수 없습니다"
+
+#: ariadne-setup/src/show.rs
+msgid "重试"
+msgstr "다시 시도"
+
+#: ariadne-setup/ui/setup.slint
+msgid "安装位置"
+msgstr "설치 위치"
+
+#: ariadne-setup/ui/setup.slint
+msgid "更改…"
+msgstr "변경…"
+
+#: ariadne-setup/ui/setup.slint
+msgid "添加到“开始”菜单"
+msgstr "시작 메뉴에 추가"
+
+#: ariadne-setup/ui/setup.slint
+msgid "创建桌面快捷方式"
+msgstr "바탕 화면 바로 가기 만들기"
+
+#: ariadne-setup/ui/setup.slint
+msgid "同时删除设置和历史记录"
+msgstr "설정과 기록도 삭제"

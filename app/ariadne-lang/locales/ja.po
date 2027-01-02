@@ -10429,3 +10429,175 @@ msgstr "成功の監査"
 msgctxt "事件日志"
 msgid "审核失败"
 msgstr "失敗の監査"
+
+#: ariadne-setup/src/main.rs
+msgid "Ariadne 正在运行，请关闭后重试。"
+msgstr "Ariadne が実行中です。終了してから、もう一度お試しください。"
+
+#: ariadne-setup/src/main.rs
+msgid "没有写入此文件夹的权限：\n{place}"
+msgstr "このフォルダーへの書き込み権限がありません：\n{place}"
+
+#: ariadne-setup/src/main.rs
+msgid "磁盘空间不足。"
+msgstr "ディスクの空き領域が不足しています。"
+
+#: ariadne-setup/src/main.rs
+msgid "磁盘空间不足：需要 {need}，可用 {have}。"
+msgstr "ディスクの空き領域が不足しています。必要な領域は {need}、空き領域は {have} です。"
+
+#: ariadne-setup/src/main.rs
+msgid "此电脑的处理器不支持 AVX2 指令集，无法运行 Ariadne。"
+msgstr "このコンピューターのプロセッサは AVX2 命令に対応していないため、Ariadne を実行できません。"
+
+#: ariadne-setup/src/main.rs
+msgid "此版本的 Windows 缺少媒体功能包，无法运行 Ariadne。请在 Windows 设置的“可选功能”中添加媒体功能包后重试。"
+msgstr "このエディションの Windows にはメディア機能パックが含まれていないため、Ariadne を実行できません。Windows の設定の「オプション機能」でメディア機能パックを追加してから、もう一度お試しください。"
+
+#: ariadne-setup/src/main.rs
+msgid "安装程序不完整或已损坏，请重新下载。"
+msgstr "インストーラーが不完全か、破損しています。もう一度ダウンロードしてください。"
+
+#: ariadne-setup/src/main.rs
+msgid "已取消安装。"
+msgstr "インストールはキャンセルされました。"
+
+#: ariadne-setup/src/main.rs
+msgid "无法显示界面：{why}\n\n是否继续卸载 Ariadne？"
+msgstr "画面を表示できませんでした：{why}\n\nAriadne のアンインストールを続行しますか？"
+
+#: ariadne-setup/src/show.rs
+msgid "选择安装位置"
+msgstr "インストール先を選択"
+
+#: ariadne-setup/src/show.rs
+msgid "版本 {version}"
+msgstr "バージョン {version}"
+
+#: ariadne-setup/src/show.rs
+msgid "卸载 Ariadne"
+msgstr "Ariadne のアンインストール"
+
+#: ariadne-setup/src/show.rs
+msgid "卸载"
+msgstr "アンインストール"
+
+#: ariadne-setup/src/show.rs
+msgid "版本 {version}，需要 {size} 磁盘空间"
+msgstr "バージョン {version}、必要なディスク領域 {size}"
+
+#: ariadne-setup/src/show.rs
+msgid "安装 Ariadne"
+msgstr "Ariadne のインストール"
+
+#: ariadne-setup/src/show.rs
+msgid "安装"
+msgstr "インストール"
+
+#: ariadne-setup/src/show.rs
+msgid "将更新至版本 {version}"
+msgstr "バージョン {version} に更新します"
+
+#: ariadne-setup/src/show.rs
+msgid "更新 Ariadne"
+msgstr "Ariadne の更新"
+
+#: ariadne-setup/src/show.rs
+msgid "更新"
+msgstr "更新"
+
+#: ariadne-setup/src/show.rs
+msgid "当前版本 {old}，将更新至 {new}"
+msgstr "現在のバージョン {old} を {new} に更新します"
+
+#: ariadne-setup/src/show.rs
+msgid "已安装此版本：{version}"
+msgstr "このバージョンは既にインストールされています：{version}"
+
+#: ariadne-setup/src/show.rs
+msgid "重新安装 Ariadne"
+msgstr "Ariadne の再インストール"
+
+#: ariadne-setup/src/show.rs
+msgid "重新安装"
+msgstr "再インストール"
+
+#: ariadne-setup/src/show.rs
+msgid "当前版本 {old}，将替换为较早的 {new}"
+msgstr "現在のバージョン {old} を以前のバージョン {new} に置き換えます"
+
+#: ariadne-setup/src/show.rs
+msgid "安装较早的版本"
+msgstr "以前のバージョンをインストール"
+
+#: ariadne-setup/src/show.rs
+msgid "正在卸载…"
+msgstr "アンインストールしています…"
+
+#: ariadne-setup/src/show.rs
+msgid "正在安装…"
+msgstr "インストールしています…"
+
+#: ariadne-setup/src/show.rs
+msgid "正在更新…"
+msgstr "更新しています…"
+
+#: ariadne-setup/src/show.rs
+msgid "取消"
+msgstr "キャンセル"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已安装"
+msgstr "Ariadne をインストールしました"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已更新"
+msgstr "Ariadne を更新しました"
+
+#: ariadne-setup/src/show.rs
+msgid "打开 Ariadne"
+msgstr "Ariadne を開く"
+
+#: ariadne-setup/src/show.rs
+msgid "文件夹中还有其他文件，已保留：\n{place}"
+msgstr "フォルダーにほかのファイルがあるため、残しました：\n{place}"
+
+#: ariadne-setup/src/show.rs
+msgid "设置和历史记录已保留"
+msgstr "設定と履歴は残しました"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已卸载"
+msgstr "Ariadne をアンインストールしました"
+
+#: ariadne-setup/src/show.rs
+msgid "无法卸载 Ariadne"
+msgstr "Ariadne をアンインストールできませんでした"
+
+#: ariadne-setup/src/show.rs
+msgid "无法安装 Ariadne"
+msgstr "Ariadne をインストールできませんでした"
+
+#: ariadne-setup/src/show.rs
+msgid "重试"
+msgstr "再試行"
+
+#: ariadne-setup/ui/setup.slint
+msgid "安装位置"
+msgstr "インストール先"
+
+#: ariadne-setup/ui/setup.slint
+msgid "更改…"
+msgstr "変更…"
+
+#: ariadne-setup/ui/setup.slint
+msgid "添加到“开始”菜单"
+msgstr "スタート メニューに追加"
+
+#: ariadne-setup/ui/setup.slint
+msgid "创建桌面快捷方式"
+msgstr "デスクトップにショートカットを作成"
+
+#: ariadne-setup/ui/setup.slint
+msgid "同时删除设置和历史记录"
+msgstr "設定と履歴も削除する"

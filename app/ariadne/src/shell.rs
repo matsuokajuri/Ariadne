@@ -39,7 +39,7 @@ impl PartialOrd for Place {
 /// 资源管理器里隐藏的文件是不是也显示着。
 pub fn shows_hidden() -> bool {
     let at = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
-    system::number(at, "Hidden") == Some(1)
+    number(at, "Hidden") == Some(1)
 }
 
 /// 快捷方式换成它指着的；不是快捷方式、指着的不是文件，原样还回去。
@@ -65,7 +65,13 @@ pub fn is_away(_: &Path) -> bool {
 
 /// 当前用户的注册表里的一个数。
 pub fn number(at: &str, name: &str) -> Option<u32> {
-    system::number(at, name)
+    #[cfg(windows)]
+    return crate::registry::number(at, name);
+    #[cfg(not(windows))]
+    {
+        let _ = (at, name);
+        None
+    }
 }
 
 #[cfg(not(windows))]
@@ -74,10 +80,6 @@ mod system {
 
     pub fn key(_: &str) -> Vec<u8> {
         Vec::new()
-    }
-
-    pub fn number(_: &str, _: &str) -> Option<u32> {
-        None
     }
 
     pub fn target(_: &Path) -> Option<PathBuf> {
@@ -99,7 +101,6 @@ mod system {
         CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
         CoUninitialize, IPersistFile, STGM_READ,
     };
-    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
     use windows::core::{HSTRING, Interface, PCWSTR};
 
@@ -127,23 +128,6 @@ mod system {
         let mut bytes: Vec<u8> = out.into_iter().flat_map(u16::to_ne_bytes).collect();
         bytes.truncate(n);
         bytes
-    }
-
-    pub fn number(at: &str, name: &str) -> Option<u32> {
-        let (mut value, mut size) = (0u32, size_of::<u32>() as u32);
-        // SAFETY: 两个名字都以零结尾；只要四个字节的数，写进 `value`，`size` 说的就是它的大小。
-        let r = unsafe {
-            RegGetValueW(
-                HKEY_CURRENT_USER,
-                &HSTRING::from(at),
-                &HSTRING::from(name),
-                RRF_RT_REG_DWORD,
-                None,
-                Some((&raw mut value).cast()),
-                Some(&raw mut size),
-            )
-        };
-        r.is_ok().then_some(value)
     }
 
     pub fn target(link: &Path) -> Option<PathBuf> {

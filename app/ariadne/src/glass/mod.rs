@@ -34,7 +34,8 @@ use std::time::{Duration, Instant};
 
 use slint::wgpu_30::wgpu;
 
-pub use pipes::prepare;
+#[allow(unused_imports)]
+pub use pipes::{few_made, prepare, prepare_few};
 pub use stage::{Look, install, uninstall};
 use stage::{Sort, Trial, pane};
 

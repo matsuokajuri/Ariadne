@@ -1,0 +1,92 @@
+[package]
+name = "ariadne-setup"
+version = "0.1.0"
+edition.workspace = true
+license = "GPL-3.0-only"
+publish = false
+repository = "https://github.com/matsuokajuri/Ariadne"
+description = "Ariadne 的安装和卸载程序"
+default-run = "ariadne-setup"
+
+# 安装、卸载和打包要做的事；测试都在这里。
+[lib]
+path = "src/lib.rs"
+
+# 界面。玻璃和窗口的代码是 `app/ariadne` 的，在那边测。
+[[bin]]
+name = "ariadne-setup"
+path = "src/main.rs"
+test = false
+bench = false
+
+[[bin]]
+name = "ariadne-pack"
+path = "src/bin/pack.rs"
+test = false
+bench = false
+
+[dependencies]
+ariadne-lang = { path = "../ariadne-lang" }
+specular-thread = { path = "../../crates/specular-thread" }
+bytemuck = "1"
+# 压得最小的那种，`zip` 用的也是它；解压不经过 C 代码。
+lzma-rust2 = "0.21"
+pollster = "0.4"
+rfd = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 只用来问系统版本。
+sysinfo = { version = "0.39", default-features = false, features = ["system"] }
+# 界面和 `app/ariadne` 用的是同一套，版本也要一样。
+slint = { version = "1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-femtovg-wgpu",
+    "unstable-wgpu-30",
+    "unstable-winit-030",
+    "unstable-fontique-012",
+    "accessibility",
+] }
+i-slint-renderer-femtovg = { version = "=1.19.1", features = ["unstable-wgpu-30"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    # 窗口自己的圆角和云母（`app/ariadne/src/frame/corner.rs`）。
+    "Foundation",
+    "Foundation_Collections",
+    "Foundation_Numerics",
+    "Graphics_Effects",
+    "System_Power",
+    "UI_Composition_Desktop",
+    "UI_ViewManagement",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Registry",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Composition",
+    "Win32_System_WinRT_Graphics_Direct2D",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-core = "0.62"
+windows-numerics = "0.3"
+
+[features]
+# 自动检查：所有会动到的地方都换成一个临时文件夹里的（src/work.rs 的 `World`）。
+script = []
+
+[build-dependencies]
+slint-build = "1.19.1"
+embed-resource = "3.0.11"
+
+[lints]
+workspace = true

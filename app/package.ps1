@@ -1,15 +1,21 @@
-﻿# 打包：把编译好的程序和许可证放到一起，压成免安装版。
+﻿# 打包：把编译好的程序和许可证放到一起，压成免安装版，再做一个安装程序。
 #
 #   pwsh app/package.ps1                                       用 target\dist 里的，放进 target\package
 #   pwsh app/package.ps1 -From D:\build\dist -To D:\out
 #   pwsh app/package.ps1 -Ghostscript D:\gs                     gswin64c.exe 在别处
+#
+# 安装程序的外壳另外编，按最普通的处理器来，这样在 Ariadne 运行不了的电脑上也能说明原因：
+#
+#   $env:RUSTFLAGS = '-C target-feature=+crt-static'; cargo build --profile setup -p ariadne-setup; $env:RUSTFLAGS = $null
 #
 # 免安装版旁边有 ariadne-data 文件夹，设置和记录就都存在那里（src/memory.rs）。
 param(
     [string]$From = "$PSScriptRoot\..\target\dist",
     [string]$To = "$PSScriptRoot\..\target\package",
     # 里面要有 gswin64c.exe 和 gswin64c-LICENSE.txt；没有就不带，看不了 EPS、PS 和旧版 AI。
-    [string]$Ghostscript = $From
+    [string]$Ghostscript = $From,
+    # 里面要有 ariadne-setup.exe 和 ariadne-pack.exe；没有就只做免安装版。
+    [string]$Setup = "$PSScriptRoot\..\target\setup"
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..").Path
@@ -54,6 +60,17 @@ if (Test-Path $zip) { Remove-Item $zip }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($own, $zip, 'Optimal', $true)
 Remove-Item -Recurse "$own\ariadne-data"
+
+$stub = "$Setup\ariadne-setup.exe"
+if (Test-Path $stub) {
+    $its = (Get-Item $stub).VersionInfo.ProductVersion
+    if ($its -ne $version) { throw "安装程序的版本是 $its，Ariadne 的是 $version" }
+    # 压缩级别 9：打包慢一点，文件小一点，安装一样快。
+    & "$Setup\ariadne-pack.exe" $stub $version 9 "$To\Ariadne-$version-x64-setup.exe" (Get-ChildItem $own -File).FullName
+    if ($LASTEXITCODE) { throw '没有做成安装程序' }
+} else {
+    Write-Warning '没有 ariadne-setup.exe，只做了免安装版'
+}
 
 Get-ChildItem $To -File -Include *.zip, *.exe -Recurse -Depth 0 | ForEach-Object {
     '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name

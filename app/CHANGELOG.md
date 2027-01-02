@@ -13,6 +13,7 @@ What changed in each version, newest first. The `CHANGELOG.md` in the root folde
 - 只读：不编辑、不转换、不重命名，也不在文件所在的文件夹中写入任何内容。
 - 界面支持 20 种语言，阿拉伯语界面从右向左排列。
 - “设置 → 关于”中可以检查更新、反馈问题和查看崩溃记录。自动检查更新可以关闭。
+- 提供安装程序：只为当前用户安装，不需要管理员权限；卸载时不留下文件和注册表项，设置和历史记录可以选择保留。
 - 提供免安装版：设置和记录保存在程序旁边的 `ariadne-data` 文件夹中。
 
 The first version.
@@ -21,4 +22,5 @@ The first version.
 - Read-only: it never edits, converts or renames files, and writes nothing to the folders they are in.
 - The interface is available in 20 languages; the Arabic interface runs from right to left.
 - Settings → About can check for updates, report a problem and show the crash records. Automatic update checks can be turned off.
+- An installer sets it up for the current user only, without administrator rights. Uninstalling leaves no files or registry entries; settings and history can be kept.
 - A portable edition keeps its settings and records in the `ariadne-data` folder beside the program.

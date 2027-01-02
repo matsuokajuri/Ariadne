@@ -4,6 +4,7 @@ import { T } from "words.slint";
 import { ListView } from "std-widgets.slint";
 import { P, Icons, Icon, Label, Keycap, IconButton, Slider, Stop, RowStop, Keys, Move, Swap, Float, Glass, Drop, Tap } from "parts.slint";
 import { Kinds, Tile } from "kinds.slint";
+import { Skyline, Wide } from "first.slint";
 import { SpeedButton, Volume } from "desks.slint";
 import { Desk, Lock, Tune, Look } from "types.slint";
 
@@ -805,22 +806,6 @@ export component Unlock inherits Rise {
     Label { accessible-live-region: AccessibleLiveness.assertive; height: 20px; text: Lock.busy ? T.t("正在打开…") : Lock.tries > 0 ? T.t("密码错误，请重试") : " "; color: Lock.busy ? P.ink2 : #d63031; horizontal-alignment: center; }
 }
 
-// 居中的大按钮
-component Wide inherits Drop {
-    in property <string> text;
-    in property <bool> main;
-    callback clicked();
-    width: max(128px, words.preferred-width + 40px);
-    height: 38px;
-    accent: root.main;
-    accessible-role: button;
-    accessible-label: root.text;
-    accessible-action-default => { root.clicked(); }
-    Stop { over: root.main; round: 19px; press => { root.clicked(); } }
-    words := Label { text: root.text; color: root.main ? P.on-accent : P.ink; font-weight: root.main ? 600 : 400; }
-    ta := Tap { clicked => { root.clicked(); } }
-}
-
 // 没能打开：为什么，接下来能做什么
 export component Trouble inherits Rise {
     in property <string> why;
@@ -855,11 +840,11 @@ export component Trouble inherits Rise {
     }
 }
 
-// 图标上的那一笔拉成横幅：山、声波、一行行的字，从左往右画出来，太阳再升起来
-component Horizon inherits Rectangle {
+// 横幅从左往右画出来，太阳再升起来
+component Horizon inherits Skyline {
     property <bool> up;
-    property <float> drawn: root.up ? 1 : 0;
-    property <float> risen: root.up ? 1 : 0;
+    drawn: root.up ? 1 : 0;
+    risen: root.up ? 1 : 0;
     animate drawn { duration: P.still ? 0ms : 1100ms; easing: ease-in-out-quad; }
     animate risen { duration: P.still ? 0ms : 900ms; delay: P.still ? 0ms : 350ms; easing: ease-out-quint; }
     // 第一帧要编译着色器，得几百毫秒；等它画出来再开始，不然一睁眼已经画了一半
@@ -867,36 +852,6 @@ component Horizon inherits Rectangle {
         interval: 60ms;
         running: !root.up;
         triggered => { root.up = true; }
-    }
-    property <length> wide: root.height * 5;
-    property <length> left: (root.width - root.wide) / 2;
-    property <float> unit: root.height / 240px;
-    Rectangle {
-        x: root.left + (606px - 21px) * root.unit;
-        y: (30px + 26px * (1 - root.risen)) * root.unit;
-        width: 42px * root.unit;
-        height: self.width;
-        border-radius: self.width / 2;
-        background: P.sun;
-        opacity: root.risen;
-    }
-    Rectangle {
-        x: 0;
-        width: root.width * root.drawn;
-        clip: true;
-        Path {
-            x: root.left;
-            width: root.wide;
-            height: root.height;
-            viewbox-width: 1200;
-            viewbox-height: 240;
-            fill: transparent;
-            stroke: @linear-gradient(90deg, P.ink.with-alpha(0%) 4%, P.ink 30%, P.ink 72%, P.ink.with-alpha(0%) 96%);
-            stroke-width: max(2px, 3px * root.unit);
-            stroke-line-cap: round;
-            stroke-line-join: round;
-            commands: "M0 128L363.6 128.0A16.0 16.0 0 0 0 376.8 121.1L427.0 48.4A13.0 13.0 0 0 1 447.9 47.7L473.5 79.8A9.0 9.0 0 0 0 487.1 80.3L508.9 56.8A12.0 12.0 0 0 1 527.5 58.1L572.8 122.1A14.0 14.0 0 0 0 584.2 128.0L592.3 128.0A6.0 6.0 0 0 0 597.7 124.7L604.0 112.0A7.0 7.0 0 0 1 617.0 113.1L622.6 132.5A7.0 7.0 0 0 0 636.1 132.2L642.7 104.5A7.0 7.0 0 0 1 656.4 104.7L663.7 139.7A7.0 7.0 0 0 0 677.3 139.9L682.9 116.9A7.0 7.0 0 0 1 696.4 116.5L702.5 136.3A5.9 5.9 0 0 0 713.0 138.0L717.6 131.4A8.0 8.0 0 0 1 724.2 128.0L876 128A17 17 0 0 1 876 162L664 162A17 17 0 0 0 664 196L1200 196";
-        }
     }
 }
 

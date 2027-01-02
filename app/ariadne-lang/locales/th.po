@@ -10429,3 +10429,175 @@ msgstr "การตรวจสอบสำเร็จ"
 msgctxt "事件日志"
 msgid "审核失败"
 msgstr "การตรวจสอบล้มเหลว"
+
+#: ariadne-setup/src/main.rs
+msgid "Ariadne 正在运行，请关闭后重试。"
+msgstr "Ariadne กำลังทำงานอยู่ โปรดปิดแล้วลองอีกครั้ง"
+
+#: ariadne-setup/src/main.rs
+msgid "没有写入此文件夹的权限：\n{place}"
+msgstr "คุณไม่มีสิทธิ์เขียนลงในโฟลเดอร์นี้:\n{place}"
+
+#: ariadne-setup/src/main.rs
+msgid "磁盘空间不足。"
+msgstr "เนื้อที่ดิสก์ไม่เพียงพอ"
+
+#: ariadne-setup/src/main.rs
+msgid "磁盘空间不足：需要 {need}，可用 {have}。"
+msgstr "เนื้อที่ดิสก์ไม่เพียงพอ: ต้องการ {need} มีอยู่ {have}"
+
+#: ariadne-setup/src/main.rs
+msgid "此电脑的处理器不支持 AVX2 指令集，无法运行 Ariadne。"
+msgstr "โปรเซสเซอร์ของคอมพิวเตอร์เครื่องนี้ไม่รองรับชุดคำสั่ง AVX2 จึงเรียกใช้ Ariadne ไม่ได้"
+
+#: ariadne-setup/src/main.rs
+msgid "此版本的 Windows 缺少媒体功能包，无法运行 Ariadne。请在 Windows 设置的“可选功能”中添加媒体功能包后重试。"
+msgstr "Windows รุ่นนี้ไม่มี Media Feature Pack จึงเรียกใช้ Ariadne ไม่ได้ โปรดเพิ่ม Media Feature Pack ที่ “ฟีเจอร์เพิ่มเติม” ในการตั้งค่า Windows แล้วลองอีกครั้ง"
+
+#: ariadne-setup/src/main.rs
+msgid "安装程序不完整或已损坏，请重新下载。"
+msgstr "ตัวติดตั้งไม่สมบูรณ์หรือเสียหาย โปรดดาวน์โหลดใหม่"
+
+#: ariadne-setup/src/main.rs
+msgid "已取消安装。"
+msgstr "ยกเลิกการติดตั้งแล้ว"
+
+#: ariadne-setup/src/main.rs
+msgid "无法显示界面：{why}\n\n是否继续卸载 Ariadne？"
+msgstr "แสดงอินเทอร์เฟซไม่ได้: {why}\n\nต้องการถอนการติดตั้ง Ariadne ต่อหรือไม่"
+
+#: ariadne-setup/src/show.rs
+msgid "选择安装位置"
+msgstr "เลือกตำแหน่งที่ติดตั้ง"
+
+#: ariadne-setup/src/show.rs
+msgid "版本 {version}"
+msgstr "เวอร์ชัน {version}"
+
+#: ariadne-setup/src/show.rs
+msgid "卸载 Ariadne"
+msgstr "ถอนการติดตั้ง Ariadne"
+
+#: ariadne-setup/src/show.rs
+msgid "卸载"
+msgstr "ถอนการติดตั้ง"
+
+#: ariadne-setup/src/show.rs
+msgid "版本 {version}，需要 {size} 磁盘空间"
+msgstr "เวอร์ชัน {version} ต้องใช้เนื้อที่ดิสก์ {size}"
+
+#: ariadne-setup/src/show.rs
+msgid "安装 Ariadne"
+msgstr "ติดตั้ง Ariadne"
+
+#: ariadne-setup/src/show.rs
+msgid "安装"
+msgstr "ติดตั้ง"
+
+#: ariadne-setup/src/show.rs
+msgid "将更新至版本 {version}"
+msgstr "จะอัปเดตเป็นเวอร์ชัน {version}"
+
+#: ariadne-setup/src/show.rs
+msgid "更新 Ariadne"
+msgstr "อัปเดต Ariadne"
+
+#: ariadne-setup/src/show.rs
+msgid "更新"
+msgstr "อัปเดต"
+
+#: ariadne-setup/src/show.rs
+msgid "当前版本 {old}，将更新至 {new}"
+msgstr "เวอร์ชันปัจจุบัน {old} จะอัปเดตเป็น {new}"
+
+#: ariadne-setup/src/show.rs
+msgid "已安装此版本：{version}"
+msgstr "ติดตั้งเวอร์ชันนี้ไว้แล้ว: {version}"
+
+#: ariadne-setup/src/show.rs
+msgid "重新安装 Ariadne"
+msgstr "ติดตั้ง Ariadne ใหม่"
+
+#: ariadne-setup/src/show.rs
+msgid "重新安装"
+msgstr "ติดตั้งใหม่"
+
+#: ariadne-setup/src/show.rs
+msgid "当前版本 {old}，将替换为较早的 {new}"
+msgstr "เวอร์ชันปัจจุบัน {old} จะถูกแทนที่ด้วยเวอร์ชันเก่ากว่า {new}"
+
+#: ariadne-setup/src/show.rs
+msgid "安装较早的版本"
+msgstr "ติดตั้งเวอร์ชันเก่ากว่า"
+
+#: ariadne-setup/src/show.rs
+msgid "正在卸载…"
+msgstr "กำลังถอนการติดตั้ง…"
+
+#: ariadne-setup/src/show.rs
+msgid "正在安装…"
+msgstr "กำลังติดตั้ง…"
+
+#: ariadne-setup/src/show.rs
+msgid "正在更新…"
+msgstr "กำลังอัปเดต…"
+
+#: ariadne-setup/src/show.rs
+msgid "取消"
+msgstr "ยกเลิก"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已安装"
+msgstr "ติดตั้ง Ariadne แล้ว"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已更新"
+msgstr "อัปเดต Ariadne แล้ว"
+
+#: ariadne-setup/src/show.rs
+msgid "打开 Ariadne"
+msgstr "เปิด Ariadne"
+
+#: ariadne-setup/src/show.rs
+msgid "文件夹中还有其他文件，已保留：\n{place}"
+msgstr "โฟลเดอร์มีไฟล์อื่นอยู่ จึงเก็บไว้:\n{place}"
+
+#: ariadne-setup/src/show.rs
+msgid "设置和历史记录已保留"
+msgstr "เก็บการตั้งค่าและประวัติไว้แล้ว"
+
+#: ariadne-setup/src/show.rs
+msgid "Ariadne 已卸载"
+msgstr "ถอนการติดตั้ง Ariadne แล้ว"
+
+#: ariadne-setup/src/show.rs
+msgid "无法卸载 Ariadne"
+msgstr "ถอนการติดตั้ง Ariadne ไม่ได้"
+
+#: ariadne-setup/src/show.rs
+msgid "无法安装 Ariadne"
+msgstr "ติดตั้ง Ariadne ไม่ได้"
+
+#: ariadne-setup/src/show.rs
+msgid "重试"
+msgstr "ลองอีกครั้ง"
+
+#: ariadne-setup/ui/setup.slint
+msgid "安装位置"
+msgstr "ตำแหน่งที่ติดตั้ง"
+
+#: ariadne-setup/ui/setup.slint
+msgid "更改…"
+msgstr "เปลี่ยน…"
+
+#: ariadne-setup/ui/setup.slint
+msgid "添加到“开始”菜单"
+msgstr "เพิ่มลงในเมนูเริ่ม"
+
+#: ariadne-setup/ui/setup.slint
+msgid "创建桌面快捷方式"
+msgstr "สร้างทางลัดบนเดสก์ท็อป"
+
+#: ariadne-setup/ui/setup.slint
+msgid "同时删除设置和历史记录"
+msgstr "ลบการตั้งค่าและประวัติด้วย"

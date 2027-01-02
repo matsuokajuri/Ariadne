@@ -52,17 +52,57 @@ static MAIN: Mutex<Option<Arc<Pipes>>> = Mutex::new(None);
 
 /// 有了显卡就先编起来，编过的不再编。`bends` 是玻璃要不要折射。
 pub fn prepare(device: &wgpu::Device, bends: bool) {
-    let pipes = {
-        let mut main = MAIN.lock().unwrap_or_else(PoisonError::into_inner);
-        match &*main {
-            Some(p) if p.device == *device => Arc::clone(p),
-            _ => Arc::clone(main.insert(Arc::new(Pipes::new(device)))),
-        }
-    };
-    if pipes.begun[usize::from(bends)].swap(true, Ordering::Relaxed) {
-        return;
+    let pipes = main(device);
+    if !pipes.begun[usize::from(bends)].swap(true, Ordering::Relaxed) {
+        make(pipes, likely(bends));
     }
-    let todo: Arc<[Key]> = likely(bends).into();
+}
+
+/// 只编按钮和开关用得到的，最慢的在前。安装程序只有这两样，没有地方留着编好的，每次都要编。
+#[allow(dead_code)]
+pub fn prepare_few(device: &wgpu::Device) {
+    make(main(device), few());
+}
+
+/// [`prepare_few`] 的都编好了没有。
+#[allow(dead_code)]
+pub fn few_made() -> bool {
+    let main = MAIN.lock().unwrap_or_else(PoisonError::into_inner);
+    main.as_ref().is_some_and(|p| {
+        let made = p.made.lock().unwrap_or_else(PoisonError::into_inner);
+        let done = |k: &Key| made.get(k).is_some_and(|c| c.get().is_some());
+        few().iter().all(done)
+    })
+}
+
+fn few() -> Vec<Key> {
+    let lit = Parts {
+        lit: true,
+        ..Parts::default()
+    };
+    let face = Parts { face: true, ..lit };
+    let plain = Parts { lit: false, ..face };
+    let mut keys = vec![(WINDOW, Pipe::Lens(face))];
+    keys.extend(["half_", "thrown", "laid"].map(|p| (WINDOW, Pipe::Page(p))));
+    keys.extend(["shrunk", "mirrored"].map(|p| (PLAIN, Pipe::Page(p))));
+    keys.push((WINDOW, Pipe::Knob));
+    let more = [lit, plain];
+    keys.extend(more.map(|p| (WINDOW, Pipe::Lens(p))));
+    keys
+}
+
+/// 窗口的那一套，还没有就建起来。
+fn main(device: &wgpu::Device) -> Arc<Pipes> {
+    let mut main = MAIN.lock().unwrap_or_else(PoisonError::into_inner);
+    match &*main {
+        Some(p) if p.device == *device => Arc::clone(p),
+        _ => Arc::clone(main.insert(Arc::new(Pipes::new(device)))),
+    }
+}
+
+/// 在后台编。
+fn make(pipes: Arc<Pipes>, todo: Vec<Key>) {
+    let todo: Arc<[Key]> = todo.into();
     let next = Arc::new(AtomicUsize::new(0));
     let hands = std::thread::available_parallelism().map_or(1, |n| n.get() / 2);
     for _ in 0..hands.clamp(1, HANDS) {

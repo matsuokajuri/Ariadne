@@ -97,7 +97,7 @@ struct Saved {
     /// 平时在屏幕上的哪里：左、上、宽、高，屏幕的像素。
     #[serde(skip_serializing_if = "Option::is_none")]
     spot: Option<[i32; 4]>,
-    /// 在哪块显卡上，用得起哪种玻璃，见 `glass.rs`。
+    /// 在哪块显卡上，用得起哪种玻璃，见 `glass/mod.rs`。
     #[serde(skip_serializing_if = "Option::is_none")]
     glass: Option<(String, u8)>,
     /// 检查更新。
