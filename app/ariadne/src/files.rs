@@ -383,10 +383,6 @@ pub fn is_midi(p: &Path) -> bool {
     extension(p).is_some_and(|e| song(SOUND[1].list, &e) || song(SOUND[6].list, &e))
 }
 
-pub fn is_lyrics(p: &Path) -> bool {
-    extension(p).is_some_and(|e| e == "lrc")
-}
-
 /// 要不要当视频接着放：不是图，不是歌，也不是文档。
 pub fn is_video(p: &Path) -> bool {
     match classes(p) {

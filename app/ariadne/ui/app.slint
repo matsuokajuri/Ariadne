@@ -7,7 +7,7 @@ import { ListView, Palette } from "std-widgets.slint";
 import { G, Moves, Of } from "glass.slint";
 import { P, Keys, Icons, Icon, Move, Spring, Pop, Blur, Glass, Drop, Group, Pane, Float, Mark, Label, IconButton, Lacks, MainButton, Stepper, Slider, CaptionButton, Menu, MenuRow, MenuStep, MenuLine, Hint, Scroller, Segments, Stop, Shape } from "parts.slint";
 import { Desk, Choice, Coding, Leaf, Tick, Curve, Trail, Fault, Thumb, Film, Fact, Head, Doc, Cells, Side, Find, Edit, Lock, Tune, Look, NoteRow, NoteSpot, Remarks } from "types.slint";
-import { Track, Lyric, Caption, Picture, Piece, Captions, Haze, Song, Sung, TrackList, Welcome, Trouble, Unlock } from "pages.slint";
+import { Track, Lyric, Caption, Picture, Piece, Captions, Haze, Song, Sheet, TrackList, Welcome, Trouble, Unlock } from "pages.slint";
 import { Kinds, Tile } from "kinds.slint";
 import { Reader, Said, Rail, PageField, FindBar } from "reader.slint";
 import { Table, SpotBar } from "table.slint";
@@ -177,6 +177,13 @@ export component AppWindow inherits Window {
     // 正唱第几句；-1 是还没开口
     in property <int> lyric-at: -1;
     in property <bool> lyrics-timed;
+    // 画好的歌词；音乐页上整列往下移了多少，不折行时最长的一句多宽；MIDI 页上两排多高
+    in property <image> lyric-picture;
+    in property <length> lyric-shift;
+    in property <length> lyric-wide;
+    in property <length> lyric-high;
+    out property <length> lyrics-w: max(root.song-span * 0.3, min(root.song-span * 0.56 - 24px, root.lyric-wide));
+    out property <length> lyrics-h: stage.height - 16px;
     in property <int> order;
     in property <image> roll;
     in property <[KeyName]> key-names;
@@ -230,7 +237,7 @@ export component AppWindow inherits Window {
     property <bool> list-shown: root.song-list && root.tracks.length > 1 && !root.full && root.width - root.panel-w >= 900px;
     out property <length> page-w: stage.width - (root.list-shown ? 316px : 0px);
     // 音乐页：窗口大，封面和字也大；屏幕太宽的时候不摊开，摆在中间
-    property <float> song-scale: max(1, min(1.7, min(root.page-w / 1180px, stage.height / 700px)));
+    out property <float> song-scale: max(1, min(1.7, min(root.page-w / 1180px, stage.height / 700px)));
     property <length> song-span: min(root.page-w, max(1180px, stage.height * 1.7));
     // 有歌词时封面让出一半地方；下面还要放歌名和播放的按钮
     out property <length> cover-side: max(88px, min(380px * root.song-scale, min(root.lyrics.length > 0 ? root.song-span * 0.44 - 48px : root.page-w - 96px, stage.height - 270px - 60px * root.song-scale)));
@@ -260,6 +267,7 @@ export component AppWindow inherits Window {
     callback pick-sub(int);
     callback pick-voice(int);
     callback pick-lyric(int);
+    callback roll-lyrics(length);
     callback pick-chapter(int);
     callback pick-part(int);
     callback pick-way(int);
@@ -500,15 +508,16 @@ export component AppWindow inherits Window {
                 x: 0;
                 y: parent.height - self.height;
                 width: root.page-w;
-                height: sung.preferred-height + 64px;
+                height: root.lyric-high + 64px;
                 background: @linear-gradient(0deg, #000000c8 0%, #00000090 60%, #00000000 100%);
-                sung := Sung {
+                Sheet {
                     x: 72px;
                     y: parent.height - self.height - 16px;
                     width: parent.width - 96px;
-                    height: self.preferred-height;
-                    lines: root.lyrics;
-                    at: root.lyric-at;
+                    height: root.lyric-high;
+                    picture: root.lyric-picture;
+                    accessible-role: text;
+                    accessible-label: root.lyrics[root.lyric-at].text;
                 }
             }
         }
@@ -612,7 +621,11 @@ export component AppWindow inherits Window {
             lyrics: root.lyrics;
             lyric-at: root.lyric-at;
             lyrics-timed: root.lyrics-timed;
+            lyric-picture: root.lyric-picture;
+            lyric-shift: root.lyric-shift;
+            sing: root.lyrics-w;
             pick-lyric(i) => { root.pick-lyric(i); }
+            roll-lyrics(by) => { root.roll-lyrics(by); }
             menu(x, y) => { root.menu-at(11, x - stage.absolute-position.x, y - stage.absolute-position.y); }
             playing: root.playing;
             can-play: root.can-play;

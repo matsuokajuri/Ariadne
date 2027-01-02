@@ -152,6 +152,25 @@ pub struct Type {
 }
 
 impl Type {
+    pub(crate) fn fresh() -> Type {
+        Type {
+            fonts: context(),
+            layout: LayoutContext::new(),
+            han: home().tag,
+            known: HashMap::new(),
+            accented: HashMap::new(),
+        }
+    }
+
+    /// 界面换了语言，汉字的字形也换。
+    pub(crate) fn follow(&mut self) {
+        let home = home();
+        if self.han != home.tag {
+            self.han = home.tag;
+            prefer(&mut self.fonts.collection, "Hani", home.sans);
+        }
+    }
+
     /// 这一家里最平常的那个：字体文件和它是文件里的第几个。
     pub(crate) fn plain_face(&mut self, family: &str) -> Option<(fontique::Blob<u8>, u32)> {
         let f = self.fonts.collection.family_by_name(family)?;
@@ -272,26 +291,14 @@ fn word_line(fonts: &mut FontContext, family: &str) -> Option<f32> {
     Some(1.3 * (f32::from(os2.us_win_ascent()) + f32::from(os2.us_win_descent())) / em)
 }
 
-/// 排字机，全程序一台。
+/// 排字机，文档合用一台。
 pub fn setter() -> MutexGuard<'static, Type> {
-    static TYPE: LazyLock<Mutex<Type>> = LazyLock::new(|| {
-        Mutex::new(Type {
-            fonts: context(),
-            layout: LayoutContext::new(),
-            han: home().tag,
-            known: HashMap::new(),
-            accented: HashMap::new(),
-        })
-    });
+    static TYPE: LazyLock<Mutex<Type>> = LazyLock::new(|| Mutex::new(Type::fresh()));
     // 排坏了一份文档不影响下一份：字体表没有写坏的可能。
     let mut t = TYPE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let home = home();
-    if t.han != home.tag {
-        t.han = home.tag;
-        prefer(&mut t.fonts.collection, "Hani", home.sans);
-    }
+    t.follow();
     t
 }
 

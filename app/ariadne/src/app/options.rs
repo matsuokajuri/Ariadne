@@ -1558,8 +1558,6 @@ impl App {
             0,
         ));
         look.set_sub_below(set.sub_place == 1);
-        look.set_lyrics(set.lyric_scale());
-        look.set_translate(set.lyric_more);
         look.set_pixels(set.pixels);
         look.set_checker(set.backdrop == settings::CHECKER);
         if look.get_checks().size().width == 0 {

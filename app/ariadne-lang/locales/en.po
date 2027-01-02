@@ -6768,6 +6768,22 @@ msgstr "Frosted"
 msgid "不透明"
 msgstr "Opaque"
 
+#: ariadne/src/settings.rs
+msgid "逐字显示歌词"
+msgstr "Show lyrics word by word"
+
+#: ariadne/src/settings.rs
+msgid "仅适用于包含逐字时间信息的歌词"
+msgstr "Only for lyrics with timing for each word"
+
+#: ariadne/src/settings.rs
+msgid "显示歌词发音"
+msgstr "Show lyrics pronunciation"
+
+#: ariadne/src/settings.rs
+msgid "歌词文件提供的罗马字、拼音等"
+msgstr "Romaji, pinyin and the like, if the lyrics file provides them"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "No audio output device was found"
@@ -10601,3 +10617,7 @@ msgstr "Create a desktop shortcut"
 #: ariadne-setup/ui/setup.slint
 msgid "同时删除设置和历史记录"
 msgstr "Also delete settings and history"
+
+#: ariadne/src/app/sing.rs
+msgid "此歌词文件已加密，无法读取"
+msgstr "This lyrics file is encrypted and cannot be read"

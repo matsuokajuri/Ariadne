@@ -409,6 +409,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     on!(on_pick_sub, |a, i| a.pick_sub(i));
     on!(on_pick_voice, |a, i| a.pick_voice(i));
     on!(on_pick_lyric, |a, i| a.pick_lyric(i));
+    on!(on_roll_lyrics, |a, by| a.roll_lyrics(by));
     on!(on_pick_chapter, |a, i| a.pick_chapter(i));
     on!(on_pick_part, |a, i| a.pick_tab(i));
     on!(on_pick_way, |a, i| a.pick_way(i));

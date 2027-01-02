@@ -113,6 +113,10 @@ pub struct Settings {
     pub voice: u8,
     pub lyric_size: u8,
     pub lyric_more: bool,
+    /// 罗马字、拼音。
+    pub lyric_sound: bool,
+    /// 词一个一个地亮。
+    pub lyric_words: bool,
     /// MIDI 用的音色库；空的是自己找，找不到用自带的。
     pub soundfont: String,
 
@@ -231,6 +235,8 @@ impl Default for Settings {
             voice: 0,
             lyric_size: 1,
             lyric_more: true,
+            lyric_sound: false,
+            lyric_words: true,
             soundfont: String::new(),
 
             sub_lang: 0,
@@ -1169,10 +1175,22 @@ pub const TABS: &[Tab] = &[
                         ),
                     ),
                     row(
+                        "lyric_words",
+                        key!("逐字显示歌词"),
+                        key!("仅适用于包含逐字时间信息的歌词"),
+                        Switch(Own(|s| &mut s.lyric_words)),
+                    ),
+                    row(
                         "lyric_more",
                         key!("显示歌词翻译"),
                         Key(""),
                         Switch(Own(|s| &mut s.lyric_more)),
+                    ),
+                    row(
+                        "lyric_sound",
+                        key!("显示歌词发音"),
+                        key!("歌词文件提供的罗马字、拼音等"),
+                        Switch(Own(|s| &mut s.lyric_sound)),
                     ),
                     row(
                         "soundfont",

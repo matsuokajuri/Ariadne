@@ -6768,6 +6768,22 @@ msgstr "Satinato"
 msgid "不透明"
 msgstr "Opaco"
 
+#: ariadne/src/settings.rs
+msgid "逐字显示歌词"
+msgstr "Mostra il testo del brano parola per parola"
+
+#: ariadne/src/settings.rs
+msgid "仅适用于包含逐字时间信息的歌词"
+msgstr "Solo per i testi con i tempi delle singole parole"
+
+#: ariadne/src/settings.rs
+msgid "显示歌词发音"
+msgstr "Mostra la pronuncia del testo del brano"
+
+#: ariadne/src/settings.rs
+msgid "歌词文件提供的罗马字、拼音等"
+msgstr "Rōmaji, pinyin ecc., se presenti nel file del testo"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "Nessun dispositivo di output audio trovato"
@@ -10601,3 +10617,7 @@ msgstr "Crea un collegamento sul desktop"
 #: ariadne-setup/ui/setup.slint
 msgid "同时删除设置和历史记录"
 msgstr "Elimina anche le impostazioni e la cronologia"
+
+#: ariadne/src/app/sing.rs
+msgid "此歌词文件已加密，无法读取"
+msgstr "Questo file di testo è crittografato e non può essere letto"

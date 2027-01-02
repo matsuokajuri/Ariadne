@@ -6768,6 +6768,22 @@ msgstr "毛玻璃"
 msgid "不透明"
 msgstr "不透明"
 
+#: ariadne/src/settings.rs
+msgid "逐字显示歌词"
+msgstr "逐字顯示歌詞"
+
+#: ariadne/src/settings.rs
+msgid "仅适用于包含逐字时间信息的歌词"
+msgstr "僅適用於包含逐字時間資訊的歌詞"
+
+#: ariadne/src/settings.rs
+msgid "显示歌词发音"
+msgstr "顯示歌詞發音"
+
+#: ariadne/src/settings.rs
+msgid "歌词文件提供的罗马字、拼音等"
+msgstr "歌詞檔案提供的羅馬字、拼音等"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "找不到音訊輸出裝置"
@@ -10601,3 +10617,7 @@ msgstr "建立桌面捷徑"
 #: ariadne-setup/ui/setup.slint
 msgid "同时删除设置和历史记录"
 msgstr "同時刪除設定和歷程記錄"
+
+#: ariadne/src/app/sing.rs
+msgid "此歌词文件已加密，无法读取"
+msgstr "此歌詞檔案已加密，無法讀取"

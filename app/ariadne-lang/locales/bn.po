@@ -6768,6 +6768,22 @@ msgstr "ঘষা কাচ"
 msgid "不透明"
 msgstr "অস্বচ্ছ"
 
+#: ariadne/src/settings.rs
+msgid "逐字显示歌词"
+msgstr "গানের কথা শব্দ ধরে ধরে দেখান"
+
+#: ariadne/src/settings.rs
+msgid "仅适用于包含逐字时间信息的歌词"
+msgstr "শুধু সেই গানের কথার জন্য, যেখানে প্রতিটি শব্দের সময় দেওয়া আছে"
+
+#: ariadne/src/settings.rs
+msgid "显示歌词发音"
+msgstr "গানের কথার উচ্চারণ দেখান"
+
+#: ariadne/src/settings.rs
+msgid "歌词文件提供的罗马字、拼音等"
+msgstr "গানের কথার ফাইলে দেওয়া রোমাজি, পিনয়িন ইত্যাদি"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "কোনো অডিও আউটপুট ডিভাইস পাওয়া যায়নি"
@@ -10601,3 +10617,7 @@ msgstr "ডেস্কটপে শর্টকাট তৈরি করুন
 #: ariadne-setup/ui/setup.slint
 msgid "同时删除设置和历史记录"
 msgstr "সেটিংস ও ইতিহাসও মুছুন"
+
+#: ariadne/src/app/sing.rs
+msgid "此歌词文件已加密，无法读取"
+msgstr "গানের কথার এই ফাইলটি এনক্রিপ্ট করা, তাই পড়া যাবে না"

@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 use super::*;
 use crate::Picture;
-use crate::faces::Faces;
 use crate::text::Tongue;
 
 /// 加密的声音，编码的位置上写着这个。
@@ -812,8 +811,9 @@ impl App {
         } else {
             (t.as_secs_f64() / d.as_secs_f64()) as f32
         });
-        if let Some(w) = self.song().and_then(|s| s.words.as_ref()) {
-            ui.set_lyric_at(w.at(t.as_secs_f64()).map_or(-1, |i| i as i32));
+        let sung = self.lyric_at(t.as_secs_f64());
+        if ui.get_lyric_at() != sung {
+            ui.set_lyric_at(sung);
         }
         if !self.marks.is_empty() {
             // 时间落在刚好开头的那一帧上，也算进了这一章。
@@ -1422,50 +1422,6 @@ impl App {
                     ..Choice::default()
                 },
             )));
-    }
-
-    // --- 歌词 ---
-
-    pub(super) fn add_lyrics(&mut self, file: &Path) {
-        let Some(words) = Words::read(file) else {
-            return self.toast(t!("无法读取此歌词文件"));
-        };
-        if !words.timed && self.roll().is_some() {
-            return self.toast(t!("此歌词文件没有时间信息，无法随 MIDI 乐曲显示"));
-        }
-        if let Some(s) = self.item.as_mut().and_then(|i| i.song.as_mut()) {
-            s.words = Some(words);
-        }
-        self.show_lyrics();
-        self.layout();
-        self.show_transport(Instant::now());
-        self.toast(t!("已载入歌词"));
-    }
-
-    pub(super) fn show_lyrics(&self) {
-        let ui = self.ui();
-        let words = self.song().and_then(|s| s.words.as_ref());
-        let lines = || words.iter().flat_map(|w| &w.lines);
-        let faces = Faces::of(lines().flat_map(|l| [l.text.as_str(), l.more.as_str()]));
-        ui.set_lyric_at(-1);
-        ui.set_lyrics_timed(words.is_some_and(|w| w.timed));
-        ui.set_lyrics(ModelRc::new(VecModel::from_iter(lines().map(|l| Lyric {
-            text: l.text.as_str().into(),
-            font: faces.line(&l.text).into(),
-            more: l.more.as_str().into(),
-            more_font: faces.line(&l.more).into(),
-        }))));
-    }
-
-    /// 点了第 `row` 句：从那里唱。
-    pub fn pick_lyric(&mut self, row: i32) {
-        let at = usize::try_from(row)
-            .ok()
-            .and_then(|i| self.song()?.words.as_ref()?.start(i));
-        if let (Some(t), Some(p)) = (at, &mut self.playing) {
-            p.seek(Duration::from_secs_f64(t));
-            self.tick();
-        }
     }
 
     // --- 音量 ---

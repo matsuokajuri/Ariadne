@@ -30,6 +30,10 @@ specular-mol = { path = "../../crates/formats/specular-mol" }
 specular-neuro = { path = "../../crates/formats/specular-neuro" }
 # 把选中的字、正看着的图片放进剪贴板；Slint 的输入框用的也是它。
 arboard = { version = "3.7", default-features = false, features = ["image-data"] }
+# 歌词：TTML，酷狗歌词里的翻译，把一个词拆成字。
+base64 = "0.23"
+roxmltree = "0.21"
+unicode-segmentation = "1"
 bytemuck = "1"
 cpal = "0.17.3"
 encoding_rs = "0.8"

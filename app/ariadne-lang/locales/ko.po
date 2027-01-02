@@ -6768,6 +6768,22 @@ msgstr "반투명 유리"
 msgid "不透明"
 msgstr "불투명"
 
+#: ariadne/src/settings.rs
+msgid "逐字显示歌词"
+msgstr "가사를 단어별로 표시"
+
+#: ariadne/src/settings.rs
+msgid "仅适用于包含逐字时间信息的歌词"
+msgstr "단어별 시간 정보가 있는 가사에만 적용됩니다"
+
+#: ariadne/src/settings.rs
+msgid "显示歌词发音"
+msgstr "가사 발음 표시"
+
+#: ariadne/src/settings.rs
+msgid "歌词文件提供的罗马字、拼音等"
+msgstr "가사 파일에 포함된 로마자, 병음 등"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "오디오 출력 장치를 찾을 수 없습니다"
@@ -10601,3 +10617,7 @@ msgstr "바탕 화면 바로 가기 만들기"
 #: ariadne-setup/ui/setup.slint
 msgid "同时删除设置和历史记录"
 msgstr "설정과 기록도 삭제"
+
+#: ariadne/src/app/sing.rs
+msgid "此歌词文件已加密，无法读取"
+msgstr "이 가사 파일은 암호화되어 있어 읽을 수 없습니다"

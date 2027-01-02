@@ -50,6 +50,7 @@ pub mod links;
 mod live;
 pub mod live_photo;
 mod loose;
+pub mod lyric;
 mod lzx;
 mod mail;
 mod maps;
@@ -128,6 +129,7 @@ pub use office::review;
 pub use office::table::{Hits, Jump, Lines, Plan, Spot, Table, Tally};
 pub use permit::forbids_copying;
 pub use plain::{Leaf, Taste, set_leaf, set_taste};
+pub use sealed::is_lyric as is_sealed_lyric;
 pub use shape::{
     Shape, has_notes, line, lines, notes, presents, raw, rows, shape, table, write_with,
 };
@@ -414,7 +416,8 @@ fn own(source: &Arc<Source>) -> Option<Result<Arc<dyn Session>>> {
             Some(office::iwork::open(source))
         }
         // 字幕和歌词单独打开，就是一份文字。
-        "srt" | "vtt" | "ass" | "ssa" | "lrc" | "smi" | "sami" | "sbv" | "mpl" => as_text(source),
+        "srt" | "vtt" | "ass" | "ssa" | "lrc" | "smi" | "sami" | "sbv" | "mpl" | "elrc"
+        | "lrcx" | "spl" | "yrc" | "krc" | "lys" | "lyl" | "lqe" => as_text(source),
         "csv" => Some(office::csv::open(Arc::clone(source), Format::Csv)),
         "tsv" | "tab" => Some(office::csv::open(Arc::clone(source), Format::Tsv)),
         "dif" | "slk" | "sylk" => office::exchange::open(source),

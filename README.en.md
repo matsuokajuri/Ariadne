@@ -89,6 +89,7 @@ In addition, video controls appear over the picture and hide when the mouse is s
 - **Comments and tracked changes**: the comments in PDF, Word and PowerPoint documents are listed on the left; click one to go to it. Documents with tracked changes can be switched between “Final version” and “Show changes”.
 - **Password-protected documents**: enter the password to view encrypted PDF and Office documents. Passwords are not written to disk.
 - **Subtitles**: embedded and external SRT, ASS and Blu-ray graphical subtitles are supported, and the text encoding is detected automatically. ASS subtitles keep their original position, colors and animation.
+- **Lyrics**: reads the lyrics file with the same name as the song and lyrics embedded in it, in LRC, TTML, YRC, QRC, LYS, LQE, SRT, ASS and other formats. Files with timing for each word are shown word by word, and translation, pronunciation and ruby text can be shown as well. Encrypted lyrics files cannot be read.
 - **Text encoding**: the encoding of text files, tables and web pages is detected automatically and can also be set manually. The choice is remembered for each file.
 - **Audio tracks and speed**: switching audio tracks does not interrupt the picture. The playback speed ranges from 0.5× to 3×, with the pitch unchanged.
 - **Resuming**: the position in long videos, audiobooks, documents and e-books is remembered, together with the selected subtitles and audio track.

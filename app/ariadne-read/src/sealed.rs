@@ -32,7 +32,20 @@ fn by(ext: &str, head: &[u8]) -> Option<&'static str> {
     })
 }
 
+/// 加了密的歌词：酷狗的开头写着，QQ 音乐的不是文字，或者是一长串十六进制的数。
+pub fn is_lyric(ext: &str, b: &[u8]) -> bool {
+    let words = || str::from_utf8(b).is_ok_and(|s| s.contains(['[', '<']));
+    match ext {
+        "krc" => b.starts_with(b"krc1"),
+        "qrc" => !b.is_empty() && !words(),
+        _ => false,
+    }
+}
+
 pub fn why(ext: &str, b: &[u8]) -> Option<DecodeError> {
+    if is_lyric(ext, b) {
+        return Some(crate::told(t!("此歌词文件已加密，无法读取")));
+    }
     // 证书连同私钥：打开要密码。
     if matches!(ext, "p12" | "pfx") && b.starts_with(&[0x30]) {
         return Some(crate::told(t!("文件保存证书和私钥，受密码保护，无法显示")));
@@ -98,6 +111,9 @@ mod tests {
         assert_eq!(by("flac", b"fLaC"), None);
         assert_eq!(by("", b""), None);
         assert!(why("ncm", b"CTENFDAM").is_some());
+        assert!(why("krc", b"krc1\x01\x02").is_some() && why("krc", b"[0,1]<0,1,0>a").is_none());
+        assert!(is_lyric("qrc", b"\x98\x25\xB0\xAC") && is_lyric("qrc", b"9825B0ACE3028368"));
+        assert!(!is_lyric("qrc", b"[0,1]a(0,1)") && !is_lyric("lrc", b"\x98"));
         assert!(whose("甲.PZF".as_ref()).is_some() && whose("甲.xyz".as_ref()).is_none());
     }
 }

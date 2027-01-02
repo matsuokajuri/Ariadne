@@ -13,6 +13,7 @@ use specular_core::{
 use ariadne_read::PEAK;
 use ariadne_read::pixels::Glow;
 
+use crate::lyrics::paint::Painter;
 use crate::roll::Quad;
 use crate::shine::Lit;
 
@@ -55,6 +56,7 @@ pub struct Gpu {
     out: Outputs,
     lit: Vec<Lit>,
     quads: Option<Quads>,
+    singer: Option<Painter>,
 }
 
 /// 往显卡传画面用的内存，几块轮流写。每帧现开的话，DX12 上 4K 的一帧要花十几毫秒，会丢帧。
@@ -161,11 +163,18 @@ impl Gpu {
             out: Outputs::default(),
             lit: Vec::new(),
             quads: None,
+            singer: None,
         }
     }
 
     pub fn device(&self) -> (&wgpu::Device, &wgpu::Queue) {
         (&self.device, &self.queue)
+    }
+
+    /// 画歌词的。
+    pub fn singer(&mut self) -> &mut Painter {
+        self.singer
+            .get_or_insert_with(|| Painter::new(&self.device, &self.queue))
     }
 
     /// 按顺序叠画方块（见 [Quad]），底色是 `back`。

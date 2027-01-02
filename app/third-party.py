@@ -34,6 +34,8 @@ HEAD = """# Ariadne 使用的第三方代码
 - 玻璃材质和控件、菜单的动画逐行移植自
   [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) 及其所引的项目（MIT），见
   [`liquid-glass.txt`](ariadne/licenses/liquid-glass.txt)；
+- 歌词的滚动和逐字显示效果移植自 [Lyriplume](https://github.com/matsuokajuri/Lyriplume)（MIT），见
+  [`lyriplume.txt`](ariadne/licenses/lyriplume.txt)；
 - 参照其他项目写成的部分：Publisher 参照 libmspub（MPL-2.0），PowerPoint 95 和 4.0 参照 libmwaw
   （MPL-2.0 或 LGPL-2.1-or-later），Project 参照 mpp-reader（LGPL-3.0-or-later），具体见各文件开头。
 

@@ -9,6 +9,21 @@ pub(crate) struct Syllable {
     pub bytes: Vec<u8>,
 }
 
+/// A line of the words.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Verse {
+    /// The microsecond it starts.
+    pub at: u64,
+    /// Without UTF-8 in the file: a character a byte, for the caller to tell the encoding.
+    pub text: String,
+    /// Its syllables: the microsecond each starts, and how many of the file's bytes come
+    /// before it (bytes of `text` when that is UTF-8, else its characters).
+    pub marks: Vec<(u64, usize)>,
+}
+
+/// When each syllable of a line begins, and at which byte.
+type Marks = Vec<(u64, usize)>;
+
 /// Lines longer than this end at a space when the file marks no line ends itself.
 const LONG: usize = 36;
 /// A rest between two syllables that ends a line then (microseconds).
@@ -28,12 +43,8 @@ fn opens(s: &Syllable) -> bool {
     }
 }
 
-/// The lines, each with the microsecond it starts; `karaoke`: the file says it is one.
-pub(crate) fn lines(
-    all: &[Syllable],
-    karaoke: bool,
-    time_of: impl Fn(u64) -> u64,
-) -> Vec<(u64, String)> {
+/// The lines in the order they are sung; `karaoke`: the file says it is one.
+pub(crate) fn lines(all: &[Syllable], karaoke: bool, time_of: impl Fn(u64) -> u64) -> Vec<Verse> {
     // One track's events of one kind: the words are often there twice, as text and as lyrics.
     let mut kinds: Vec<(bool, u16)> = all.iter().map(|s| (s.lyric, s.track)).collect();
     kinds.sort_unstable();
@@ -65,13 +76,17 @@ pub(crate) fn lines(
     // Whole words without a space anywhere: "-" ends the part of a word.
     let latin = !spaced && words.iter().all(|s| s.bytes.is_ascii());
 
-    let mut out: Vec<(u64, Vec<u8>)> = Vec::new();
+    let mut out: Vec<(Marks, Vec<u8>)> = Vec::new();
     let mut line: Vec<u8> = Vec::new();
-    let (mut start, mut last) = (0, 0);
-    let mut end = |line: &mut Vec<u8>, start: u64| {
+    let mut marks = Marks::new();
+    let mut last = 0;
+    let mut end = |line: &mut Vec<u8>, marks: &mut Marks| {
         let text = line.trim_ascii();
+        let marks = std::mem::take(marks);
         if !text.is_empty() && out.len() < MOST {
-            out.push((start, text.to_vec()));
+            let cut = line.len() - line.trim_ascii_start().len();
+            let inside = marks.iter().map(|m| (m.0, m.1.saturating_sub(cut)));
+            out.push((inside.filter(|m| m.1 < text.len()).collect(), text.to_vec()));
         }
         line.clear();
     };
@@ -80,7 +95,7 @@ pub(crate) fn lines(
         let mut b = &s.bytes[..];
         let full = line.len() >= LONG && (!spaced || line.ends_with(b" ") || b.starts_with(b" "));
         if opens(s) || !marked && (full || us > last + REST) {
-            end(&mut line, start);
+            end(&mut line, &mut marks);
         }
         if opens(s) {
             b = &b[1..];
@@ -89,37 +104,45 @@ pub(crate) fn lines(
         // Both kinds of line end are used, and sometimes text goes on after one.
         for (i, part) in b.split(|c| BREAKS.contains(c)).enumerate() {
             if i > 0 {
-                end(&mut line, start);
+                end(&mut line, &mut marks);
             }
             if part.is_empty() {
                 continue;
             }
             if line.is_empty() {
-                start = us;
             } else if latin && line.ends_with(b"-") {
                 line.pop();
             } else if latin {
                 line.push(b' ');
             }
+            // A syllable that is only a space belongs to the one before it.
+            if !part.trim_ascii().is_empty() || marks.is_empty() {
+                marks.push((us, line.len()));
+            }
             line.extend_from_slice(part);
         }
     }
-    end(&mut line, start);
-    // One encoding for the whole song; without UTF-8, a character a byte, for the caller to
-    // tell which it is.
+    end(&mut line, &mut marks);
+    // One encoding for the whole song.
     let utf8 = out.iter().all(|l| std::str::from_utf8(&l.1).is_ok());
     let text = |b: Vec<u8>| match utf8 {
         true => String::from_utf8(b).unwrap_or_default(),
         false => b.iter().map(|&c| char::from(c)).collect(),
     };
-    out.into_iter().map(|(t, b)| (t, text(b))).collect()
+    out.into_iter()
+        .map(|(marks, b)| Verse {
+            at: marks.first().map_or(0, |m| m.0),
+            text: text(b),
+            marks,
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn sung(lyric: bool, words: &[&[u8]]) -> Vec<(u64, String)> {
+    fn sung(lyric: bool, words: &[&[u8]]) -> Vec<Verse> {
         let all: Vec<Syllable> = words
             .iter()
             .zip(0..)
@@ -133,8 +156,8 @@ mod tests {
         lines(&all, false, |t| t * 1000)
     }
 
-    fn is(got: Vec<(u64, String)>, want: &[(u64, &str)]) {
-        let got: Vec<(u64, &str)> = got.iter().map(|l| (l.0, l.1.as_str())).collect();
+    fn is(got: Vec<Verse>, want: &[(u64, &str)]) {
+        let got: Vec<(u64, &str)> = got.iter().map(|l| (l.at, l.text.as_str())).collect();
         assert_eq!(got, want);
     }
 
@@ -171,7 +194,19 @@ mod tests {
         is(sung(true, &w), &[(0, "lala land")]);
         let long: Vec<&[u8]> = vec![b"word "; 20];
         let l = sung(true, &long);
-        assert!(l.len() == 3 && l.iter().all(|l| l.1.len() < 45), "{l:?}");
+        assert!(l.len() == 3 && l.iter().all(|l| l.text.len() < 45), "{l:?}");
+    }
+
+    #[test]
+    fn syllables_keep_their_times() {
+        let w: [&[u8]; 5] = [b"\\ Hel", b"lo", b" ", b"world", b"/Sec"];
+        let l = sung(false, &w);
+        assert_eq!(l[0].text, "Hello world");
+        assert_eq!(l[0].marks, [(0, 0), (1000, 3), (3000, 6)]);
+        assert_eq!((l[1].at, &l[1].marks[..]), (4000, &[(4000, 0)][..]));
+        // Without a space anywhere, the words get one between them.
+        let l = sung(true, &[b"la-", b"la", b"land"]);
+        assert_eq!(l[0].marks, [(0, 0), (1000, 2), (2000, 5)]);
     }
 
     #[test]

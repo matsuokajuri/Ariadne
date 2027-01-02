@@ -7,7 +7,7 @@
 //! comment), and karaoke lyrics (`.kar`: text events with `/` and `\` line breaks, `@`
 //! lines naming the song).
 
-use crate::sung::Syllable;
+use crate::sung::{Syllable, Verse};
 use crate::{Result, bad};
 
 /// A channel event's kind.
@@ -54,8 +54,8 @@ pub struct Song {
     pub length_us: u64,
     /// Fields by the sound tags' keys ("title", "copyright", "comment").
     pub info: Vec<(&'static str, String)>,
-    /// Karaoke or lyric lines, with the microsecond each starts.
-    pub lyrics: Vec<(u64, String)>,
+    /// Karaoke or lyric lines.
+    pub lyrics: Vec<Verse>,
     pub notes: usize,
     /// Channels that play notes.
     pub channels_used: u16,

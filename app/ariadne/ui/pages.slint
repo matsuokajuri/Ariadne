@@ -15,11 +15,11 @@ export struct Track {
 
 // 一句歌词，和它的翻译
 export struct Lyric {
+    // 屏幕阅读器念的；间奏是空的
     text: string,
-    // 空的就用界面的字体
-    font: string,
-    more: string,
-    more-font: string,
+    // 在整列里的上边和高
+    top: length,
+    high: length,
 }
 
 // 字幕里样式相同的一小段
@@ -211,160 +211,67 @@ export component Captions inherits Rectangle {
     }
 }
 
-// 钢琴卷帘上的歌词：正唱的一句，底下是接着的一句
-export component Sung inherits VerticalLayout {
-    in property <[Lyric]> lines;
-    in property <int> at;
-    property <Lyric> now: root.lines[root.at];
-    property <Lyric> next: root.lines[root.at + 1];
-    alignment: end;
-    spacing: 6px;
-    Text {
-        text: root.at >= 0 ? root.now.text : "";
-        font-family: root.now.font;
-        font-size: 26px * Look.lyrics;
-        font-weight: 600;
-        color: white;
-        stroke: #000000b0;
-        stroke-width: 3px;
-        stroke-style: outside;
-        horizontal-alignment: center;
-        wrap: word-wrap;
-    }
-    if root.at >= 0 && root.now.more != "" && Look.translate: Text {
-        text: root.now.more;
-        font-family: root.now.more-font;
-        font-size: 17px * Look.lyrics;
-        color: white;
-        stroke: #000000b0;
-        stroke-width: 3px;
-        stroke-style: outside;
-        horizontal-alignment: center;
-        wrap: word-wrap;
-    }
-    Text {
-        text: root.at + 1 < root.lines.length ? root.next.text : "";
-        font-family: root.next.font;
-        font-size: 17px * Look.lyrics;
-        color: #c4c9ce;
-        stroke: #000000b0;
-        stroke-width: 3px;
-        stroke-style: outside;
-        horizontal-alignment: center;
-        wrap: word-wrap;
+// 画好的歌词，对准屏幕的像素摆，不然字是虚的
+export component Sheet inherits Rectangle {
+    // 图里已经分好左右
+    property <bool> ltr: true;
+    in property <image> picture;
+    Image {
+        x: round(root.absolute-position.x / 1phx) * 1phx - root.absolute-position.x;
+        y: round(root.absolute-position.y / 1phx) * 1phx - root.absolute-position.y;
+        width: self.source.width * 1phx;
+        height: self.source.height * 1phx;
+        source: root.picture;
     }
 }
 
-component LyricLine inherits Rectangle {
-    in property <Lyric> line;
-    in property <float> scale: 1;
-    in property <bool> current;
-    in property <bool> timed;
-    callback picked();
-    callback menu(length, length);
-    accessible-role: button;
-    accessible-label: root.line.text + (root.line.more != "" && Look.translate ? "\n" + root.line.more : "");
-    accessible-enabled: root.timed;
-    accessible-checkable: root.current;
-    accessible-checked: root.current;
-    accessible-action-default => { if (root.timed) { root.picked(); } }
-    Rectangle {
-        border-radius: P.r-card;
-        background: !root.timed ? transparent : ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
-        animate background { duration: P.quick; easing: ease-out; }
-    }
-    VerticalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
-        padding-top: 9px;
-        padding-bottom: 9px;
-        spacing: 4px;
-        Label {
-            text: root.line.text;
-            font-family: root.line.font;
-            font-size: 18px * Look.lyrics * root.scale;
-            font-weight: 600;
-            wrap: word-wrap;
-            color: root.current || !root.timed ? P.ink : P.ink.with-alpha(42%);
-            animate color { duration: P.glide; easing: ease-out; }
-        }
-        if root.line.more != "" && Look.translate: Label {
-            text: root.line.more;
-            font-family: root.line.more-font;
-            font-size: 14px * Look.lyrics * root.scale;
-            wrap: word-wrap;
-            color: root.current || !root.timed ? P.ink2 : P.ink2.transparentize(45%);
-        }
-    }
-    ta := TouchArea {
-        clicked => { if (root.timed) { root.picked(); } }
-        pointer-event(e) => {
-            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) { root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
-        }
-    }
-}
-
-// 歌词：正唱的那句停在中间偏上，滚轮能翻看，三秒不动又跟上
+// 歌词：正唱的那句停在中间偏上，滚轮能翻看，三秒不动又跟上。字是 src/lyrics 画的，
+// 这里每句放一个框，能点、能念
 component Lyrics inherits Rectangle {
     in property <[Lyric]> lines;
-    in property <float> scale: 1;
+    in property <image> picture;
+    // 整列往下移了多少
+    in property <length> shift;
     in property <int> at;
     in property <bool> timed;
-    // 不折行时最长的一句有多宽
-    out property <length> natural: column.preferred-width;
     callback pick(int);
+    callback roll(length);
     callback menu(length, length);
     clip: true;
-    property <length> center: root.height * 0.42;
-    // 正唱的那句的中线，从第一句的上边算起
-    property <length> middle;
-    property <bool> browsing;
-    property <length> browsed;
-    property <bool> free: root.browsing || !root.timed;
-    // 翻看时最多露到哪儿
-    property <length> highest: root.timed ? root.center : 40px;
-    property <length> lowest: root.timed ? root.center - column.height : min(40px, root.height - column.height - 40px);
-    changed lines => { root.browsing = false; root.browsed = root.highest; root.middle = 0px; }
-    changed at => { if (root.at < 0) { root.middle = 0px; } }
-    Timer {
-        interval: 3s;
-        running: root.browsing;
-        triggered => { root.browsing = false; }
-    }
     TouchArea {
-        scroll-event(e) => {
-            if (!root.free) { root.browsed = root.center - root.middle; }
-            root.browsed = max(root.lowest, min(root.highest, root.browsed + e.delta-y * 1.5));
-            root.browsing = false;
-            root.browsing = root.timed;
-            accept
-        }
+        scroll-event(e) => { root.roll(e.delta-y); accept }
         pointer-event(e) => {
             if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) { root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
         }
     }
-    column := VerticalLayout {
-        x: 0;
-        y: root.free ? max(root.lowest, min(root.highest, root.browsed)) : root.center - root.middle;
+    for l[i] in root.lines: row := Rectangle {
+        y: l.top + root.shift;
         width: root.width;
-        // 只有几句时也不摊开，原文和翻译挨着
-        height: self.preferred-height;
-        animate y { duration: P.still ? 0ms : root.free ? 100ms : 480ms; easing: ease-out-quint; }
-        for l[i] in root.lines: line := LyricLine {
-            property <length> mid: self.y + self.height / 2;
-            property <length> off: abs(self.mid + column.y - root.height / 2);
-            line: l;
-            scale: root.scale;
-            timed: root.timed;
-            current: root.timed && i == root.at;
+        height: l.high;
+        property <length> off: abs(self.y + self.height / 2 - root.height / 2);
+        property <bool> seen: self.off < root.height / 2;
+        if l.text != "" && row.seen: Rectangle {
+            accessible-role: button;
+            accessible-label: l.text;
+            accessible-enabled: root.timed;
+            accessible-checkable: i == root.at;
+            accessible-checked: i == root.at;
+            accessible-action-default => { if (root.timed) { root.pick(i); } }
             // 上下两头渐渐隐去
-            opacity: max(0, min(1, (root.height / 2 - self.off) / 56px));
-            changed current => { if (self.current) { root.middle = self.mid; } }
-            changed mid => { if (self.current) { root.middle = self.mid; } }
-            picked => { root.browsing = false; root.pick(i); }
-            menu(x, y) => { root.menu(x, y); }
+            opacity: max(0, min(1, (root.height / 2 - row.off) / 56px));
+            border-radius: P.r-card;
+            background: !root.timed ? transparent : ta.pressed ? P.press : ta.has-hover ? P.hover : transparent;
+            animate background { duration: P.quick; easing: ease-out; }
+            ta := TouchArea {
+                clicked => { if (root.timed) { root.pick(i); } }
+                scroll-event(e) => { root.roll(e.delta-y); accept }
+                pointer-event(e) => {
+                    if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) { root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+                }
+            }
         }
     }
+    Sheet { width: 100%; height: 100%; picture: root.picture; }
 }
 
 // 一张画，换了就从旧的化到新的
@@ -428,8 +335,7 @@ export component Song inherits Rectangle {
     in property <length> side;
     in property <float> aspect: 1;
     // 歌词占多宽：句子短就窄一些，两栏合起来摆在中间
-    property <length> natural;
-    property <length> sing: max(root.span * 0.3, min(root.span * 0.56 - 24px, root.natural));
+    in property <length> sing;
     property <length> left: (root.room - root.span * 0.44 - root.sing - 24px) / 2;
     in property <string> name;
     in property <string> artist;
@@ -437,7 +343,10 @@ export component Song inherits Rectangle {
     in property <[Lyric]> lyrics;
     in property <int> lyric-at;
     in property <bool> lyrics-timed;
+    in property <image> lyric-picture;
+    in property <length> lyric-shift;
     callback pick-lyric(int);
+    callback roll-lyrics(length);
     callback menu(length, length);
     in property <bool> playing;
     in property <bool> can-play;
@@ -571,14 +480,14 @@ export component Song inherits Rectangle {
         x: root.left + root.span * 0.44 + 8px;
         y: 8px;
         width: root.sing;
-        init => { root.natural = self.natural; }
-        changed natural => { root.natural = self.natural; }
-        scale: root.scale;
         height: root.height - 16px;
         lines: root.lyrics;
+        picture: root.lyric-picture;
+        shift: root.lyric-shift;
         at: root.lyric-at;
         timed: root.lyrics-timed;
         pick(i) => { root.pick-lyric(i); }
+        roll(by) => { root.roll-lyrics(by); }
         menu(x, y) => { root.menu(x, y); }
     }
 }

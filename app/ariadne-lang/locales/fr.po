@@ -6768,6 +6768,22 @@ msgstr "Dépoli"
 msgid "不透明"
 msgstr "Opaque"
 
+#: ariadne/src/settings.rs
+msgid "逐字显示歌词"
+msgstr "Afficher les paroles mot à mot"
+
+#: ariadne/src/settings.rs
+msgid "仅适用于包含逐字时间信息的歌词"
+msgstr "Uniquement pour les paroles minutées mot à mot"
+
+#: ariadne/src/settings.rs
+msgid "显示歌词发音"
+msgstr "Afficher la prononciation des paroles"
+
+#: ariadne/src/settings.rs
+msgid "歌词文件提供的罗马字、拼音等"
+msgstr "Rōmaji, pinyin, etc., s’ils figurent dans le fichier de paroles"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "Aucun périphérique de sortie audio détecté"
@@ -10601,3 +10617,7 @@ msgstr "Créer un raccourci sur le bureau"
 #: ariadne-setup/ui/setup.slint
 msgid "同时删除设置和历史记录"
 msgstr "Supprimer aussi les paramètres et l’historique"
+
+#: ariadne/src/app/sing.rs
+msgid "此歌词文件已加密，无法读取"
+msgstr "Ce fichier de paroles est chiffré et ne peut pas être lu"

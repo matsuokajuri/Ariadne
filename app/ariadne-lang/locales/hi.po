@@ -6768,6 +6768,22 @@ msgstr "फ्रॉस्टेड"
 msgid "不透明"
 msgstr "अपारदर्शी"
 
+#: ariadne/src/settings.rs
+msgid "逐字显示歌词"
+msgstr "लिरिक्स शब्द-दर-शब्द दिखाएँ"
+
+#: ariadne/src/settings.rs
+msgid "仅适用于包含逐字时间信息的歌词"
+msgstr "केवल उन लिरिक्स के लिए जिनमें हर शब्द का समय दिया गया है"
+
+#: ariadne/src/settings.rs
+msgid "显示歌词发音"
+msgstr "लिरिक्स का उच्चारण दिखाएँ"
+
+#: ariadne/src/settings.rs
+msgid "歌词文件提供的罗马字、拼音等"
+msgstr "रोमाजी, पिनयिन आदि, यदि लिरिक्स फ़ाइल में दिए गए हों"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "कोई ऑडियो आउटपुट डिवाइस नहीं मिला"
@@ -10601,3 +10617,7 @@ msgstr "डेस्कटॉप शॉर्टकट बनाएँ"
 #: ariadne-setup/ui/setup.slint
 msgid "同时删除设置和历史记录"
 msgstr "सेटिंग्स और इतिहास भी हटाएँ"
+
+#: ariadne/src/app/sing.rs
+msgid "此歌词文件已加密，无法读取"
+msgstr "यह लिरिक्स फ़ाइल एन्क्रिप्टेड है, इसलिए इसे पढ़ा नहीं जा सकता"

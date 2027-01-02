@@ -23,6 +23,7 @@ mod play;
 mod probe;
 mod read;
 mod share;
+mod sing;
 mod spoken;
 mod updates;
 
@@ -53,7 +54,7 @@ use crate::gpu::{self, Gpu};
 use crate::input::{self, Act, Wheel};
 use crate::keys;
 use crate::loader::{self, Fail, Job, Loaded, Shade, Song};
-use crate::lyrics::Words;
+use crate::lyrics::{self, Words};
 use crate::memory::{self, Left, Memory, Style, Update};
 use crate::notes::{self, Notes};
 use crate::pixels;
@@ -399,6 +400,7 @@ pub struct App {
     staying: Option<edit::Stay>,
     pub gpu: Option<Gpu>,
     tick_timer: Timer,
+    singing: sing::Singing,
     /// 进度条上的小图还没解出来，等会儿再看。
     peek_timer: Timer,
     /// 进度条上正显示的小图。
@@ -573,6 +575,7 @@ impl App {
                 staying: None,
                 gpu: None,
                 tick_timer: Timer::default(),
+                singing: sing::Singing::default(),
                 peek_timer: Timer::default(),
                 peeked: None,
                 toast_timer: Timer::default(),
@@ -803,6 +806,7 @@ impl App {
 
     fn clear_picture(&mut self, message: &str) {
         self.item = None;
+        self.singing = sing::Singing::default();
         self.drop_flash();
         self.unlight();
         self.reader = None;
@@ -1253,6 +1257,7 @@ impl App {
             return self.paint_scene();
         }
         self.paint_roll();
+        self.paint_lyrics();
     }
 
     /// 后台有结果，或者到了该换画面的时候。
@@ -1996,13 +2001,15 @@ impl App {
         }
         if let Some(w) = self.song().and_then(|s| s.words.as_ref()) {
             let at = ui.get_lyric_at();
-            let line = usize::try_from(at).ok().and_then(|i| w.lines.get(i));
+            let line = usize::try_from(at)
+                .ok()
+                .and_then(|i| ui.get_lyrics().row_data(i));
             s += &format!(
                 " | 歌词 {}/{} 跟唱 {}「{}」",
                 at + 1,
-                w.lines.len(),
+                ui.get_lyrics().row_count(),
                 w.timed,
-                line.map_or("", |l| l.text.as_str()),
+                line.map_or_else(String::new, |l| l.text.replace('\n', " / ")),
             );
         }
         if !self.voices.list.is_empty() {

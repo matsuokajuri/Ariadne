@@ -89,6 +89,7 @@ Ngoài ra, các nút điều khiển video hiển thị trên hình ảnh và t�
 - **Chú thích và thay đổi được theo dõi**: chú thích trong tài liệu PDF, Word và PowerPoint được liệt kê ở bên trái; bấm vào một chú thích để chuyển đến vị trí tương ứng. Tài liệu có thay đổi được theo dõi có thể được chuyển đổi giữa “Bản cuối cùng” và “Hiện thay đổi”.
 - **Tài liệu được bảo vệ bằng mật khẩu**: nhập mật khẩu để xem tài liệu PDF và Office đã mã hóa. Mật khẩu không được ghi vào ổ đĩa.
 - **Phụ đề**: hỗ trợ phụ đề SRT, ASS và phụ đề đồ họa Blu-ray, cả loại nhúng trong video lẫn tệp rời; bảng mã văn bản được nhận dạng tự động. Phụ đề ASS giữ nguyên vị trí, màu sắc và hiệu ứng động ban đầu.
+- **Lời bài hát**: đọc tệp lời cùng tên nằm cạnh bài hát và lời nhúng trong bài hát, hỗ trợ các định dạng như LRC, TTML, YRC, QRC, LYS, LQE, SRT và ASS. Nếu tệp có thời gian của từng từ, lời được hiển thị theo từng từ; cũng có thể hiển thị bản dịch, cách phát âm và chú âm. Không thể đọc các tệp lời đã được mã hóa.
 - **Mã hóa văn bản**: mã hóa của tệp văn bản, bảng và trang web được nhận dạng tự động và cũng có thể đặt thủ công. Lựa chọn được ghi nhớ cho từng tệp.
 - **Rãnh âm thanh và tốc độ phát**: hình ảnh không bị gián đoạn khi chuyển rãnh âm thanh. Tốc độ phát có thể được điều chỉnh từ 0,5 đến 3 lần mà cao độ âm thanh không thay đổi.
 - **Tiếp tục từ vị trí trước**: vị trí trong video dài, sách nói, tài liệu và sách điện tử được ghi nhớ, cùng với phụ đề và rãnh âm thanh đã chọn.

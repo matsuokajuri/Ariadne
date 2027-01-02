@@ -21,15 +21,13 @@ pub(super) struct Drops {
 }
 
 fn is_extra(p: &Path) -> bool {
-    subs::is_subtitle(p) || files::is_lyrics(p)
+    subs::is_subtitle(p) || lyrics::is(p)
 }
 
-/// 字幕配视频，歌词配歌。
+/// 字幕配视频，歌词配歌；有几种格式两边都用。
 fn goes_with(extra: &Path, main: &Path) -> bool {
-    match files::is_lyrics(extra) {
-        true => files::is_sound(main) && !files::is_midi(main),
-        false => files::is_video(main),
-    }
+    lyrics::is(extra) && files::is_sound(main) && !files::is_midi(main)
+        || subs::is_subtitle(extra) && files::is_video(main)
 }
 
 /// `extra` 配 `mains` 里的哪一个：只有一个能配的就是它；有好几个，看谁的名字是它的开头，
@@ -44,11 +42,20 @@ fn partner<'a>(extra: &Path, mains: &'a [PathBuf]) -> Option<&'a PathBuf> {
         return Some(one);
     }
     let own = stem(extra);
-    let named = fits.into_iter().filter(|m| {
+    let named = fits.iter().copied().filter(|m| {
         let rest = own.strip_prefix(&stem(m));
         rest.is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_digit()))
     });
-    named.max_by_key(|m| stem(m).len())
+    // 名字都对不上：LRC 先给歌，别的先给视频。
+    let lrc = extra
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("lrc"));
+    let likely = || {
+        let first = |m: &&PathBuf| files::is_video(m) != lrc;
+        let mut all = fits.iter().copied().filter(first);
+        all.next().filter(|_| all.next().is_none())
+    };
+    named.max_by_key(|m| stem(m).len()).or_else(likely)
 }
 
 impl App {
@@ -146,7 +153,7 @@ impl App {
 
     /// 只拖了字幕或歌词：加给正在放的。
     fn add_extra(&mut self, path: &Path) {
-        if files::is_lyrics(path) && self.song().is_some() {
+        if self.song().is_some() && lyrics::is(path) {
             self.add_lyrics(path);
         } else if !subs::is_subtitle(path) {
             self.open(path);
@@ -198,7 +205,7 @@ impl App {
         let own: Vec<PathBuf> = own.map(|(e, _)| e.clone()).collect();
         // 最后加的会选上，所以倒着来，选上的是第一个。
         for e in own.iter().rev() {
-            if files::is_lyrics(e) {
+            if self.song().is_some() {
                 self.add_lyrics(e);
             } else {
                 self.add_sub(e);
@@ -221,6 +228,8 @@ mod tests {
         let one = ["封面.jpg", "a.mkv", "b.mp3"];
         assert_eq!(find("字幕.srt", &one).as_deref(), Some("a.mkv"));
         assert_eq!(find("字幕.lrc", &one).as_deref(), Some("b.mp3"));
+        assert_eq!(find("b.srt", &one).as_deref(), Some("b.mp3"));
+        assert_eq!(find("词.srt", &["b.mp3"]).as_deref(), Some("b.mp3"));
         let two = ["第1集.mkv", "第1集 导演版.mkv", "第2集.MKV"];
         assert_eq!(find("第2集.chs.ass", &two).as_deref(), Some("第2集.MKV"));
         assert_eq!(find("第1集.srt", &two).as_deref(), Some("第1集.mkv"));

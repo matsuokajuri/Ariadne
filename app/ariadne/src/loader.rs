@@ -422,6 +422,9 @@ fn read(path: &Path, source: &Arc<Source>, cancel: &CancelToken) -> Opened {
             },
             roll,
         };
+        if song.words.is_some() {
+            ariadne_read::lyric::warm();
+        }
         let levels = cover.map_or_else(Vec::new, |c| halved(pixels::within_limit(c)));
         return Ok(Loaded {
             size: levels

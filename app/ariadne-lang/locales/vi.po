@@ -6768,6 +6768,22 @@ msgstr "Kính mờ"
 msgid "不透明"
 msgstr "Đục"
 
+#: ariadne/src/settings.rs
+msgid "逐字显示歌词"
+msgstr "Hiện lời bài hát theo từng từ"
+
+#: ariadne/src/settings.rs
+msgid "仅适用于包含逐字时间信息的歌词"
+msgstr "Chỉ áp dụng cho lời bài hát có thời gian của từng từ"
+
+#: ariadne/src/settings.rs
+msgid "显示歌词发音"
+msgstr "Hiện cách phát âm lời bài hát"
+
+#: ariadne/src/settings.rs
+msgid "歌词文件提供的罗马字、拼音等"
+msgstr "Romaji, bính âm, v.v. nếu tệp lời bài hát có cung cấp"
+
 #: ariadne/src/sound.rs
 msgid "未找到音频输出设备"
 msgstr "Không tìm thấy thiết bị đầu ra âm thanh"
@@ -10601,3 +10617,7 @@ msgstr "Tạo lối tắt trên màn hình nền"
 #: ariadne-setup/ui/setup.slint
 msgid "同时删除设置和历史记录"
 msgstr "Xóa cả cài đặt và lịch sử"
+
+#: ariadne/src/app/sing.rs
+msgid "此歌词文件已加密，无法读取"
+msgstr "Tệp lời bài hát này đã được mã hóa nên không thể đọc"

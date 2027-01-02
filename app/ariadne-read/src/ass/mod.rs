@@ -2,7 +2,7 @@
 //! 行为对着 libass 来。
 
 pub(crate) mod faces;
-mod ink;
+pub(crate) mod ink;
 mod lay;
 mod script;
 mod tags;

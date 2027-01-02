@@ -89,6 +89,7 @@ Bunların yanı sıra video denetimleri görüntünün üzerinde gösterilir ve 
 - **Açıklamalar ve izlenen değişiklikler**: PDF, Word ve PowerPoint belgelerindeki açıklamalar solda listelenir; ilgili konuma gitmek için açıklamaya tıklayın. İzlenen değişiklik içeren belgelerde “Nihai sürüm” ve “Değişiklikleri göster” arasında geçiş yapılabilir.
 - **Parola korumalı belgeler**: şifrelenmiş PDF ve Office belgelerini görüntülemek için parolayı girin. Parolalar diske yazılmaz.
 - **Altyazı**: SRT, ASS ve Blu-ray grafik altyazıları hem gömülü hem de harici olarak desteklenir, metin kodlaması otomatik olarak algılanır. ASS altyazıları özgün konumları, renkleri ve animasyonlarıyla gösterilir.
+- **Şarkı sözleri**: Şarkıyla aynı adı taşıyan söz dosyaları ve gömülü sözler okunur; LRC, TTML, YRC, QRC, LYS, LQE, SRT ve ASS gibi biçimler desteklenir. Dosya her kelimenin zamanını içeriyorsa sözler kelime kelime gösterilir; çeviri, okunuş ve karakterlerin üzerindeki okuma notları da gösterilebilir. Şifrelenmiş söz dosyaları okunamaz.
 - **Metin kodlaması**: Metin dosyalarının, tabloların ve web sayfalarının kodlaması otomatik olarak algılanır, el ile de ayarlanabilir. Seçim her dosya için hatırlanır.
 - **Ses parçaları ve hız**: ses parçası değiştirilirken görüntü kesilmez. Oynatma hızı, ses perdesi değişmeden 0,5 ile 3 kat arasında ayarlanabilir.
 - **Kalınan yerden devam etme**: uzun videolarda, sesli kitaplarda, belgelerde ve e-kitaplarda kalınan konum ile seçilen altyazı ve ses parçası hatırlanır.

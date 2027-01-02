@@ -454,10 +454,15 @@ impl<'s> Reader<'s> {
     }
 }
 
+/// Whether `text` nests its elements deeper than is safe to parse.
+pub fn is_too_deep(text: &str) -> bool {
+    depth(text) > MAX_DEPTH
+}
+
 /// Parses a TTML or DFXP document.
 pub fn parse(text: &str) -> Result<Track> {
     let text = text.trim_start_matches('\u{feff}');
-    if depth(text) > MAX_DEPTH {
+    if is_too_deep(text) {
         return Err(Error::Malformed("TTML nested too deeply".into()));
     }
     let opts = roxmltree::ParsingOptions {
