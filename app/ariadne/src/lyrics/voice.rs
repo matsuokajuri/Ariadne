@@ -3,6 +3,7 @@
 //! 照搬自作者的另一个项目 Lyriplume（MIT 许可证）的 `LineScene` 和 `KaraokeTextControl`。
 
 use std::ops::Range;
+use std::sync::mpsc::{self, Receiver};
 
 use ariadne_read::lyric::{self, Ask, Laid};
 
@@ -17,6 +18,8 @@ pub type Ink = [f32; 4];
 const DETAIL: f64 = 2.0;
 /// 一个词分几级虚下去。
 const LEVELS: usize = 6;
+/// 光本来就是虚的，近的那圈的半径有这么多格就够细了。
+const HAZE: f64 = 6.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Edge {
@@ -42,6 +45,9 @@ pub struct Skin {
     pub unsung: Ink,
     /// 不在唱的那些句子是原来的几倍大。
     pub other: f64,
+    /// 它们再淡到几成，模糊的半径；两排的那种不用。
+    pub faint: f64,
+    pub blur: f64,
     pub edge: Option<Edge>,
     pub shadow: Option<Shadow>,
     /// 唱到的词抬起多高。
@@ -96,12 +102,31 @@ struct Art {
     haze: Option<Spot>,
 }
 
+/// 还没放到显卡上的几张图，和 [`Art`] 一样的顺序。
+type Drawn = Vec<[Option<lyric::Picture>; 4]>;
+
+/// 图要做成什么样。
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Cut {
+    /// 一个单位几个像素。
+    one: f64,
+    /// 要不要虚的那几级和光。
+    soft: bool,
+}
+
 /// 一套图：多细，做了没有。
 #[derive(Default)]
 struct Set {
     pieces: Vec<Art>,
     soft: bool,
     age: Option<u32>,
+}
+
+impl Set {
+    /// 已经有了，不用再做。
+    fn has(&self, painter: &Painter, soft: bool) -> bool {
+        self.age == Some(painter.age) && (self.soft || !soft)
+    }
 }
 
 /// 一行里唱的词和它们的左右两边，从右往左写的反过来。
@@ -121,6 +146,35 @@ pub struct Block {
     /// 正常大小的图，和缩小后停着时用的图。
     full: Set,
     small: Set,
+    /// 别的线程正在做的。
+    soon: Option<(Cut, Receiver<Drawn>)>,
+}
+
+/// 做图，每块字一个线程。
+fn draw(pieces: &[lyric::Piece], skin: &Skin, fit: f64, cut: Cut) -> Drawn {
+    use rayon::prelude::*;
+    let (one, soft) = (cut.one, cut.soft);
+    let (pixel, density) = (1.0 / one, DETAIL * one);
+    let focus = soft.then_some((skin.size * motion::SOFT, LEVELS));
+    let edge = skin.edge.as_ref();
+    let thick = edge.map_or(0.0, |e| e.width);
+    let all = pieces.par_iter().map(|p| {
+        [
+            Some(p.fill(density, pixel, focus)),
+            edge.map(|e| p.edge(e.width, e.under, density, pixel, focus)),
+            // 影子很虚，一个像素一格就够。
+            skin.shadow
+                .as_ref()
+                .map(|s| p.shadow(thick, s.blur / fit, one, pixel)),
+            soft.then(|| {
+                let (far, near) = (motion::FAR * skin.size, motion::NEAR * skin.size);
+                let thick = motion::FAR_THICK * skin.size;
+                let fine = (one / 2.0).max(0.6);
+                p.haze(far, thick, near, fine.min((HAZE / near).max(0.1)))
+            }),
+        ]
+    });
+    all.collect()
 }
 
 impl Block {
@@ -131,6 +185,7 @@ impl Block {
             fit: 1.0,
             full: Set::default(),
             small: Set::default(),
+            soon: None,
         }
     }
 }
@@ -356,17 +411,25 @@ impl Voice {
         }
     }
 
-    /// 先把唱起来要用的图做好，轮到它时不耽误。
-    pub fn prepare(&mut self, painter: &mut Painter, skin: &Skin, unit: f64) {
-        let place = Where {
-            unit,
-            at: (0.0, 0.0),
-            scale: 1.0,
-            pivot: (0.0, 0.0),
-            still: false,
-        };
+    /// 让别的线程先把唱起来要用的图做好，轮到它时不耽误。
+    pub fn prepare(&mut self, painter: &Painter, skin: &Skin, unit: f64) {
         let soft = self.is_worded() && skin.moves;
-        self.text.make(painter, skin, &place, soft);
+        let b = &mut self.text;
+        let cut = Cut {
+            one: unit * b.fit,
+            soft,
+        };
+        let soon = b.soon.as_ref().is_some_and(|s| s.0 == cut);
+        if soon || b.full.has(painter, cut.soft) {
+            return;
+        }
+        let (send, drawn) = mpsc::channel();
+        let (pieces, skin, fit) = (b.laid.pieces.clone(), skin.clone(), b.fit);
+        rayon::spawn(move || {
+            // 没人要了也没关系。
+            let _ = send.send(draw(&pieces, &skin, fit, cut));
+        });
+        b.soon = Some((cut, drawn));
     }
 }
 
@@ -460,36 +523,16 @@ impl Block {
         } else {
             &mut self.full
         };
-        if set.age == Some(painter.age) && (set.soft || !soft) {
+        if set.has(painter, soft) {
             return;
         }
         let scale = if small { place.scale } else { 1.0 };
         let one = place.unit * self.fit * scale;
-        let (pixel, density) = (1.0 / one, DETAIL * one);
-        let focus = soft.then_some((skin.size * motion::SOFT, LEVELS));
-        use rayon::prelude::*;
-        let drawn: Vec<_> = self
-            .laid
-            .pieces
-            .par_iter()
-            .map(|p| {
-                let edge = skin.edge.as_ref();
-                let thick = edge.map_or(0.0, |e| e.width);
-                [
-                    Some(p.fill(density, pixel, focus)),
-                    edge.map(|e| p.edge(e.width, e.under, density, pixel, focus)),
-                    skin.shadow.as_ref().map(|s| {
-                        // 影子很虚，一个像素一格就够。
-                        p.shadow(thick, s.blur / self.fit, one, pixel)
-                    }),
-                    soft.then(|| {
-                        let (far, near) = (motion::FAR * skin.size, motion::NEAR * skin.size);
-                        let thick = motion::FAR_THICK * skin.size;
-                        p.haze(far, thick, near, (one / 2.0).max(0.6))
-                    }),
-                ]
-            })
-            .collect();
+        let cut = Cut { one, soft };
+        // 已经有线程在做，就等它做完。
+        let soon = self.soon.take_if(|s| s.0 == cut);
+        let drawn = soon.and_then(|s| s.1.recv().ok());
+        let drawn = drawn.unwrap_or_else(|| draw(&self.laid.pieces, skin, self.fit, cut));
         let put = |p: Option<lyric::Picture>, painter: &mut Painter| painter.put(&p?);
         set.pieces = drawn
             .into_iter()

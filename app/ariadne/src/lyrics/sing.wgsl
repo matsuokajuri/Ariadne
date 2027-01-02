@@ -62,6 +62,35 @@ fn fs_group(v: V) -> @location(0) vec4f {
     return textureLoad(sheet, vec2i(v.pos.xy), 0) * mix(v.from_ink.a, v.to_ink.a, t);
 }
 
+// 不在唱的句子是模糊的：先横着一遍，再竖着一遍，竖的那遍同时变淡。`light` 是高斯的半径，几个像素。
+fn blurred(v: V, way: vec2f) -> vec4f {
+    let size = vec2f(textureDimensions(sheet));
+    let k = -0.5 / (v.light * v.light);
+    var sum = textureSampleLevel(sheet, near, v.pos.xy / size, 0.0);
+    var all = 1.0;
+    for (var i = 1.0; i <= ceil(v.light * 3.0); i += 2.0) {
+        // 取两个像素中间的一点，一次顶两次。
+        let a = exp(k * i * i);
+        let b = exp(k * (i + 1.0) * (i + 1.0));
+        let d = (i + b / (a + b)) * way;
+        let one = textureSampleLevel(sheet, near, (v.pos.xy + d) / size, 0.0);
+        let two = textureSampleLevel(sheet, near, (v.pos.xy - d) / size, 0.0);
+        sum += (one + two) * (a + b);
+        all += 2.0 * (a + b);
+    }
+    return sum / all;
+}
+
+@fragment
+fn fs_across(v: V) -> @location(0) vec4f {
+    return blurred(v, vec2f(1.0, 0.0));
+}
+
+@fragment
+fn fs_down(v: V) -> @location(0) vec4f {
+    return blurred(v, vec2f(0.0, 1.0)) * v.from_ink.a;
+}
+
 // 最后一遍：界面要的是没有乘过透明度的颜色。
 @group(0) @binding(0) var whole: texture_2d<f32>;
 

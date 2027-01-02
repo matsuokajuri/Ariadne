@@ -8,16 +8,20 @@ use crate::lyrics::motion;
 use crate::lyrics::show::{Busy, SHORT, Show};
 use crate::lyrics::voice::{Edge, Ink, Skin};
 
-/// 字多大：音乐页的原文、翻译；MIDI 页正唱的、下一句、翻译。
-const SONG: f64 = 18.0;
-const NOTE: f64 = 14.0;
+/// 字多大：音乐页的原文（跟着窗口放大缩小，再小也有这么大）、翻译是原文的几倍；
+/// MIDI 页正唱的、下一句、翻译。
+const SONG: f64 = 58.5;
+const LEAST: f64 = 18.0;
+const NOTE: f64 = 14.0 / 18.0;
 const ROLL: f64 = 26.0;
 const NEXT: f64 = 17.0;
 /// 没唱到的有多淡。
 const DIM: f32 = 0.42;
 const DIM_NOTE: f32 = 0.55;
-/// 音乐页上不在唱的句子缩小一点。
+/// 音乐页上不在唱的句子缩小一点，再淡到三成，模糊的半径是字号的几倍。
 const OTHER: f64 = 0.96;
+const FAINT: f64 = 0.3;
+const BLUR: f64 = 0.054;
 
 /// 正显示着的歌词。
 #[derive(Default)]
@@ -87,6 +91,8 @@ impl App {
                 sung: white,
                 unsung: ink(slint::Color::from_rgb_u8(0xc4, 0xc9, 0xce), 1.0),
                 other: NEXT / ROLL,
+                faint: 1.0,
+                blur: 0.0,
                 edge: Some(Edge {
                     width: 6.0,
                     ink: [0.0, 0.0, 0.0, 0.69],
@@ -103,17 +109,19 @@ impl App {
             };
         }
         let p = ui.global::<P>();
-        let scale = scale * f64::from(ui.get_song_scale());
+        let size = (SONG * f64::from(ui.get_song_fit())).max(LEAST) * scale;
         Skin {
-            size: SONG * scale,
+            size,
             weight: 600.0,
             sung: ink(p.get_ink(), 1.0),
             unsung: ink(p.get_ink(), DIM),
             other: OTHER,
+            faint: FAINT,
+            blur: size * BLUR,
             edge: None,
             shadow: None,
-            rise: SONG * scale * motion::RISE,
-            note: NOTE * scale,
+            rise: size * motion::RISE,
+            note: size * NOTE,
             notes: [ink(p.get_ink2(), 1.0), ink(p.get_ink2(), DIM_NOTE)],
             more: set.lyric_more,
             sound: set.lyric_sound,
@@ -133,10 +141,7 @@ impl App {
         let Some(show) = &mut self.singing.show else {
             return;
         };
-        if show.measure(&skin) && !pair {
-            // 封面和歌词两栏合起来摆在中间，先要知道句子有多长。
-            ui.set_lyric_wide(show.natural() as f32);
-        }
+        show.measure(&skin);
         let size = match pair {
             true => (f64::from(ui.get_page_w()) - 96.0, 0.0),
             false => (f64::from(ui.get_lyrics_w()), f64::from(ui.get_lyrics_h())),

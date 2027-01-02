@@ -17,7 +17,7 @@ pub struct Sprite {
     pub inks: [[f32; 4]; 2],
     /// 左右两边各在渐变的几分之几。
     pub along: [f32; 2],
-    /// 光有多亮；0 是画字。
+    /// 光有多亮；0 是画字。模糊的一句是模糊的半径。
     pub light: f32,
     /// 图在哪一张里。
     pub sheet: u32,
@@ -29,12 +29,72 @@ pub struct Canvas {
     sprites: Vec<Sprite>,
     /// 从第几张到第几张、；紧接着的那张是整段，位置是它盖住的地方。
     groups: Vec<(u32, u32)>,
+    /// 要模糊的，也这样记。
+    blurs: Vec<(u32, u32)>,
 }
+
+/// 这么小的半径看不出来，不模糊。
+const SHARP: f64 = 0.3;
 
 impl Canvas {
     pub fn clear(&mut self) {
         self.sprites.clear();
         self.groups.clear();
+        self.blurs.clear();
+    }
+
+    /// 第 `from` 张以后的这些合在一起模糊，半径 `radius` 个像素，再变淡到 `opacity`。
+    /// 垫在清楚的字下面。
+    pub fn blur(&mut self, from: usize, radius: f64, opacity: f64) {
+        if let Some(p) = self.around(from) {
+            let more = (radius * 3.0).ceil() as f32 + 1.0;
+            self.blurs.push((from as u32, self.sprites.len() as u32));
+            self.sprites.push(Sprite {
+                place: [
+                    p[0].floor() - more,
+                    p[1].floor() - more,
+                    p[2].ceil() + more,
+                    p[3].ceil() + more,
+                ],
+                inks: [[0.0, 0.0, 0.0, opacity as f32]; 2],
+                light: radius as f32,
+                ..Sprite::default()
+            });
+        }
+    }
+
+    /// 要模糊的分成几批，同一批里谁也不盖住谁：发着光的那句会盖到上下两句。
+    fn rounds(&self) -> Vec<Vec<(u32, u32)>> {
+        let place = |b: u32| self.sprites[b as usize].place;
+        let apart =
+            |a: [f32; 4], b: [f32; 4]| a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
+        let mut all: Vec<Vec<(u32, u32)>> = Vec::new();
+        for &one in &self.blurs {
+            let fits = |r: &&mut Vec<(u32, u32)>| r.iter().all(|o| apart(place(o.1), place(one.1)));
+            match all.iter_mut().find(fits) {
+                Some(r) => r.push(one),
+                None => all.push(vec![one]),
+            }
+        }
+        all
+    }
+
+    /// 这个半径用不用模糊。
+    pub fn blurs(radius: f64) -> bool {
+        radius >= SHARP
+    }
+
+    /// 第 `from` 张以后的这些一共占多大。
+    fn around(&self, from: usize) -> Option<[f32; 4]> {
+        let own = self.sprites[from..].iter().map(|s| s.place);
+        own.reduce(|a, b| {
+            [
+                a[0].min(b[0]),
+                a[1].min(b[1]),
+                a[2].max(b[2]),
+                a[3].max(b[3]),
+            ]
+        })
     }
 
     pub fn push(&mut self, s: Sprite) {
@@ -47,16 +107,7 @@ impl Canvas {
 
     /// 第 `from` 张以后的这些合在一起，浓淡从 `inks[0]` 到 `inks[1]`，在横着的 `edge` 之间渐变。
     pub fn group(&mut self, from: usize, inks: [f32; 2], edge: [f32; 2]) {
-        let own = self.sprites[from..].iter().map(|s| s.place);
-        let all = own.reduce(|a, b| {
-            [
-                a[0].min(b[0]),
-                a[1].min(b[1]),
-                a[2].max(b[2]),
-                a[3].max(b[3]),
-            ]
-        });
-        if let Some(place) = all {
+        if let Some(place) = self.around(from) {
             self.groups.push((from as u32, self.sprites.len() as u32));
             self.sprites.push(Sprite {
                 place,
@@ -112,6 +163,8 @@ pub struct Painter {
     queue: wgpu::Queue,
     pipe: wgpu::RenderPipeline,
     grouped: wgpu::RenderPipeline,
+    /// 模糊的两遍：横着的和竖着的。
+    blurred: [wgpu::RenderPipeline; 2],
     whole: wgpu::RenderPipeline,
     sheet_layout: wgpu::BindGroupLayout,
     plain_layout: wgpu::BindGroupLayout,
@@ -126,6 +179,8 @@ pub struct Painter {
     draft: Option<(wgpu::Texture, wgpu::BindGroup)>,
     /// 要一起变淡的先画在这里。
     aside: Option<(wgpu::Texture, wgpu::BindGroup)>,
+    /// 要模糊的先画在第一张，横着模糊到第二张。用到才有。
+    haze: Option<[(wgpu::Texture, wgpu::BindGroup); 2]>,
     out: Vec<wgpu::Texture>,
     next: usize,
 }
@@ -234,7 +289,9 @@ impl Painter {
         let grouped = [Some(&screen_layout), Some(&plain_layout)];
         let grouped = pipe("vs", "fs_group", &grouped);
         let whole = pipe("vs_whole", "fs_whole", &[Some(&plain_layout)]);
-        let pipe = pipe("vs", "fs", &[Some(&screen_layout), Some(&sheet_layout)]);
+        let drawn = [Some(&screen_layout), Some(&sheet_layout)];
+        let blurred = ["fs_across", "fs_down"].map(|fs| pipe("vs", fs, &drawn));
+        let pipe = pipe("vs", "fs", &drawn);
         let screen = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ariadne lyrics"),
             size: 16,
@@ -261,6 +318,7 @@ impl Painter {
             queue: queue.clone(),
             pipe,
             grouped,
+            blurred,
             whole,
             sheet_layout,
             plain_layout,
@@ -270,6 +328,7 @@ impl Painter {
             age: age(),
             draft: None,
             aside: None,
+            haze: None,
             out: Vec::new(),
             next: 0,
         }
@@ -352,7 +411,37 @@ impl Painter {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let bind = self.sampled(&texture);
+        Sheet {
+            texture,
+            bind,
+            bytes,
+            shelves: Vec::new(),
+        }
+    }
+
+    fn target(&self, (w, h): (u32, u32), more: wgpu::TextureUsages) -> wgpu::Texture {
+        self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ariadne lyrics"),
+            size: wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::RENDER_ATTACHMENT
+                | more,
+            view_formats: &[],
+        })
+    }
+
+    /// 能在两个像素中间取的。
+    fn sampled(&self, texture: &wgpu::Texture) -> wgpu::BindGroup {
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("ariadne lyrics"),
             layout: &self.sheet_layout,
             entries: &[
@@ -367,41 +456,29 @@ impl Painter {
                     resource: wgpu::BindingResource::Sampler(&self.sampler),
                 },
             ],
-        });
-        Sheet {
-            texture,
-            bind,
-            bytes,
-            shelves: Vec::new(),
-        }
+        })
     }
 
-    /// 大小换了就换一批。
-    fn fit(&mut self, w: u32, h: u32) {
+    /// 大小换了就换一批；`blurs`：这一帧里有没有模糊的。
+    fn fit(&mut self, w: u32, h: u32, blurs: bool) {
         let same = |t: &wgpu::Texture| (t.width(), t.height()) == (w, h);
-        if self.draft.as_ref().is_some_and(|d| same(&d.0)) {
+        let none = wgpu::TextureUsages::empty();
+        let fits = self.draft.as_ref().is_some_and(|d| same(&d.0));
+        if !fits {
+            self.haze = None;
+        }
+        if blurs && self.haze.is_none() {
+            self.haze = Some([(); 2].map(|()| {
+                let texture = self.target((w, h), none);
+                let bind = self.sampled(&texture);
+                (texture, bind)
+            }));
+        }
+        if fits {
             return;
         }
-        let new = |more: wgpu::TextureUsages| {
-            self.device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("ariadne lyrics"),
-                size: wgpu::Extent3d {
-                    width: w,
-                    height: h,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: FORMAT,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | more,
-                view_formats: &[],
-            })
-        };
         let own = || {
-            let texture = new(wgpu::TextureUsages::empty());
+            let texture = self.target((w, h), none);
             let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("ariadne lyrics"),
                 layout: &self.plain_layout,
@@ -416,7 +493,7 @@ impl Painter {
         };
         let (draft, aside) = (own(), own());
         self.out = (0..OUTPUTS)
-            .map(|_| new(wgpu::TextureUsages::COPY_SRC))
+            .map(|_| self.target((w, h), wgpu::TextureUsages::COPY_SRC))
             .collect();
         (self.draft, self.aside) = (draft, aside);
     }
@@ -427,7 +504,7 @@ impl Painter {
         if w == 0 || h == 0 || w.max(h) > most {
             return None;
         }
-        self.fit(w, h);
+        self.fit(w, h, !all.blurs.is_empty());
         let bytes: &[u8] = bytemuck::cast_slice(&all.sprites);
         if self.sprites.size() < bytes.len() as u64 {
             self.sprites = sprites(&self.device, all.len().next_power_of_two());
@@ -439,28 +516,31 @@ impl Painter {
         self.next = (self.next + 1) % OUTPUTS;
         let target = self.out[self.next].clone();
         let (draft, whole) = self.draft.as_ref()?;
-        let (aside, grouped) = self.aside.as_ref()?;
         let mut enc = self.device.create_command_encoder(&Default::default());
         let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
-        {
-            let mut pass = begin(&mut enc, draft, clear);
-            let mut from = 0;
-            for &(a, b) in &all.groups {
-                self.put_all(&mut pass, all, from..a);
-                drop(pass);
-                let mut apart = begin(&mut enc, aside, clear);
-                self.put_all(&mut apart, all, a..b);
-                drop(apart);
-                pass = begin(&mut enc, draft, wgpu::LoadOp::Load);
-                pass.set_pipeline(&self.grouped);
-                pass.set_bind_group(0, &self.screen_bind, &[]);
-                pass.set_bind_group(1, grouped, &[]);
-                pass.set_vertex_buffer(0, self.sprites.slice(..));
-                pass.draw(0..4, b..b + 1);
-                from = b + 1;
-            }
-            self.put_all(&mut pass, all, from..all.len() as u32);
+        let mut load = clear;
+        let mut from = 0;
+        let mut sharp = Vec::with_capacity(all.blurs.len() + 1);
+        for &(a, b) in &all.blurs {
+            sharp.push(from..a);
+            from = b + 1;
         }
+        sharp.push(from..all.len() as u32);
+        if let Some([first, second]) = &self.haze {
+            for round in all.rounds() {
+                let own: Vec<_> = round.iter().map(|&(a, b)| a..b).collect();
+                self.lay(&mut enc, &first.0, clear, all, &own);
+                let ways = [(&first.1, &second.0, clear), (&second.1, draft, load)];
+                for (pipe, (from, to, load)) in self.blurred.iter().zip(ways) {
+                    let mut pass = begin(&mut enc, to, load);
+                    for &(_, b) in &round {
+                        self.stamp(&mut pass, pipe, from, b);
+                    }
+                }
+                load = wgpu::LoadOp::Load;
+            }
+        }
+        self.lay(&mut enc, draft, load, all, &sharp);
         let mut pass = begin(&mut enc, &target, clear);
         pass.set_pipeline(&self.whole);
         pass.set_bind_group(0, whole, &[]);
@@ -468,6 +548,51 @@ impl Painter {
         drop(pass);
         self.queue.submit([enc.finish()]);
         Some(target)
+    }
+
+    /// 把这几段画到 `to` 上；要一起变淡的先单独画好。
+    fn lay(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        to: &wgpu::Texture,
+        load: wgpu::LoadOp<wgpu::Color>,
+        all: &Canvas,
+        ranges: &[Range<u32>],
+    ) {
+        let Some((aside, grouped)) = self.aside.as_ref() else {
+            return;
+        };
+        let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
+        let mut pass = begin(enc, to, load);
+        for r in ranges {
+            let mut from = r.start;
+            for &(a, b) in all.groups.iter().filter(|g| r.contains(&g.1)) {
+                self.put_all(&mut pass, all, from..a);
+                drop(pass);
+                let mut apart = begin(enc, aside, clear);
+                self.put_all(&mut apart, all, a..b);
+                drop(apart);
+                pass = begin(enc, to, wgpu::LoadOp::Load);
+                self.stamp(&mut pass, &self.grouped, grouped, b);
+                from = b + 1;
+            }
+            self.put_all(&mut pass, all, from..r.end);
+        }
+    }
+
+    /// 已经画好的一块，盖到第 `i` 张说的地方。
+    fn stamp(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipe: &wgpu::RenderPipeline,
+        from: &wgpu::BindGroup,
+        i: u32,
+    ) {
+        pass.set_pipeline(pipe);
+        pass.set_bind_group(0, &self.screen_bind, &[]);
+        pass.set_bind_group(1, from, &[]);
+        pass.set_vertex_buffer(0, self.sprites.slice(..));
+        pass.draw(0..4, i..i + 1);
     }
 
     fn put_all(&self, pass: &mut wgpu::RenderPass<'_>, all: &Canvas, range: Range<u32>) {

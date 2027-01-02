@@ -324,7 +324,20 @@ component Cover inherits Rectangle {
     Rectangle { border-radius: P.r-card; border-width: 1px; border-color: P.dark ? #ffffff1a : #1c1b1f1a; }
 }
 
-// 音乐页：封面、歌名、歌手、专辑，背后是化开的封面；有歌词时排在右边
+// 顺着放、循环、随便放
+component Order inherits VerticalLayout {
+    in property <int> order;
+    callback clicked();
+    alignment: center;
+    IconButton {
+        tip: root.order == 0 ? T.t("顺序播放") : root.order == 1 ? T.t("列表循环") : root.order == 2 ? T.t("单曲循环") : T.t("随机播放");
+        icon: root.order == 2 ? Icons.repeat-one : root.order == 3 ? Icons.shuffle : Icons.repeat;
+        lit: root.order != 0;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 音乐页：封面、歌名、歌手和专辑，背后是化开的封面；有歌词时排在右边
 export component Song inherits Rectangle {
     in property <image> cover;
     // 左边留给封面和歌名的宽度，右边是曲目列表
@@ -332,14 +345,17 @@ export component Song inherits Rectangle {
     // 封面和歌词一共占多宽，摆在中间
     in property <length> span: root.room;
     in property <float> scale: 1;
+    // 歌名和歌手的字放大多少
+    in property <float> words: 1;
     in property <length> side;
     in property <float> aspect: 1;
-    // 歌词占多宽：句子短就窄一些，两栏合起来摆在中间
+    // 歌词占多宽。封面的中线在 28% 的地方，歌词从 52% 的地方起
     in property <length> sing;
-    property <length> left: (root.room - root.span * 0.44 - root.sing - 24px) / 2;
+    property <length> left: (root.room - root.span) / 2;
     in property <string> name;
     in property <string> artist;
     in property <string> album;
+    property <string> by: root.artist == "" || root.album == "" ? root.artist + root.album : root.artist + " — " + root.album;
     in property <[Lyric]> lyrics;
     in property <int> lyric-at;
     in property <bool> lyrics-timed;
@@ -373,13 +389,17 @@ export component Song inherits Rectangle {
     in property <bool> voiced;
     in property <bool> voices-open;
     callback open-voices(length);
-    property <length> desk-w: min(420px * root.scale, (root.sung ? root.span * 0.44 - 48px : root.room - 64px));
+    property <length> desk-w: min(420px * root.scale, (root.sung ? root.span * 0.478 - 32px : root.room - 64px));
+    // 播放、上一首、下一首摆在正中，两头一样宽；窄了音量条就短一些，再窄只留静音
+    property <bool> roomy: root.desk-w >= (root.voiced ? 416px : 352px);
+    property <length> gap: root.roomy ? max(2px, min(32px, (root.desk-w - 408px) / 4)) : 0px;
+    property <length> wing: (root.desk-w - 144px - 4 * root.gap) / 2;
     property <bool> sung: root.lyrics.length > 0;
     VerticalLayout {
-        x: root.sung ? root.left : 0px;
-        width: root.sung ? root.span * 0.44 : root.room;
+        x: root.sung ? root.left + root.span * 0.042 : 0px;
+        width: root.sung ? root.span * 0.478 : root.room;
         alignment: center;
-        padding-left: 32px;
+        padding-left: root.sung ? 16px : 32px;
         padding-right: root.sung ? 16px : 32px;
         HorizontalLayout {
             alignment: center;
@@ -389,12 +409,10 @@ export component Song inherits Rectangle {
                 Cover { cover: root.cover; playing: root.playing; }
             }
         }
-        Rectangle { height: 28px; }
-        Label { text: root.name; font-size: 25px * root.scale; font-weight: 600; horizontal-alignment: center; overflow: elide; }
-        if root.artist != "": Rectangle { height: 8px; }
-        if root.artist != "": Label { text: root.artist; font-size: 15px * root.scale; color: P.ink2; horizontal-alignment: center; overflow: elide; }
-        if root.album != "": Rectangle { height: 4px; }
-        if root.album != "": Label { text: root.album; font-size: 13px * root.scale; color: P.ink2; horizontal-alignment: center; overflow: elide; }
+        Rectangle { height: 34px * root.words; }
+        Label { text: root.name; font-size: 20px * root.words; font-weight: 600; horizontal-alignment: center; overflow: elide; }
+        if root.by != "": Rectangle { height: 4px; }
+        if root.by != "": Label { text: root.by; font-size: 20px * root.words; color: P.ink2; horizontal-alignment: center; overflow: elide; }
         Rectangle { height: 16px; }
         HorizontalLayout {
             alignment: center;
@@ -425,18 +443,16 @@ export component Song inherits Rectangle {
                 Rectangle { height: 8px; }
                 HorizontalLayout {
                     height: 56px;
-                    alignment: space-between;
-                    VerticalLayout {
-                        // 和另一头的速度一样宽，中间的按钮才在正中
-                        width: 48px;
-                        padding-left: 6px;
-                        alignment: center;
-                        IconButton {
-                            tip: root.order == 0 ? T.t("顺序播放") : root.order == 1 ? T.t("列表循环") : root.order == 2 ? T.t("单曲循环") : T.t("随机播放");
-                            icon: root.order == 2 ? Icons.repeat-one : root.order == 3 ? Icons.shuffle : Icons.repeat;
-                            lit: root.order != 0;
-                            clicked => { root.act("order"); }
+                    spacing: root.gap;
+                    HorizontalLayout {
+                        width: root.wing;
+                        alignment: start;
+                        // 喇叭和上面进度条的左端对齐
+                        Rectangle {
+                            width: vol.preferred-width - 8px;
+                            vol := Volume { x: -8px; width: self.preferred-width; height: 100%; long: min(92px, root.wing - 40px); short: !root.roomy; value: root.volume; muted: root.muted; mute => { root.act("mute"); } set(v) => { root.set-volume(v); } }
                         }
+                        if !root.roomy: Order { order: root.order; clicked => { root.act("order"); } }
                     }
                     VerticalLayout {
                         alignment: center;
@@ -458,26 +474,26 @@ export component Song inherits Rectangle {
                         alignment: center;
                         IconButton { side: 44px; icon-size: 24px; tip: T.t("下一首"); keys: ""; enabled: root.many || root.pieces; move: Move.on; icon: Icons.next; clicked => { root.act("song-next"); } }
                     }
-                    VerticalLayout {
-                        alignment: center;
-                        speeds := SpeedButton { speed: root.speed; on: root.speed-open; enabled: root.can-play; clicked => { root.open-speed(self.middle); } }
+                    HorizontalLayout {
+                        width: root.wing;
+                        alignment: end;
+                        if root.roomy: Order { order: root.order; clicked => { root.act("order"); } }
+                        VerticalLayout {
+                            alignment: center;
+                            speeds := SpeedButton { speed: root.speed; on: root.speed-open; enabled: root.can-play; clicked => { root.open-speed(self.middle); } }
+                        }
+                        if root.voiced: VerticalLayout {
+                            alignment: center;
+                            IconButton { side: 44px; tip: T.t("音轨"); keys: "A"; icon: Icons.voice; on: root.voices-open; clicked => { root.open-voices(self.middle); } }
+                        }
                     }
-                    if root.voiced: VerticalLayout {
-                        alignment: center;
-                        IconButton { side: 44px; tip: T.t("音轨"); keys: "A"; icon: Icons.voice; on: root.voices-open; clicked => { root.open-voices(self.middle); } }
-                    }
-                }
-                Rectangle { height: 8px; }
-                HorizontalLayout {
-                    alignment: center;
-                    height: 36px;
-                    Volume { value: root.volume; muted: root.muted; mute => { root.act("mute"); } set(v) => { root.set-volume(v); } }
                 }
             }
         }
     }
     if root.sung: Lyrics {
-        x: root.left + root.span * 0.44 + 8px;
+        // 字离框的左边 14px
+        x: root.left + root.span * 0.52 - 14px;
         y: 8px;
         width: root.sing;
         height: root.height - 16px;

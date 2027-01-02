@@ -16,9 +16,10 @@ use super::voice::{Beads, Block, Coat, Note, Skin, Voice, Where};
 use super::{Line, Words};
 use crate::faces::Faces;
 
-/// 一句的四周留多少：左右、上下；原文和翻译隔多远。
+/// 一句的四周留多少：左右，上下（字大就跟着字）；原文和翻译隔多远。
 const SIDE: f64 = 14.0;
 const ROOM: f64 = 9.0;
+const ROOMY: f64 = 0.285;
 const GAP: f64 = 4.0;
 /// 唱到的那句停在这么高的地方。
 const MIDDLE: f64 = 0.42;
@@ -150,6 +151,8 @@ pub struct Show {
     /// 整列往下移了多少。
     camera: Spring,
     browse: Option<(Instant, f64)>,
+    /// 翻看的时候每句都清楚。
+    clear: Fade,
     beads: Beads,
     last: Option<(Instant, f64)>,
     /// 上次画完的时候忙不忙，到第几秒以前都不用再画。
@@ -227,6 +230,7 @@ impl Show {
             faces,
             camera: Spring::moving(0.0),
             browse: None,
+            clear: Fade::new(0.0),
             beads: Beads::default(),
             last: None,
             busy: Busy::Moves,
@@ -237,14 +241,6 @@ impl Show {
 
     pub fn is_pair(&self) -> bool {
         self.pair
-    }
-
-    /// 不折行时最长的一句要多宽。
-    pub fn natural(&self) -> f64 {
-        let text = self.all.iter().map(|o| o.voice.flat.width);
-        let notes = self.all.iter().flat_map(|o| &o.notes);
-        let notes = notes.map(|n| n.flat.width);
-        text.chain(notes).fold(0.0, f64::max).ceil() + 2.0 * SIDE
     }
 
     /// 两排一共多高，连上面留给光的一块。
@@ -279,10 +275,10 @@ impl Show {
         Some(o.voice.line.at)
     }
 
-    /// 样子换了就重新量每句有多长，返回有没有换。
-    pub fn measure(&mut self, skin: &Skin) -> bool {
+    /// 样子换了就重新量每句有多长。
+    pub fn measure(&mut self, skin: &Skin) {
         if self.skin.as_ref() == Some(skin) {
-            return false;
+            return;
         }
         for o in &mut self.all {
             if !o.voice.is_break() {
@@ -300,7 +296,6 @@ impl Show {
         self.skin = Some(skin.clone());
         // 让 `fit` 重排。
         self.size = (0.0, 0.0);
-        true
     }
 
     /// 大小换了就重排，返回有没有换。先得量过。
@@ -346,7 +341,7 @@ impl Show {
         let room = (self.size.0 - 2.0 * SIDE).max(skin.size);
         let unit = self.unit;
         let snap = |v: f64| (v * unit).round() / unit;
-        let (side, edge) = (snap(SIDE), snap(ROOM));
+        let (side, edge) = (snap(SIDE), snap(ROOM.max(skin.size * ROOMY)));
         let mut top = 0.0;
         for o in &mut self.all {
             o.voice.lay(skin, room, false);
@@ -683,6 +678,14 @@ impl Show {
         if !self.pair && self.scroll(now, gone, still) {
             busy = Busy::Moves;
         }
+        let clear = if self.browse.is_some() { 1.0 } else { 0.0 };
+        self.clear.step(gone);
+        if self.clear.to != clear {
+            self.clear.go(clear, if still { 0.0 } else { FADE });
+        }
+        if !self.clear.settled() {
+            busy = Busy::Moves;
+        }
         painter.tidy();
         let mut out = std::mem::take(&mut self.canvas);
         out.clear();
@@ -700,7 +703,7 @@ impl Show {
         if self.pair {
             self.paint_pair(&mut out, painter, &skin, t);
         } else {
-            self.paint_list(&mut out, painter, &skin, t, busy);
+            self.paint_list(&mut out, painter, &skin, t);
         }
         let (w, h) = self.size;
         let h = if self.pair { self.pair_height() } else { h };
@@ -770,18 +773,11 @@ impl Show {
         }
     }
 
-    fn paint_list(
-        &mut self,
-        out: &mut Canvas,
-        painter: &mut Painter,
-        skin: &Skin,
-        t: f64,
-        busy: Busy,
-    ) {
+    fn paint_list(&mut self, out: &mut Canvas, painter: &mut Painter, skin: &Skin, t: f64) {
         let shift = self.camera.at;
         let (_, tall) = self.size;
         let unit = self.unit;
-        let still = self.camera.settled();
+        let clear = self.clear.now();
         for o in &mut self.all {
             let y = o.top + shift;
             if y > tall || y + o.high < 0.0 {
@@ -792,6 +788,16 @@ impl Show {
             if seen <= 0.0 {
                 continue;
             }
+            // 离正唱的样子差多少：差多少就淡多少、模糊多少。
+            let away = match self.timed {
+                true => 1.0 - o.second.now().max(clear),
+                false => 0.0,
+            };
+            let level = seen * (1.0 + (skin.faint - 1.0) * away);
+            let blur = skin.blur * away * unit;
+            let blurs = Canvas::blurs(blur);
+            let seen = if blurs { 1.0 } else { level };
+            let from = out.len();
             let scale = o.size.at;
             // 绕着开头那一边的中点缩放；挪一点点，停下来时正好对准像素。
             let way = (1.0 - skin.other) * unit;
@@ -817,11 +823,14 @@ impl Show {
                     o.voice.text.at.0 + skin.size * (motion::DOT_STEP + motion::DOT / 2.0),
                     o.high / 2.0,
                 );
-                let level = o.dots.now() * seen;
-                if level > 0.0 {
+                let shown = o.dots.now() * seen;
+                if shown > 0.0 {
                     let d = Show::dots(o, t);
                     self.beads
-                        .paint(out, painter, skin, &place, middle, &d, level);
+                        .paint(out, painter, skin, &place, middle, &d, shown);
+                }
+                if blurs {
+                    out.blur(from, blur, level);
                 }
                 continue;
             }
@@ -859,13 +868,12 @@ impl Show {
                 };
                 n.block.show(out, painter, skin, &place, &coat);
             }
+            if blurs {
+                out.blur(from, blur, level);
+            }
         }
-        // 下一句的图趁现在做好；正滚着的时候不做，免得卡一下。
-        if busy < Busy::Moves
-            && still
-            && let Some(n) = self.now
-            && let Some(next) = self.stages.get(n + 1)
-        {
+        // 下一句的图趁现在做好。
+        if let Some(next) = self.stages.get(self.now.map_or(0, |n| n + 1)) {
             self.all[next.top].voice.prepare(painter, skin, unit);
         }
     }

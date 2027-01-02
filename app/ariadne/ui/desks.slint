@@ -765,6 +765,9 @@ export component Volume inherits HorizontalLayout {
     in property <bool> over;
     // 在一块玻璃上
     in property <bool> bare;
+    // 音量条多长；地方不够，只留静音的按钮
+    in property <length> long: 92px;
+    in property <bool> short;
     in property <length> curve: 18px;
     callback mute();
     callback set(float);
@@ -782,8 +785,8 @@ export component Volume inherits HorizontalLayout {
             clicked => { root.mute(); }
         }
     }
-    Slider {
-        width: 92px;
+    if !root.short: Slider {
+        width: root.long;
         label: T.t("音量");
         said: root.muted ? T.t("静音") : round(root.value * 100) + "%";
         value: root.value / Tune.most;

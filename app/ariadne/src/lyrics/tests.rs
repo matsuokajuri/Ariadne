@@ -413,6 +413,8 @@ fn skin() -> Skin {
         sung: [1.0; 4],
         unsung: [1.0, 1.0, 1.0, 0.42],
         other: 0.96,
+        faint: 0.3,
+        blur: 1.0,
         edge: None,
         shadow: None,
         rise: 18.0 * motion::RISE,
@@ -465,8 +467,11 @@ fn the_sung_line_moves_to_its_place_and_then_rests() {
     let mut p = Painter::new(&device, &queue);
     let w = read(SONG);
     let mut s = Show::new(&w, Faces::default(), 40.0, false);
-    assert!(s.measure(&skin()) && !s.measure(&skin()));
-    assert!(s.fit(1.5, (400.0, 300.0)) && !s.fit(1.5, (400.0, 300.0)));
+    s.measure(&skin());
+    assert!(s.fit(1.5, (400.0, 300.0)));
+    // 样子、大小都没变就不重排。
+    s.measure(&skin());
+    assert!(!s.fit(1.5, (400.0, 300.0)));
     let mut clock = Instant::now();
     let middle = |s: &Show, i: usize| {
         let spot = s.spots().nth(i).unwrap();
@@ -573,4 +578,66 @@ fn the_light_does_not_flicker_when_the_line_settles() {
             assert!((w[1] - want).abs() < want * 0.01, "{pair} {i} {w:?}");
         }
     }
+}
+
+/// 每一行像素里最浓的有多浓。
+fn rows(data: &[u8], wide: usize) -> Vec<u8> {
+    let rows = data.chunks_exact(wide * 4);
+    rows.map(|r| r.chunks_exact(4).map(|c| c[3]).max().unwrap_or(0))
+        .collect()
+}
+
+#[test]
+fn only_the_sung_line_is_sharp() {
+    let Some((device, queue)) = crate::gpu::soft() else {
+        return;
+    };
+    let mut p = Painter::new(&device, &queue);
+    let w = read(
+        "[00:00.00]<00:00.00>mm<00:02.00>\n[00:02.00]<00:02.00>mm<00:04.00>\n[00:04.00]<00:04.00>mm<00:09.00>\n",
+    );
+    let mut s = Show::new(&w, Faces::default(), 9.0, false);
+    s.measure(&skin());
+    s.fit(2.0, (200.0, 300.0));
+    let mut clock = Instant::now();
+    play(&mut s, &mut p, &mut clock, 0.0, 3.9);
+    let places: Vec<(f64, f64)> = s.spots().map(|s| (s.top, s.high)).collect();
+    // 每一句里，最浓的有多浓，相邻两行像素最多差多少。
+    let mut look = |s: &mut Show, clock: Instant, t: f64| {
+        let (texture, _) = s.frame(&mut p, clock, (t, 1.0), false);
+        let texture = texture.unwrap();
+        let data = crate::gpu::read_back(&device, &queue, &texture)?;
+        let all = rows(&data, texture.width() as usize);
+        let own = places.iter().map(|(top, high)| {
+            let from = ((top + s.shift()) * 2.0) as usize;
+            let own = &all[from..from + (high * 2.0) as usize];
+            let jump = own.windows(2).map(|w| w[0].abs_diff(w[1])).max();
+            (own.iter().copied().max().unwrap(), jump.unwrap())
+        });
+        Some(own.collect::<Vec<_>>())
+    };
+    let Some(all) = look(&mut s, clock, 3.9) else {
+        return;
+    };
+    assert_eq!(all[1].0, 255);
+    // 没唱到的是 0.42，再淡到三成是 32，模糊以后更淡。
+    for i in [0, 2] {
+        assert!((12..32).contains(&all[i].0) && all[i].1 < 12, "{all:?}");
+    }
+    // 换句的时候，正在淡出的那句和它的光不把上下两句也照清楚。
+    for i in 0..30 {
+        clock += Duration::from_millis(13);
+        let t = 4.0 + f64::from(i) * 0.013;
+        let all = look(&mut s, clock, t).unwrap();
+        assert!(all[0].0 < 60 && all[0].1 < 20, "{i} {all:?}");
+    }
+    // 翻看的时候每句都清楚。
+    s.roll(clock, 1.0);
+    let mut all = Vec::new();
+    for i in 0..60 {
+        clock += Duration::from_millis(13);
+        all = look(&mut s, clock, 4.4 + f64::from(i) * 0.013).unwrap();
+    }
+    assert!(all[0].1 > 50, "{all:?}");
+    assert!((105..110).contains(&all[1].0) && all[1].1 > 50, "{all:?}");
 }

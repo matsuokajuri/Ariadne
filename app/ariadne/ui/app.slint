@@ -177,12 +177,11 @@ export component AppWindow inherits Window {
     // 正唱第几句；-1 是还没开口
     in property <int> lyric-at: -1;
     in property <bool> lyrics-timed;
-    // 画好的歌词；音乐页上整列往下移了多少，不折行时最长的一句多宽；MIDI 页上两排多高
+    // 画好的歌词；音乐页上整列往下移了多少；MIDI 页上两排多高
     in property <image> lyric-picture;
     in property <length> lyric-shift;
-    in property <length> lyric-wide;
     in property <length> lyric-high;
-    out property <length> lyrics-w: max(root.song-span * 0.3, min(root.song-span * 0.56 - 24px, root.lyric-wide));
+    out property <length> lyrics-w: root.song-span * 0.46;
     out property <length> lyrics-h: stage.height - 16px;
     in property <int> order;
     in property <image> roll;
@@ -238,9 +237,12 @@ export component AppWindow inherits Window {
     out property <length> page-w: stage.width - (root.list-shown ? 316px : 0px);
     // 音乐页：窗口大，封面和字也大；屏幕太宽的时候不摊开，摆在中间
     out property <float> song-scale: max(1, min(1.7, min(root.page-w / 1180px, stage.height / 700px)));
-    property <length> song-span: min(root.page-w, max(1180px, stage.height * 1.7));
-    // 有歌词时封面让出一半地方；下面还要放歌名和播放的按钮
-    out property <length> cover-side: max(88px, min(380px * root.song-scale, min(root.lyrics.length > 0 ? root.song-span * 0.44 - 48px : root.page-w - 96px, stage.height - 270px - 60px * root.song-scale)));
+    // 封面、歌名和歌词一起照这个放大缩小，在 2293×960 的窗口里是 1
+    out property <float> song-fit: min(1.5, min(root.page-w / 2293px, stage.height / 960px));
+    property <float> song-words: max(0.9, root.song-fit);
+    property <length> song-span: min(root.page-w, stage.height * 2.39);
+    // 封面占窗口高度的七成；有歌词时让出右边，下面还要放歌名和播放的按钮
+    out property <length> cover-side: max(88px, min(stage.height * 0.694, min(root.lyrics.length > 0 ? root.song-span * 0.478 - 64px : root.page-w - 96px, stage.height - 178px - 90px * root.song-words)));
 
     callback act(string);
     callback key(string, bool, bool, bool) -> bool;
@@ -618,6 +620,7 @@ export component AppWindow inherits Window {
             room: root.page-w;
             span: root.song-span;
             scale: root.song-scale;
+            words: root.song-words;
             lyrics: root.lyrics;
             lyric-at: root.lyric-at;
             lyrics-timed: root.lyrics-timed;
