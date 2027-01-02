@@ -192,6 +192,10 @@ mod tests {
         assert_eq!(target::pick(false, all), DROPEFFECT_NONE);
     }
 
+    fn long(p: &PathBuf) -> PathBuf {
+        std::fs::canonicalize(p).unwrap()
+    }
+
     /// 用资源管理器给的那种数据，从头到尾拖一次。
     #[allow(unsafe_code)]
     #[test]
@@ -212,7 +216,8 @@ mod tests {
                 h.borrow_mut().push(match d {
                     Drag::Over => "over".to_owned(),
                     Drag::Gone => "gone".to_owned(),
-                    Drag::Dropped(f) => format!("{f:?}"),
+                    // 临时文件夹可能是 8.3 短名字，系统给回来的是长的，先化成一样的写法。
+                    Drag::Dropped(f) => format!("{:?}", f.iter().map(long).collect::<Vec<_>>()),
                 });
             })
             .into();
@@ -230,7 +235,7 @@ mod tests {
             // SAFETY: 同上。
             unsafe { t.Drop(&data, MK_LBUTTON, at, &mut e) }.unwrap();
             assert_eq!(e, DROPEFFECT_COPY);
-            let want = ["over".to_owned(), format!("{:?}", [&file])];
+            let want = ["over".to_owned(), format!("{:?}", [long(&file)])];
             assert_eq!(*heard.borrow(), want);
             e = DROPEFFECT_MOVE;
             // SAFETY: 同上。
